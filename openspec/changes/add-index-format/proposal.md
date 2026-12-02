@@ -17,17 +17,24 @@ rebuilds. Torznab needs text search, so the format must carry a title index.
   `wasm32-unknown-unknown`. Filesystem access is behind the `fs` feature.
 - Record: identifier, infohash (v1 btih, 20 bytes), title, size, mediatype,
   collections (steer 2026-12-01).
-- Segment: an immutable set of records sorted by identifier, plus an infohash
-  index and a title token index, laid out as one byte stream and cut into
-  fixed-size chunks. Deltas are newer segments that carry upserts and
-  tombstones; readers resolve newest-first. Compaction merges segments.
+- Segment: an immutable, bounded (default 4M entries) set of records sorted
+  by identifier, plus an infohash index and a title token index, laid out as
+  one byte stream and cut into fixed-size chunks. The full index is a run of
+  base segments with disjoint identifier ranges; builds stream and never hold
+  the whole index in memory. Deltas are newer segments that carry upserts and
+  tombstones; readers resolve newest-first. Compaction merges a run of
+  segments into new bounded segments.
 - Chunk: exactly `chunk_size` bytes (a power of two, 16 KiB–16 MiB, default
   256 KiB), equal to the torrent piece length. Address = BEP 52 SHA-256 merkle
   root of the chunk; the manifest also records its SHA-1 (the v1 piece hash).
 - Manifest: chunk size, sequence, parent manifest hash, ordered segment list
   with each segment's chunk refs, Ed25519-signed over a canonical encoding.
   `Manifest::missing_chunks(old)` lists what a holder of the old manifest
-  must fetch.
+  must fetch; `check_successor` validates lineage.
+- Sparse reads: a chunk miss is a typed error naming the chunk, so a browser
+  fetches only what a lookup needs and retries.
+- Torrent layout: the pinned file order that makes chunk roots and SHA-1s the
+  v2 pieces roots and v1 piece hashes (the `.torrent` itself is built later).
 - Capability `index-format` (ADDED).
 
 ## Impact

@@ -10,5 +10,21 @@
 - [ ] Chunk stores: in-memory (core), filesystem (`fs` feature)
 - [ ] Round-trip test: build from sample records, verify every chunk against the signed manifest, point (identifier, infohash) and title lookups, delta + compaction
 - [ ] BEP 52 merkle root checked against an independent vector
+- [ ] Golden multi-chunk fixture (16 KiB chunks: padding, oversized term, tombstone, directory across a boundary), offsets recovered independently, chunk ids pinned
+- [ ] Malformed-input tests: overlong/overflow varints, non-canonical envelope, trailing bytes, bad chunk size, bad chunk count, unknown codec, wrong-length chunk, wrong key, altered body
+- [ ] Lookup-semantics tests: changed hash/title, delete+reinsert, duplicate infohash, equal prefix across blocks, shadowed first result with limit, long/multibyte/empty queries, compaction equivalence
+- [ ] Lineage tests: `check_successor` (append, rewrite, wrong parent, sequence, chunk size, publisher), `missing_chunks` dedup and reuse
+- [ ] Sparse-source test: fetch-on-miss retry, error propagation, fetched-chunk count
+- [ ] `torrent_layout` with order and v1 hash test
+- [ ] Scale fixture `examples/scale.rs` (counting allocator); record peak memory and bytes/record in `docs/spikes/scale-129m/finding.md`
 - [ ] `cargo build -p index-format --target wasm32-unknown-unknown` passes
 - [ ] Architecture review accept from an other-family reader
+
+## Owed amendments — advise 2026-12-01
+
+- [x] R1: Amend builder/compaction APIs for streaming output and bounded sorting; bound directory/posting query memory, correct lookup/capacity claims, and define scale validation (reviews/2026-12-01-advise.md).
+- [x] R2: Pin canonical envelope/body varints, strict signature verification, parser/resource bounds, descriptor and chunk-length validation, codec rejection and malformed-input cases.
+- [x] R3: Specify secondary-candidate shadow checks before limits, duplicate-infohash and equal-prefix range behavior, tombstone ordinals, query ordering/normalization and long/empty-token cases; add delta/compaction scenarios.
+- [x] R4: Pin determinism scope and block formation, duplicate identifiers, record counts, physical stream offsets/padding and oversized-entry behavior; add a multi-chunk golden fixture task.
+- [x] R5: Specify lineage/sequence/adoption responsibilities and unique missing-chunk set semantics for reuse, duplicates, compaction, non-parent inputs and chunk-size changes; reconcile the delta-fetch scenario.
+- [x] R6: Pin torrent occurrence/file ordering and metadata alignment handoff, plus sparse browser missing-chunk/error/retry and wide-offset contracts; add hybrid and sparse-source validation tasks.
