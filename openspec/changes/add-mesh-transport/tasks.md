@@ -17,7 +17,8 @@
 
 - [ ] EYES: a person loads the demo and sees `connected`, one peer, `chunks_down` and `chunks_up` both rising after pressing fetch, HTTP fallback only for chunks the native peer lacks, and one lookup with a title and an infohash. Builder does not check this box.
       ```
-      cargo build --release -p index-server -p mesh-transport
+      cargo build --release -p index-server
+      cargo build --release -p mesh-transport --features native-peer --bin mesh-peer
       cargo build --release -p mesh-transport --lib --target wasm32-unknown-unknown --no-default-features
       wasm-bindgen --target web --out-dir crates/mesh-transport/demo/pkg target/wasm32-unknown-unknown/release/mesh_transport.wasm
       KEY=$(target/release/index-server fixture --out /tmp/mesh-demo --records 5000)
@@ -26,3 +27,15 @@
       python3 -m http.server -d crates/mesh-transport/demo 8081
       ```
       Then open Chromium on `http://127.0.0.1:8081/?server=http://127.0.0.1:8080&key=$KEY` with `--allow-loopback-in-peer-connection --disable-features=WebRtcHideLocalIpsWithMdns`.
+
+## Owed from advise 2026-12-02 (send-back, fable-arch-review)
+
+Detail in `reviews/2026-12-02-advise.md`. Contract edits only; no product code.
+
+- [x] S1 HTTP fallback: spec states which want priority falls back to `GET /chunks/{root}` and what happens to the other; after a failed fetch the driver re-arms with `want` on a stated backoff (mesh-core raises `Unavailable` once per episode, Urgent only); fetched body capped at `chunk_size`. Proposal Empty and Failed journeys reworded to match
+- [x] S2 Swarm size: membership no longer capped at 64 with `swarm` returning a sample of at most 64, or the design states 64 is the mesh ceiling and why. `join` checked against manifest ids the server serves, or the squatting cost named and accepted. Decide on a per-source-IP connection cap
+- [x] S3 Relay queue: a full outbound queue on the target drops the relayed frame and its signalling session and reports to the sender; a connection is closed only for its own behaviour. Consider a smaller `ice` frame cap
+- [x] S4 QUIC dial reflection: spec adds a native-peer limit on dials made in answer to offers (per remote id and per second, with numbers); Consequences states the real bound, since `bye` frees a session slot
+- [x] S5 Feature gate: `native-peer` off by default (or `signal` in its own crate), or the "server does not link str0m or quinn" claim scoped to `-p index-server` builds; EYES and by-hand build commands corrected so they do not unify the feature into the server
+- [x] S6 Move design-only rules into the spec delta as SHALLs: capacity `min(local, remote, 1 MiB)` with missing = 65536 and 0 = unlimited; glare and one session per remote id; browser backpressure gate; outbound queue cap; QUIC roles and the 5-second fingerprint match; the 25-second `join` refresh. Scenarios for glare and for a side that stays at 262144
+- [ ] Architecture review round 2 accept after S1 to S6

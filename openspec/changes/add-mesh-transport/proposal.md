@@ -15,12 +15,16 @@ place a chunk comes from when no peer has it.
 - New crate `crates/mesh-transport` (package `mesh-transport`, lib
   `mesh_transport`, native binary `mesh-peer`). It embeds `mesh-core` and
   moves whole mesh messages over one reliable ordered session per peer.
+  `mesh-peer` is a client, as the browser tab is. The one server binary
+  remains `index-server`.
 - Browser target: wasm32, the browser's own `RTCPeerConnection` and
   `WebSocket` through `web-sys`. No Rust WebRTC stack on wasm.
 - Native target: `str0m` 0.26 for WebRTC to browsers, `quinn` for QUIC to
-  other native peers. Feature `native-peer` (the default) is cfg-gated off
-  wasm. The server depends on this crate with default features off, so the
-  server binary does not link `str0m` or `quinn`.
+  other native peers. Feature `native-peer` is off by default and cfg-gated
+  off wasm. `mesh-peer` requires it. `cargo build -p index-server` does not
+  enable it, so that binary does not link `str0m` or `quinn`. Building
+  `index-server` and `mesh-transport --features native-peer` in one Cargo
+  invocation can unify the feature; the demo builds them as two commands.
 - Signalling hub in this crate (sans-IO, bounded). `index-server` grows a
   WebSocket route that calls the hub and only relays signalling. Chunk
   bytes stay on `GET /chunks/{root}`.
@@ -45,13 +49,17 @@ and each fetches a chunk the other holds. The page shows per-session chunk
 counters and one record from `GET /v1/items/{identifier}`. Those two chunks
 do not hit `GET /chunks/{root}`. A chunk neither peer holds does.
 
-Empty. The swarm has no other peer. After `unavailable_after_ms` the peer
-fetches every wanted chunk from `GET /chunks/{root}`. Counters stay at zero
-peer chunks. The lookup still renders.
+Empty. The swarm has no other peer. Chunks the user asked for are wanted
+at `Urgent`. mesh-core raises `Unavailable` only for that priority, once
+per episode, after `unavailable_after_ms`. The peer fetches each one from
+`GET /chunks/{root}`. A `Background` want is not fetched from HTTP.
+Counters stay at zero peer chunks. The lookup still renders.
 
 Failed. The data channel or QUIC stream dies, or the WebSocket closes.
-The peer calls `close_session` and fetches still-wanted chunks from HTTP.
-The page shows the session closed and the chunk arrived from the seed.
+The peer calls `close_session` and re-wants chunks that session was
+serving, at `Urgent`, which arms the HTTP fallback. A failed fetch is
+retried by calling `want` again after 5 seconds, at most 8 times. The
+page shows the session closed and the chunk arrived from the seed.
 
 Off. `index-server serve --mesh-disable` does not expose `/mesh/v1`.
 Peers that are pointed at it use the HTTP seed only. No public STUN server

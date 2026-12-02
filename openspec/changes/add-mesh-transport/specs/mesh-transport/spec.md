@@ -26,16 +26,32 @@ on that session.
 The native peer SHALL use str0m with its SCTP maximum message size set to
 1 MiB and its SCTP buffered amount set above one 1 MiB message. The browser
 peer SHALL rewrite `a=max-message-size` in its offer to 1048576 before
-`setLocalDescription`. The transport SHALL pass `min(negotiated max-message-size, 1 MiB)`
-to `open_session` and SHALL NOT open the session before the data channel is
+`setLocalDescription`. The transport SHALL set
+`transport_capacity` to the minimum of the local advertised
+`a=max-message-size`, the remote advertised value, and 1 MiB. A missing
+`a=max-message-size` counts as 65536. A value of 0 counts as unlimited and
+drops out of the minimum. The transport SHALL pass that capacity to
+`open_session` and SHALL NOT open the session before the data channel is
 open. It SHALL NOT report a capacity larger than one channel message. It SHALL
-NOT fragment or reassemble mesh messages itself. A negotiated capacity below
+NOT fragment or reassemble mesh messages itself. A capacity below
 16 KiB SHALL NOT be passed to `open_session`; the channel SHALL be closed.
+The browser SHALL apply the same rewrite to an answer before
+`setRemoteDescription` when it is not the offerer.
 
 #### Scenario: a default chunk fits one Data message at the negotiated size
-- GIVEN a channel whose negotiated maximum is 1048576
+- GIVEN a channel whose local and remote `a=max-message-size` are both 1048576
 - WHEN mesh-core is opened with that capacity and sends a 256 KiB chunk
 - THEN the chunk is one `Data` message and that message is at most 1048576 bytes
+
+#### Scenario: a side that stays at 262144 still carries the chunk
+- GIVEN a local advertisement of 1048576 and a remote advertisement of 262144
+- WHEN the session opens
+- THEN the capacity is 262144 and a 256 KiB chunk is sent as two `Data` messages, each at most 262144 bytes
+
+#### Scenario: a zero max-message-size does not collapse the capacity
+- GIVEN a remote `a=max-message-size:0` and a local advertisement of 1048576
+- WHEN the session opens
+- THEN the capacity is 1048576
 
 #### Scenario: the browser offer is munged before it is applied
 - GIVEN a browser peer creating an offer
@@ -63,9 +79,18 @@ SHALL be the fingerprint in the signalling offer or answer. Each side SHALL
 accept the QUIC handshake only when the peer certificate's fingerprint equals
 the fingerprint received on the signalling session for that peer. There SHALL
 be no CA and no WebPKI check. A fingerprint mismatch SHALL close the connection
-without calling `open_session`. Chunk acceptance SHALL remain mesh-core's
-verification against the signed manifest; a peer that passed the fingerprint
-check SHALL still be unable to store a chunk that fails that verification.
+without calling `open_session`. The offerer SHALL listen. The answerer
+SHALL dial `addr` and open the one bidirectional stream. The offerer SHALL
+match an incoming connection to a signalling session by that fingerprint
+within 5 seconds, and SHALL hold at most 8 such connections. Chunk
+acceptance SHALL remain mesh-core's verification against the signed
+manifest; a peer that passed the fingerprint check SHALL still be unable
+to store a chunk that fails that verification. A native peer SHALL start
+at most one QUIC dial per remote connection id at a time, and at most 4
+new dials per second. A dial that receives no packet SHALL be abandoned
+after 3 seconds. A reconnect of the signalling socket assigns a new
+connection id; a second mesh session to the same process is refused by
+mesh-core's self-connection check, not by the id.
 
 #### Scenario: a substituted certificate is rejected
 - GIVEN a native peer that signalled fingerprint F
@@ -111,21 +136,41 @@ is created.
 
 ### Requirement: Signalling state is bounded
 The server SHALL keep signalling state only in memory in the one process.
-It SHALL close new connections past 4096. It SHALL track at most 1024 swarms
-and 64 peers per swarm. A joiner past the per-swarm cap SHALL receive
-`swarm-full` and SHALL NOT be stored. It SHALL track at most 8 signalling sessions per
-connection and 32 ICE relays per session; further ICE messages SHALL be
-ignored. A signalling session ends at `bye` or at 30 seconds, so the cap
-does not limit how many mesh sessions a peer may hold. A text frame larger than 65536 bytes, a binary frame, or more than
-32 messages in a second SHALL close the connection. A connection idle for 60
+It SHALL close new connections past 4096, and past 32 from one observed
+source IP. It SHALL track at most 1024 swarms. Membership of a swarm is
+every connection that joined an allowed manifest, bounded by those
+connection caps, not by a per-swarm ceiling of 64. A `swarm` message SHALL
+list at most 64 other members, a deterministic window over the member ids
+starting at an offset taken from the viewer's connection id. It SHALL track
+at most 8 signalling sessions per connection and 32 ICE relays per session;
+further ICE messages SHALL be ignored. A signalling session ends at `bye`
+or at 30 seconds, so the cap does not limit how many mesh sessions a peer
+may hold. An `ice` candidate longer than 1024 bytes SHALL be `bad-message`
+and SHALL NOT be relayed. A text frame larger than 65536 bytes, a binary
+frame, or more than 32 messages in a second SHALL close that connection.
+Each connection has an outbound queue of at most 128 KiB. When a relayed
+frame does not fit in the target's queue, the hub SHALL drop that frame and
+that signalling session and SHALL send the sender `peer-busy`. It SHALL NOT
+close the target because a relay did not fit. A connection is closed for its
+own oversize frame, its own rate, its own idle time, or its own queue
+filling from the replies to its own `join`. A connection idle for 60
 seconds SHALL be closed. Disconnect SHALL drop that connection's memberships
-and sessions and SHALL relay bye to the other side when it is still connected.
-An empty swarm SHALL be deleted. The server SHALL NOT retain SDP bodies.
+and sessions and SHALL relay bye to the other side when it is still
+connected. An empty swarm SHALL be deleted. The server SHALL NOT retain SDP
+bodies. A `join` SHALL be accepted only for a manifest id the server
+currently serves or has served among its last 8 adopted manifests. Any other
+id SHALL get `unknown-manifest` and SHALL NOT create a swarm. A client SHALL
+send `join` again at least every 25 seconds while it wants to stay listed.
 
-#### Scenario: a flood of joins does not grow without limit
-- GIVEN a server at its swarm cap
-- WHEN a new connection joins a fresh manifest id
-- THEN the join is rejected and the number of swarms stays at the cap
+#### Scenario: a manifest the server does not serve creates no swarm
+- GIVEN a server whose allowed manifest ids are full, or that has never served the offered id
+- WHEN a connection joins an id outside the last 8 adopted manifests
+- THEN the join is `unknown-manifest` and the swarm count does not grow
+
+#### Scenario: a relay the target cannot queue does not drop the target
+- GIVEN a signalling session whose target outbound queue has less than one frame of room
+- WHEN the other side sends an offer or an ICE candidate
+- THEN the sender receives `peer-busy`, the session is dropped, and the target connection stays open
 
 #### Scenario: an oversized frame closes the socket
 - GIVEN an open signalling connection
@@ -167,24 +212,53 @@ and SHALL NOT include the socket address.
 - WHEN two peers complete an offer and answer
 - THEN the server log contains neither peer's IP address nor the SDP
 
+### Requirement: Who offers
+When both peers can see each other, the side with the lower connection id
+SHALL keep its offer. The other SHALL send `bye` for its own session and
+SHALL answer the winner. A peer SHALL hold at most one mesh session per
+remote connection id. A second offer for an id that already has a mesh
+session SHALL be answered with `bye`.
+
+#### Scenario: glare keeps one session
+- GIVEN two peers that each send an offer to the other before either answers
+- WHEN the offers cross
+- THEN the lower connection id's offer is the one that is answered, and exactly one mesh session opens
+
 ### Requirement: HTTP is the seed of last resort
-On mesh-core `Unavailable` for a root, the peer SHALL fetch
-`GET /chunks/{root}` from the configured server once for that event and,
-on a 200 body, SHALL call `insert_chunk`. The signalling socket SHALL NOT
-carry that body. A fetch failure SHALL leave the chunk unstored until a later
-event. The peer SHALL call `poll_transmit` for a session only when that
-session's transport can accept one message of `send_limit` bytes (str0m
-buffered space, or a bounded QUIC write of the length prefix plus the
-message). If a message was already pulled and the transport cannot take it,
-the peer SHALL call `close_session`.
+mesh-core raises `Unavailable` only for an `Urgent` want, and only once
+until `want` is called again. The driver SHALL fetch `GET /chunks/{root}`
+on that event. It SHALL NOT fetch HTTP for a `Background` want. On a 200
+body no larger than the manifest's `chunk_size`, it SHALL call
+`insert_chunk`. A longer body, or a `Content-Length` above `chunk_size`,
+SHALL be discarded and treated as a failed fetch. The signalling socket
+SHALL NOT carry that body. After a failed fetch the driver SHALL call
+`want(root, Urgent)` again after 5 seconds, at most 8 times, while the
+user still wants the chunk. When a mesh session closes, the driver SHALL
+re-want, at `Urgent`, chunks that were in flight from that session and are
+still missing, so the fallback arms. The peer SHALL call `poll_transmit`
+for a session only when that session's transport can accept one message of
+`send_limit` bytes: str0m `available()` at least `send_limit`, a browser
+`bufferedAmount + send_limit` of at most 4 MiB, or an empty bounded QUIC
+buffer of `send_limit + 4`. If a message was already pulled and the
+transport cannot take it, the peer SHALL call `close_session`.
 
 #### Scenario: a chunk nobody has comes from HTTP
-- GIVEN two peers and a root neither has marked
-- WHEN a peer wants that root and the unavailable time passes
-- THEN the peer stores the bytes from `GET /chunks/{root}` and the other peer did not send them
+- GIVEN a root neither peer has marked, wanted at `Urgent`
+- WHEN the unavailable time passes
+- THEN the peer stores at most `chunk_size` bytes from `GET /chunks/{root}` and the other peer did not send them
+
+#### Scenario: a background want does not hit the seed while a peer might answer
+- GIVEN a chunk wanted at `Background` and a swarm peer that has not yet sent a have-map
+- WHEN `unavailable_after_ms` elapses
+- THEN the driver does not call `GET /chunks/{root}` for it
+
+#### Scenario: a failed fetch is re-armed
+- GIVEN an `Unavailable` whose fetch returned 503
+- WHEN 5 seconds pass and the user still wants the chunk
+- THEN the driver calls `want` again at `Urgent`
 
 #### Scenario: backpressure does not pull a message the channel cannot take
-- GIVEN a WebRTC session whose SCTP buffer cannot fit `send_limit` bytes
+- GIVEN a WebRTC session whose SCTP buffer cannot fit `send_limit` bytes, or a browser channel whose `bufferedAmount + send_limit` exceeds 4 MiB
 - WHEN the embedder looks for outbound mesh messages
 - THEN it does not call `poll_transmit` for that session
 
@@ -213,5 +287,5 @@ in `tasks.md`.
 
 #### Scenario: browser and native trade chunks
 - GIVEN a fixture of at least three chunks, the native peer holding the first and the browser holding the second
-- WHEN each wants the chunk the other holds, and both want the third
+- WHEN each wants the other's chunk at `Background` and both want the third at `Urgent`
 - THEN each session's served-chunk count is at least one, the first two roots produce no chunk-route hit, and the third root is fetched from `GET /chunks/{root}`

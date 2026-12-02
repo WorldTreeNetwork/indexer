@@ -1,7 +1,9 @@
 # Design: add-mesh-transport
 
 Drafted 2026-12-02 by Fable (`fable-design`); the driver settled the
-open points the same day. Builds on `add-mesh-core` (ADR-002, DECISION 4)
+open points the same day. Amended the same day for advise round 1
+(S1–S6, `reviews/2026-12-02-advise.md`). Builds on `add-mesh-core`
+(ADR-002, DECISION 4)
 and the spike `docs/spikes/webrtc-native-interop/finding.md` (verdict go,
 942b802).
 
@@ -78,9 +80,11 @@ accounts or auth, multi-node clustering. Also out: TURN, any change to
 - No TURN means peers behind symmetric NAT never mesh. That is accepted.
 - The server learns which connection ids share a manifest and who offered
   to whom. It retains that only while the connections live.
-- A client can put any public address in a QUIC offer, so the answerer
-  sends a few QUIC Initial packets to it. The session and rate caps bound
-  this: at most 8 signalling sessions per connection.
+- A client can put any public address in a QUIC offer. Each native peer
+  starts at most 4 QUIC dials per second toward signalling-supplied
+  addresses, at most one per remote connection id, and abandons a dial
+  after 3 seconds of silence. That is the bound, not the signalling
+  session cap: `bye` frees a session slot immediately.
 - **No forwarded-header trust.** The server does not read
   `X-Forwarded-For` or any proxy header. Behind a reverse proxy the
   observed source IP is the proxy, the QUIC rewrite points at the proxy,
@@ -133,9 +137,13 @@ Package `mesh-transport`, lib `mesh_transport`, `crate-type = ["cdylib",
 
 **Features.**
 
-- `native-peer` (default): str0m, quinn, rustls, rcgen, tokio,
-  tokio-tungstenite, an HTTP client. All are declared under
+- `native-peer` is off by default. It pulls str0m, quinn, rustls, rcgen,
+  tokio, tokio-tungstenite, and an HTTP client, all declared under
   `[target.'cfg(not(target_arch = "wasm32"))'.dependencies]` and optional.
+  `mesh-peer` sets `required-features = ["native-peer"]`.
+  `cargo build -p index-server` does not enable it. Building that package
+  in the same Cargo invocation as `--features native-peer` can unify the
+  feature into the server's copy; the demo and the tree check do not.
 - The wasm build uses `--no-default-features`. Its `web-sys` and
   `wasm-bindgen` dependencies are under `cfg(target_arch = "wasm32")`.
 - `index-server` depends on `mesh-transport` with
@@ -197,9 +205,9 @@ Not taken: webrtc-rs, libdatachannel, any TURN crate.
 - `addr` is the offerer's QUIC socket address, `ip:port`. It is required
   on a `quic` offer and absent on `webrtc`. The server rewrites a private
   IP as described under QUIC.
-- Error codes: `bad-message`, `swarm-full`, `too-many-swarms`,
+- Error codes: `bad-message`, `unknown-manifest`, `too-many-swarms`,
   `too-many-manifests`, `too-many-sessions`, `no-such-peer`,
-  `no-such-session`.
+  `no-such-session`, `peer-busy`.
 
 **Join.**
 
@@ -214,8 +222,10 @@ Not taken: webrtc-rs, libdatachannel, any TURN crate.
 - A client re-sends `join` every 25 seconds. That refreshes its peer list
   and keeps the connection inside the idle limit. No separate keepalive
   message exists.
-- A full swarm answers `swarm-full` for that manifest. The client stays
-  connected and uses HTTP for it.
+- A manifest id outside the server's last 8 adopted manifests answers
+  `unknown-manifest`. The client stays connected and uses HTTP for it.
+  There is no per-swarm membership cap. `swarm` lists at most 64 of the
+  members, as a window.
 
 **Sessions.**
 
@@ -245,14 +255,15 @@ Not taken: webrtc-rs, libdatachannel, any TURN crate.
 |---|---|---|
 | Connections | 4096 | The upgrade is accepted and closed at once |
 | Swarms | 1024 | `too-many-swarms` |
-| Peers tracked per swarm | 64 | `swarm-full` |
+| Peers announced per swarm | 64 (a window, not a membership cap) | extra members stay joined and are omitted from this viewer's sample |
+| Connections per source IP | 32 | upgrade closed |
 | Manifests joined per connection | 8 | `too-many-manifests` |
 | Sessions per connection (as A or B) | 8 | `too-many-sessions` to the offerer |
 | ICE relays per session | 32 | Further `ice` ignored |
 | Messages per connection | 32 per second | Connection closed |
 | Idle (no client message) | 60 s | Connection closed |
 | Frame size | 65536 bytes | Connection closed |
-| Outbound queue per connection | 128 KiB | Connection closed |
+| Outbound queue per connection | 128 KiB | a relay that does not fit drops that frame and that signalling session and returns `peer-busy` to the sender; the target stays up |
 
 Nothing an anonymous client sends is retained beyond these.
 
@@ -460,10 +471,18 @@ One loop, the same on both targets.
 
 **HTTP seed.**
 
-- On `Unavailable { root }`: one `GET {server}/chunks/{64 hex}`, then
-  `insert_chunk`. The core verifies the bytes.
-- At most 4 fetches run at once. A failed fetch is not retried until a new
-  `Unavailable` for that root.
+- `Unavailable` is raised by mesh-core only for an `Urgent` want, once per
+  episode. `Background` wants are not fetched from HTTP. The journey wants
+  the traded chunks at `Background` and the seed chunk at `Urgent`.
+- On `Unavailable { root }`: one `GET {server}/chunks/{64 hex}` of at most
+  the manifest `chunk_size` bytes, then `insert_chunk`. A longer body is a
+  failed fetch. The core still verifies the bytes.
+- A failed fetch calls `want(root, Urgent)` again after 5 seconds, at most
+  8 times. mesh-core will not raise `Unavailable` again until that call
+  clears `raised`.
+- At most 4 fetches run at once.
+- When a mesh session closes, chunks that were in flight on it and are
+  still missing are re-wanted at `Urgent`.
 - The signalling socket never carries chunk bytes.
 
 ## Resource bounds
@@ -512,8 +531,10 @@ package and runs `cargo test -p mesh-transport --test journey -- --ignored`.
 
 1. The test writes a fixture (`chunk_size` 16384), builds
    `index_server::router(state)`, wraps it in a layer that counts
-   `GET /chunks/{root}` per root, and serves it on `127.0.0.1:0`. It also
-   serves `demo/` and a test-only `POST /report` on a second port.
+   `GET /chunks/{root}` per root, and serves it on `127.0.0.1:0` with
+   `into_make_service_with_connect_info` so the upgrade can see the peer
+   address. It also serves `demo/` and a test-only `POST /report` on a
+   second port.
 2. It picks three chunk roots: A, B and C.
 3. A native peer starts holding A (`mark_have` after loading it from the
    fixture directory). It wants B, Background, and C, Urgent.
@@ -537,7 +558,8 @@ journey. The journey has one native peer.
 **By hand.**
 
 ```bash
-cargo build --release -p index-server -p mesh-transport
+cargo build --release -p index-server
+cargo build --release -p mesh-transport --features native-peer --bin mesh-peer
 cargo build --release -p mesh-transport --lib \
   --target wasm32-unknown-unknown --no-default-features
 wasm-bindgen --target web --out-dir crates/mesh-transport/demo/pkg \
@@ -579,6 +601,9 @@ result. It is not a search UI.
 - **Other browsers.** Only Chromium 158 was shown to honor a munged
   `max-message-size`. A browser that ignores the munge yields a smaller
   capacity, and mesh-core already slices to that capacity.
+- **Background tabs.** Browsers throttle timers in a hidden tab, so
+  `handle_timeout` runs late and peers of that tab see progress timeouts.
+  A visible tab is the demo and the journey.
 - **Dev-dependency cycle.** The journey test dev-depends on
   `index-server`, which depends on `mesh-transport`. Cargo allows this.
   Feature unification may turn `native-peer` on for the server copy inside
