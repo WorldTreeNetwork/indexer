@@ -48,3 +48,8 @@ Answered in design.md `[A1]`–`[A5]` per steer.md DECISION 3. Tests owed at act
 - [ ] A4: preferred peer rejecting busy repeatedly, slower peer serves; at most one request per backoff to the rejecter
 - [ ] A5: blocked session holding the whole upload reservation and a blocked manifest upload while a second session is served; full informational event queue when the urgent deadline fires; exact accounting counters for scripted loss/duplication traces
 - [ ] Hello `max_recv` above 1 MiB or below 16 KiB is a protocol error; `send_limit(sid)` before and after Hello
+
+## Owed from architecture review round 3 2026-12-01
+
+- [ ] B1 (A2; rooted in loss, not requiring duplication/reordering): Resolve the lost-withdrawal convergence gap. Per DECISION 3, return to the orchestrator for the reliable-ordered-delivery contract switch; reconcile withdrawal semantics and tests, preserving non-loss invariants (reviews/2026-12-01-advise-r3.md).
+- [ ] B2 (A5; not rooted in loss, duplication or reordering): Bound retained critical events with explicit reservation/admission or coalescing rules, including undrained ManifestFailed, session churn and repeated store failures; account for retained state and add no-drain tests while preserving observable fallback and terminal outcomes (reviews/2026-12-01-advise-r3.md).
