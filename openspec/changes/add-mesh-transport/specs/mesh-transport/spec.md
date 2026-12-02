@@ -107,8 +107,12 @@ after 3 seconds. A reconnect of the signalling socket assigns a new
 connection id. After both sides reconnect, a second mesh session to the
 same process is possible, because each side's connection id changed.
 mesh-core accepts that duplicate. How many stay open is bounded by
-`max_sessions`. When only one side reconnects, the side whose connection
-id did not change still answers a second offer for that id with `bye`.
+`max_sessions`. The one-session table is keyed by the remote connection
+id. When only A reconnects, A is assigned a new connection id and B keeps
+its id. A still holds its mesh session under B's unchanged id. B has no
+entry for A's new id, so B is the side that offers to that new id. A, the
+side that reconnected, answers that offer with `bye`. The outcome is one
+`bye` and no second mesh session.
 
 #### Scenario: a substituted certificate is rejected
 - GIVEN a native peer that signalled fingerprint F
@@ -255,13 +259,23 @@ and SHALL NOT include the socket address.
 When both peers can see each other, the side with the lower connection id
 SHALL keep its offer. The other SHALL send `bye` for its own session and
 SHALL answer the winner. A peer SHALL hold at most one mesh session per
-remote connection id. A second offer for an id that already has a mesh
-session SHALL be answered with `bye`.
+remote connection id. The table is keyed by that remote id. A second
+offer from an id that already keys a mesh session SHALL be answered with
+`bye`. When only A reconnects, A is assigned a new connection id and B
+keeps its id. A still holds its mesh session under B's unchanged id. B
+has no entry for A's new id, so B SHALL offer to that new id. A, the side
+that reconnected, SHALL answer that offer with `bye`. The outcome SHALL
+be one `bye` and no second mesh session.
 
 #### Scenario: glare keeps one session
 - GIVEN two peers that each send an offer to the other before either answers
 - WHEN the offers cross
 - THEN the lower connection id's offer is the one that is answered, and exactly one mesh session opens
+
+#### Scenario: one side reconnects and the other offers
+- GIVEN peers A and B sharing one mesh session, A's table keyed by B's connection id and B's table keyed by A's connection id
+- WHEN only A reconnects and is assigned a new connection id
+- THEN B, which has no session keyed by A's new id, offers to that id, and A, which still holds the session keyed by B's unchanged id, answers with `bye`, and no second mesh session opens
 
 ### Requirement: HTTP is the seed of last resort
 mesh-core raises `Unavailable` only for an `Urgent` want, and only once

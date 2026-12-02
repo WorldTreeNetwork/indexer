@@ -11,6 +11,7 @@
 - [ ] Tests: hub bounds and inject-rejection; an unknown transport name in `transports` or in an offer is ignored; WebRTC capacity and backpressure with a fake channel; QUIC length-prefix rejection; two native peers trade a chunk over the in-process hub
 - [ ] Journey test: `index-server` fixture, native peer, headless Chromium wasm peer; each serves the other a chunk the chunk route did not serve; a chunk nobody holds comes from `GET /chunks/{root}`
 - [ ] Acceptance covers a browser as the WebRTC answerer (native creates the offer). Random connection ids alone cover only one of the two WebRTC paths
+- [ ] Test: one-sided signalling reconnect. The session map is keyed by the remote connection id. When only A reconnects, B offers to A's new id, and A answers with `bye`. No second mesh session opens
 - [ ] `cargo test -p mesh-transport` and `cargo clippy -p mesh-transport --all-targets -- -D warnings` green; wasm32 lib builds with wasm-bindgen 0.2.130
 - [ ] Architecture review accept from an other-family reader (protocol blast)
 
@@ -55,4 +56,5 @@ Detail in `reviews/2026-12-02-advise-r2.md`. S1 to S6 are answered. Contract edi
 
 Detail in `reviews/2026-12-02-advise-r3.md`. S7 (main claim), S8, S9, S10 and the unknown-transport sentence are answered. One sentence is owed. Contract edit only; no product code. The round 3 accept box above stays open until S11 is read.
 
-- [ ] S11 One-sided reconnect: the spec sentence and the design "Dialing" clause name the wrong peer. The side that reconnected still holds the session under the other side's unchanged id, and it is the one that answers the new offer with `bye`
+- [x] S11 One-sided reconnect: the session map is keyed by the remote connection id. When only A reconnects, B has no entry for A's new id and offers; A still holds the session under B's unchanged id and answers with `bye`. One `bye`, no second session. Spec, design Dialing, and the test task say this
+- [ ] Architecture review round 4 accept after S11

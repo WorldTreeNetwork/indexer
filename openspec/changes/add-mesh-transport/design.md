@@ -473,10 +473,15 @@ These are client rules. They need no protocol field.
 - **Glare.** If an offer arrives from a peer we have a pending offer to,
   the side with the lower connection id keeps its offer. The other sends
   `bye` for its own and answers.
-- One mesh session per remote connection id. A second offer for an id
-  that already has a mesh session is answered with `bye`. That holds when
-  only one side reconnects signalling, because its id did not change.
-  After both sides reconnect, both connection ids are new, so a second
+- One mesh session per remote connection id. The table is keyed by the
+  remote id. A second offer from an id that already keys a mesh session
+  is answered with `bye`.
+- When only A reconnects signalling, A gets a new id and B keeps its id.
+  A still holds its session under B's unchanged id. B has no entry for
+  A's new id, so B is the side that offers to that new id. A, the side
+  that reconnected, answers that offer with `bye`. The outcome is one
+  `bye` and no second session.
+- After both sides reconnect, both connection ids are new, so a second
   mesh session to the same process is possible. mesh-core accepts it.
   `max_sessions` bounds how many stay open.
 
