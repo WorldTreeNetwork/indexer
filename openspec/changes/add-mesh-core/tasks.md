@@ -34,8 +34,17 @@
 
 ## Owed from architecture review round 2 2026-12-01
 
-- [ ] A1 (R1): Complete Hello retry/ack behavior after a lost final acknowledgement; test eventual handshake quiescence (reviews/2026-12-01-advise-r2.md).
-- [ ] A2 (R2): Preserve availability generations across digest removal/re-addition; define withdrawal, partial-snapshot retry and mutation during paging; correct convergence timing and add focused traces.
-- [ ] A3 (R5): Define aggregate byte admission and over-budget chunk behavior for downloads/uploads, including 16 MiB and mixed-size chunks; include announced bitmaps, upload pins and registry-dependent metadata in the resource formula.
-- [ ] A4 (R4): Restore reason-specific rejection backoff/rescheduling; test that a repeatedly rejecting preferred peer cannot starve a serving peer or create an immediate retry loop.
-- [ ] A5 (R6): Prevent blocked sessions retaining all upload reservations indefinitely; preserve observable critical events under event-queue pressure; correct loss/duplication accounting assertions and add adapter-facing traces.
+- [x] A1 (R1): Complete Hello retry/ack behavior after a lost final acknowledgement; test eventual handshake quiescence (reviews/2026-12-01-advise-r2.md).
+- [x] A2 (R2): Preserve availability generations across digest removal/re-addition; define withdrawal, partial-snapshot retry and mutation during paging; correct convergence timing and add focused traces.
+- [x] A3 (R5): Define aggregate byte admission and over-budget chunk behavior for downloads/uploads, including 16 MiB and mixed-size chunks; include announced bitmaps, upload pins and registry-dependent metadata in the resource formula.
+- [x] A4 (R4): Restore reason-specific rejection backoff/rescheduling; test that a repeatedly rejecting preferred peer cannot starve a serving peer or create an immediate retry loop.
+- [x] A5 (R6): Prevent blocked sessions retaining all upload reservations indefinitely; preserve observable critical events under event-queue pressure; correct loss/duplication accounting assertions and add adapter-facing traces.
+
+Answered in design.md `[A1]`–`[A5]` per steer.md DECISION 3. Tests owed at act:
+
+- [ ] A1: lost final acknowledgement → both sides stop sending Hello
+- [ ] A2: remove/re-add with changed holdings and delayed pre-removal messages; lost middle page; mutation between page polls
+- [ ] A3: 16 MiB manifest rejected under default budgets, accepted with 16 MiB budgets; mixed 256 KiB / 1 MiB manifests at the download budget boundary
+- [ ] A4: preferred peer rejecting busy repeatedly, slower peer serves; at most one request per backoff to the rejecter
+- [ ] A5: blocked session holding the whole upload reservation and a blocked manifest upload while a second session is served; full informational event queue when the urgent deadline fires; exact accounting counters for scripted loss/duplication traces
+- [ ] Hello `max_recv` above 1 MiB or below 16 KiB is a protocol error; `send_limit(sid)` before and after Hello

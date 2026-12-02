@@ -17,8 +17,11 @@ produce the same outputs, using ordered iteration and saturating arithmetic.
 Each side SHALL fix at session open the largest message it accepts (at least
 16 KiB, at most 1 MiB, no more than the transport's capacity) and SHALL send
 no message larger than the peer's declared limit, or 16 KiB before the peer's
-Hello. Hello SHALL be resent until the peer acknowledges it; later Hellos
-SHALL NOT change session parameters. The codec SHALL use shortest-form
+Hello, and SHALL reject a peer limit outside 16 KiB–1 MiB. Hello SHALL be
+resent until the peer acknowledges that it holds ours; a Hello SHALL be
+answered only when it says the sender does not yet know we hold its Hello, so
+handshake traffic stops after the last acknowledgement is delivered. Later
+Hellos SHALL NOT change session parameters. The codec SHALL use shortest-form
 varints and SHALL treat malformed, oversized or unknown non-extension messages
 as protocol errors that close the session; extension types 0x40–0xff SHALL be
 ignored. Framing on stream transports SHALL be a u32 big-endian length
@@ -29,6 +32,11 @@ checked against the receiver's limit before buffering.
 - WHEN B sends Data before A's resent Hello arrives
 - THEN every message B sends is at most 16 KiB until it has A's Hello, and no message exceeds the receiver's limit in any delivery order
 
+#### Scenario: lost final acknowledgement
+- GIVEN a handshake whose last acknowledging Hello is lost
+- WHEN later messages are delivered without loss
+- THEN both sides become done and stop sending Hello
+
 #### Scenario: malformed input closes only that session
 - GIVEN a session
 - WHEN it receives a truncated message, an overlong varint, trailing bytes, an oversized message, a misaligned fragment, or an unknown type below 0x40
@@ -38,8 +46,9 @@ checked against the receiver's limit before buffering.
 The core SHALL NOT require ordered or reliable delivery. Request ids SHALL be
 unique for the life of a session. Late, duplicate or wrong-kind replies SHALL
 be counted as waste and SHALL NOT affect other requests or earn strikes.
-Servers SHALL ignore duplicate or replayed requests and requests whose cancel
-arrived first, using bounded per-session state.
+Servers SHALL ignore requests whose id was already seen or lies below a
+bounded per-session window, and requests whose cancel arrived first; unseen
+ids inside the window SHALL be admitted.
 
 #### Scenario: reordered and duplicated fragments
 - GIVEN a chunk download whose Data fragments arrive reversed and with duplicates
@@ -75,10 +84,14 @@ session reaching the corruption limit SHALL be banned for its lifetime.
 
 ### Requirement: Versioned availability by segment
 The local holding SHALL be a set of chunk ids. Availability on the wire SHALL
-be per segment digest with a version that increases on every local change, as
+be per segment digest with a version drawn from one mesh-wide increasing
+counter on every local change (so a removed and re-added digest is newer than
+any earlier state), withdrawn by an empty snapshot at a new version, as
 snapshots (index list or paged bitmap), deltas from a stated base version, and
 periodic summaries; receivers SHALL apply deltas only on their base, ignore
-stale state, and resync on gaps or summaries ahead of them. Unknown digests
+stale state, and resync on gaps or summaries ahead of them; a snapshot whose
+version changes mid-stream SHALL restart at the new version, and incomplete
+snapshots and unanswered resyncs SHALL expire and be retried. Unknown digests
 SHALL be remembered (bounded) and resynced after a manifest defining them is
 added. Requests SHALL name chunk roots.
 
@@ -89,8 +102,13 @@ added. Requests SHALL name chunk roots.
 
 #### Scenario: convergence after loss and reordering
 - GIVEN a holder whose initial snapshot is lost, whose later deltas arrive reversed around an eviction, and whose old snapshot arrives after a delta
-- WHEN summaries and resyncs run for one refresh period
+- WHEN summaries and resyncs run with a loss-free window after the last change
 - THEN the receiver's view equals the holder's latest version
+
+#### Scenario: removal and re-addition
+- GIVEN a holder that removes a manifest, changes holdings, and adds it again, with pre-removal messages delayed
+- WHEN all messages are delivered
+- THEN the receiver's view equals the holder's current holdings and the delayed messages are ignored as stale
 
 #### Scenario: peers on different manifest versions
 - GIVEN peer A on manifest M1 and peer B on its successor M2 that appends a delta segment, on an open session
@@ -105,7 +123,9 @@ SHALL fail on no new coverage within the progress timeout or at its absolute
 lifetime. An urgent want SHALL raise `Unavailable` once per episode when no
 eligible session exists for the unavailable delay or the urgent budget
 elapses, whichever first. Inserting a chunk SHALL end its open requests
-without strikes.
+without strikes. A busy rejection SHALL exclude that session for that chunk for
+the retry backoff; a not-held or unknown-chunk rejection SHALL exclude it for
+the rest of the want.
 
 #### Scenario: trickling peer cannot stall fallback
 - GIVEN the only holder of an urgent chunk sends one new fragment just before each progress timeout
@@ -117,12 +137,23 @@ without strikes.
 - WHEN messages are polled
 - THEN no more than the per-session limit of requests is open to that holder at once
 
+#### Scenario: rejecting preferred peer
+- GIVEN a fast peer that rejects every request as busy and a slower peer that serves
+- WHEN the chunk is wanted
+- THEN the slower peer serves it and the fast peer receives at most one request for that chunk per backoff
+
 ### Requirement: Bounded resources and per-session backpressure
 Every peer-induced allocation SHALL be checked against a configured budget
 before it is made: sessions, download and upload bytes, fragment coverage,
 manifest transfers, control output, request bookkeeping, availability state,
-and events. Output SHALL be pulled per session so a blocked session does not
-hold back others; upload data SHALL be built at poll time.
+and events. Download and upload bytes SHALL be reserved per chunk against
+mesh-wide budgets across all sessions and manifests, and a manifest whose chunk
+size exceeds either budget SHALL be rejected when added. Output SHALL be pulled
+per session so a blocked session does not hold back others; upload data SHALL
+be built at poll time, and an upload whose session stays unpolled past the
+stall limit SHALL release its reservation and requeue. Critical events
+(unavailable, session closed, manifest received or failed, store failed) SHALL
+never be dropped; informational events MAY be dropped and counted.
 
 #### Scenario: hostile fragments and floods stay bounded
 - GIVEN a peer sending tiny misaligned fragments, changing totals, many requests and many availability pages
@@ -133,6 +164,21 @@ hold back others; upload data SHALL be built at poll time.
 - GIVEN one session the embedder does not poll and another it does
 - WHEN both have pending output
 - THEN the polled session completes its transfer
+
+#### Scenario: blocked session holds the upload budget
+- GIVEN a session whose uploads hold the whole upload reservation and which the embedder stops polling
+- WHEN a second session requests a chunk
+- THEN after the stall limit the reservation is released and the second session is served
+
+#### Scenario: chunk sizes at the budget boundary
+- GIVEN default budgets
+- WHEN a manifest with 16 MiB chunks is added, and then manifests with 256 KiB and 1 MiB chunks are wanted together
+- THEN the 16 MiB manifest is rejected as too large (and accepted when both budgets are 16 MiB), and concurrent downloads never reserve more than the download budget
+
+#### Scenario: critical event under queue pressure
+- GIVEN a full informational event queue
+- WHEN an urgent want's deadline passes
+- THEN `Unavailable` is still delivered
 
 ### Requirement: Upload serving and accounting
 The core SHALL serve requested chunks it holds that a known manifest lists,
@@ -148,9 +194,9 @@ wasted, plus header bytes separately, for the life of the session or mesh only.
 - THEN A's bytes up to B equal B's bytes down from A, and B's verified bytes equal the chunk count times the chunk size
 
 #### Scenario: accounting under loss and duplication
-- GIVEN dropped and duplicated fragments
+- GIVEN a scripted trace with dropped and duplicated fragments
 - WHEN the sync completes
-- THEN A's bytes up exceed B's bytes down, B's waste counts the duplicates, and verified bytes are still counted once per chunk
+- THEN every counter equals its value computed for that trace, each received byte counts as waste at most once, and verified bytes are counted once per chunk
 
 ### Requirement: Manifest exchange
 A session SHALL advertise its newest manifest in Hello. The core SHALL fetch a

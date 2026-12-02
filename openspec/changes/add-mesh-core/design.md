@@ -1,7 +1,16 @@
 # Design: add-mesh-core
 
 Amended 2026-12-01 after advise round 1 (`reviews/2026-12-01-advise.md`,
-R1–R7 and notes). Tags `[R#]` mark the answers.
+R1–R7 and notes) and round 2 (`reviews/2026-12-01-advise-r2.md`, A1–A5, per
+orchestrator DECISION 3 in `steer.md`). Tags `[R#]` / `[A#]` mark the answers.
+
+**Layering (DECISION 3 tripwire).** The sections titled *Loss tolerance — …*
+(handshake retry, availability convergence, request replay) exist only because
+the core tolerates loss, duplication and reordering. Everything else —
+framing, resource budget, scheduling and rejection handling, uploads,
+manifests, accounting, events — is written so it holds unchanged if a later
+contract requires reliable ordered delivery per session and those sections are
+deleted.
 
 ## ADR: mesh core protocol (proposed ADR-002, folds into ARCHITECTURE.md)
 
@@ -78,8 +87,11 @@ framing**:
 
 **Backpressure.** Output is pulled **per session**:
 `poll_transmit(sid, now) -> Option<Vec<u8>>`. The embedder calls it only when
-that session's transport can accept one message of up to the session's send
-limit, and `sessions_with_output()` lists sessions with something to send.
+that session's transport can accept one message of up to the session's
+current send limit, which it reads with `send_limit(sid)` (16 KiB until the
+peer's Hello, then the peer's `max_recv`; never above 1 MiB, so reserving
+1 MiB is always safe), and `sessions_with_output()` lists sessions with
+something to send.
 A blocked session never holds back another. A message once returned is
 considered sent; if the transport then fails to take it, the embedder closes
 the session (`close_session`), because a transport that drops polled messages
@@ -97,7 +109,7 @@ for extensions and ignored; any other unknown type is a protocol error.
 
 | Type | Name | Body |
 |---|---|---|
-| 0x01 | Hello | `"IXMS"` · version u8 = 1 · `max_recv` v · nonce `[u8;8]` · seen u8 (0/1) · flag u8 [· manifest id h32 · sequence v] |
+| 0x01 | Hello | `"IXMS"` · version u8 = 1 · `max_recv` v · nonce `[u8;8]` · flags u8 (bit 0 `have_yours`, bit 1 `know_you_have_mine`, bit 2 manifest present; other bits 0) [· manifest id h32 · sequence v] |
 | 0x02 | HaveSummary | v n (≥ 1) × (digest h32 · version v) |
 | 0x03 | HaveSnapshot | digest h32 · version v · nchunks v · encoding u8 · body: encoding 0 = start v (multiple of 8) · bitmap bytes (rest, ≥ 1); encoding 1 = index list (whole snapshot in one message) |
 | 0x04 | HaveDelta | digest h32 · base v · version v (> base) · set index list (n may be 0) · clear index list (n may be 0) |
@@ -115,32 +127,44 @@ Data and ManifestData payloads are at most `send_limit − 32` bytes. Fragment
 protocol error. A chunk is therefore covered by `total / 1024` units, tracked
 as a bitmap.
 
-## Session handshake `[R1]`
+## Loss tolerance — session handshake `[R1, A1]`
 
 - `open_session(now, transport_capacity)` fixes `max_recv` and the local nonce
-  (from the PRNG). It queues a Hello with `seen = 0`.
+  (from the PRNG). It queues a Hello with both flags 0.
 - Until a Hello from the peer arrives, the send limit is 16 KiB and the peer's
   manifest is unknown; every other message is valid before Hello.
-- On the peer's first Hello: record its `max_recv` (≥ 16 KiB, else protocol
-  error), nonce and manifest; send limit becomes the peer's `max_recv`.
+- On the peer's first Hello: record its `max_recv` (16 KiB ≤ `max_recv` ≤
+  1 MiB, else protocol error), nonce and manifest; send limit becomes the peer's `max_recv`.
   Version ≠ 1 closes the session (`Unsupported`). A nonce equal to ours closes
   it (`SelfConnection`).
 - Later Hellos: `max_recv`, version and nonce must equal the first, else
   protocol error; a manifest with higher sequence replaces the advertised one
   (and raises `PeerHello` again); others are ignored. Duplicates are harmless.
-- **Retry:** while we have not seen a Hello from the peer with `seen = 1`, we
-  resend Hello every `hello_retry_ms` (2000). Our Hellos carry `seen = 1` once
-  we hold the peer's Hello. Both sides stop resending once each has seen the
-  other's `seen = 1`. Trace test: A's Hello is lost, B's arrives, B sends
-  Data at 16 KiB, A's resent Hello arrives later; no message ever exceeds the
-  receiver's bound.
+- **Retry and acknowledgement `[A1]`.** Hello carries two flags:
+  `have_yours` (we hold the peer's Hello) and `know_you_have_mine` (we have
+  received a Hello from the peer with `have_yours = 1`). We are *done* when
+  `know_you_have_mine = 1`. While not done we resend Hello every
+  `hello_retry_ms` (2000). On receiving any Hello whose `know_you_have_mine =
+  0`, we answer with exactly one Hello (current flags), even when done. A
+  Hello with `know_you_have_mine = 1` is never answered, so replies cannot
+  echo. Termination: once a side is done it only answers Hellos from a side
+  that is not done; that side's next delivered answer makes it done. Traces
+  tested: A's first Hello lost (B sends Data at ≤ 16 KiB until A's resend
+  arrives; no message exceeds the receiver's bound); the final
+  acknowledgement lost, then full delivery — both sides stop sending Hello.
 
-## Availability `[R2]`
+## Loss tolerance — availability `[R2, A2]`
 
-Local: for every known segment digest, `version` (starts at 0; +1 on each
-change to our held bits in that segment, i.e. store, evict, or the segment
-newly becoming known through `add_manifest`), and the held bitmap derived
-from the held chunk-id set.
+Local: for every known segment digest, `version` and the held bitmap derived
+from the held chunk-id set. **Versions come from one mesh-wide counter**
+`[A2]`: every change to a digest's held bits (store, evict, the digest
+becoming known through `add_manifest`, or being withdrawn) takes the next
+counter value. A digest removed and later re-added therefore starts above
+every version any peer has seen for it; no per-digest history is kept.
+**Withdrawal:** when the last manifest using a digest is removed, the digest
+takes a new version and every session gets a one-message empty snapshot
+(index list, n = 0) at that version; then local state for it is dropped. A
+receiver applying an empty snapshot clears that holder's bits.
 
 Remote, per session and known digest: `version`, bitmap, and at most one
 snapshot under assembly (version, partial bitmap, byte-coverage bitmap).
@@ -149,13 +173,18 @@ snapshot under assembly (version, partial bitmap, byte-coverage bitmap).
   version > 0: right after Hello, whenever a digest's version changes from 0
   or a manifest is added, and every `have_refresh_ms` (15000). Paged to fit
   the send limit. A receiver that sees a known digest with announced version
-  greater than its recorded version, and no snapshot assembly or sync for it
-  within `have_sync_backoff_ms` (5000), sends HaveSync. An unknown digest is
+  greater than its recorded version sends HaveSync, unless it sent one for
+  that digest less than `have_sync_backoff_ms` (5000) ago. An assembly that
+  receives no new page for `have_sync_backoff_ms` is discarded, and an
+  unanswered HaveSync is resent after the same backoff while a summary shows
+  the holder ahead `[A2]`. An unknown digest is
   remembered (≤ 256 per session, oldest dropped).
 - **Snapshot.** Answer to HaveSync (also sent unprompted for small segments
   after Hello): our current version and bits, as one index-list message when
   that fits and is smaller, else bitmap pages streamed lazily from current
-  state. Each page carries the snapshot version; pages of a version are
+  state. If the digest's version changes before every page of a snapshot is
+  sent, the stream restarts from the first page at the new version, so a page
+  never carries bits from a different version than it names `[A2]`. Each page carries the snapshot version; pages of a version are
   assembled by byte coverage; overlapping pages must agree (else protocol
   error); a page with a newer version discards an older assembly; a page with
   a version ≤ the recorded version is ignored. Complete coverage replaces the
@@ -176,23 +205,29 @@ snapshot under assembly (version, partial bitmap, byte-coverage bitmap).
   therefore resynced without waiting for the refresh.
 - `nchunks` must equal the known segment's chunk count and indices must be
   below it, else protocol error.
-- **Convergence:** if the holder's state stops changing and messages are
-  eventually delivered, every receiver reaches the holder's latest version
-  within `have_refresh_ms + have_sync_backoff_ms + a round trip` of the last
-  change. Tests: lost initial snapshot; old snapshot arriving after a delta;
-  reversed delta order around an eviction; M1→M2 adoption on an open session.
+- **Convergence `[A2]`:** if the holder's state stops changing and every
+  retried message is eventually delivered, every receiver eventually reaches
+  the holder's latest version. If, after the last change, there is a window of
+  `have_refresh_ms + have_sync_backoff_ms + 2 round trips` with no loss, it
+  converges within that window. Tests: lost initial snapshot; lost middle
+  page; mutation between page polls; old snapshot arriving after a delta;
+  reversed deltas around an eviction; M1→M2 adoption on an open session;
+  remove/re-add of a manifest with changed holdings and delayed
+  pre-removal messages.
 
-## Requests `[R3]`
+## Loss tolerance — request identity `[R3]`
 
 - Request ids (`req`) are allocated by the requester from a per-session
   counter starting at 1, **never reused** in the session; chunk and manifest
   requests share it. At `u64::MAX` the session closes (`Exhausted`).
 - Requester: a Data/ManifestData/Reject for an id that is not open, or of the
   other kind, counts as wasted bytes and is ignored — never a strike.
-- Server: keeps per session the highest request id seen and a 1024-id
-  sliding window of ids already seen (anti-replay). A Request or
-  ManifestRequest whose id is in the window or below it is ignored
-  (duplicates, delayed copies, a Request arriving after its Cancel). A Cancel
+- Server: keeps per session the highest request id seen and a bitmap of
+  which ids in the 1024 ids up to it have been seen (anti-replay). A Request or
+  ManifestRequest is ignored when its id is marked seen or lies below the
+  window (duplicates, delayed copies, a Request arriving after its Cancel);
+  an unseen id inside the window is admitted, so out-of-order requests
+  work. A Cancel
   for an id in the window ends that upload if active or queued; a Cancel for
   an id not yet seen marks the id seen, so a later Request is ignored. This
   bounds bookkeeping to 128 bytes per session.
@@ -211,9 +246,8 @@ snapshot under assembly (version, partial bitmap, byte-coverage bitmap).
   (4) open chunk requests, and not excluded for this chunk (below). Highest
   smoothed throughput wins (EWMA of verified bytes/ms; zero elapsed time
   counts as 1 ms; new sessions start at the median of known sessions, or a
-  fixed optimistic value); ties by PRNG. In-flight chunk downloads are
-  limited by `download_budget` bytes (8 MiB): at most
-  `max(1, download_budget / chunk_size)` at once.
+  fixed optimistic value); ties by PRNG. A download starts only if its
+  `chunk_size` fits the remaining **download reservation** (below).
 - **Request timeouts.** A request fails when no fragment adds **new** coverage
   for `progress_timeout_ms` (5000), or `request_lifetime_ms` (20000) after it
   was sent, whichever comes first. Duplicate bytes are not progress. On
@@ -235,11 +269,28 @@ snapshot under assembly (version, partial bitmap, byte-coverage bitmap).
   is excluded for that chunk for the rest of the want. At `max_corrupt` (2)
   corrupt strikes the session is banned for its lifetime (no requests to it,
   `SessionClosed { reason: Misbehaving }`). No identity survives the session.
+- **Rejections `[A4]`.** On `Reject busy`: the session is excluded for that
+  chunk for `retry_backoff_ms` (5000) and the chunk is rescheduled. On
+  `Reject not held`: our view of that session's bit for the chunk is cleared
+  (until its next availability version sets it again) and the session is
+  excluded for that chunk for the rest of the want. On `Reject unknown
+  chunk`: excluded for the rest of the want. A chunk is never re-requested
+  from an excluded session, so a fast peer that keeps rejecting cannot absorb
+  retries; the next eligible holder gets the request. Test: preferred peer
+  rejects busy repeatedly, slower peer serves; one request per backoff to
+  the rejecting peer at most.
 - **Uploads.** A Request for a held chunk that a known manifest lists is
   queued (per session ≤ `upload_queue` (16), else `Reject busy`); a held miss
   in the store answers `Reject not held` and the chunk is dropped from the
-  held set (version bump, delta). Concurrent chunk uploads are limited by
-  `upload_budget` bytes (4 MiB) at `chunk_size` each. Next upload: any
+  held set (version bump, delta). An upload starts only if its `chunk_size`
+  fits the remaining **upload reservation**. **Stall release `[A5]`:** an
+  active upload whose session has not been polled for `upload_stall_ms`
+  (5000) is suspended: its reservation and pinned bytes are released and the
+  request goes back to the tail of that session's queue (resuming from its
+  next unsent offset when re-admitted). The single manifest-upload slot is
+  released the same way. So sessions the embedder stops polling cannot hold
+  every slot; test: a blocked session holding the whole upload reservation,
+  and a blocked manifest upload, while a second session is served. Next upload: any
   session waiting longer than `upload_aging_ms` (3000) first (oldest first),
   else highest `(verified_down_from + C) / (up_to + C)` with C = that chunk's
   size, ties round-robin by session id. Optional `upload_rate` bytes/s token
@@ -266,7 +317,20 @@ snapshot under assembly (version, partial bitmap, byte-coverage bitmap).
   bytes, at most `manifest_uploads` (1) at a time overall (else
   `Reject busy`); unknown id → `Reject manifest not held`.
 
-## Resource budget `[R5]`
+## Resource budget `[R5, A3]`
+
+**Byte reservations `[A3]`.** Active chunk downloads reserve their
+`chunk_size` from `download_budget` (default 8 MiB) and active chunk uploads
+from `upload_budget` (default 4 MiB), summed across all sessions and all
+manifests (mixed chunk sizes included); a transfer starts only when its size
+fits what remains, and releases it when it ends or is suspended.
+`add_manifest` rejects a manifest whose `chunk_size` exceeds either budget
+with `Err(ChunkTooLarge)` (DECISION 3, option a), so every admitted chunk
+can always eventually start and nothing queues forever; with defaults,
+chunk sizes up to 4 MiB are accepted, and an embedder using 16 MiB chunks
+raises both budgets. Tests: 16 MiB manifest rejected under defaults and
+accepted with 16 MiB budgets; mixed 256 KiB / 1 MiB manifests filling the
+download budget exactly.
 
 Core-owned memory, all limits checked before allocation, overflow behaviour
 in brackets:
@@ -274,24 +338,38 @@ in brackets:
 | Item | Bound |
 |---|---|
 | Sessions | `max_sessions` (64) [`open_session` errors] |
-| Chunk downloads | `download_budget` (8 MiB) + coverage `chunk_size/8192` B each |
-| Chunk uploads | `upload_budget` (4 MiB), bytes shared with the store's `Arc` |
-| Manifest download | `manifest_inflight × max_manifest_bytes` (64 MiB) + coverage `max/8192` B; held until the event is drained |
+| Chunk downloads | reserved bytes ≤ `download_budget` (8 MiB) + coverage `ceil(chunk_size/1024)/8` B each |
+| Chunk uploads | pinned bytes ≤ `upload_budget` (4 MiB), `Arc` shared with the store |
+| Manifest download | `manifest_inflight × max_manifest_bytes` (64 MiB) + coverage `ceil(ceil(total/1024)/8)` B; held until the event is drained |
 | Manifest upload | shared `Arc` of registered bytes; 1 at a time |
 | Per-session control output | `control_budget` (64 KiB) of queued Cancel/Reject/Summary bytes [session closed `TooSlow`]; deltas and snapshots are generated from state at poll time, not queued |
 | Per-session request bookkeeping | open requests ≤ per-session caps; anti-replay window 128 B; upload queue ≤ 16 entries |
-| Per-session availability | per known digest: bitmap `nchunks/8` B + at most one assembly (`nchunks/8 + nchunks/64` B); unknown digests ≤ 256 × 32 B |
-| Events | `max_events` (1024) [oldest informational events dropped and counted in `totals().events_dropped`; `ManifestReceived` is never dropped] |
+| Per-session availability | per known digest: remote bitmap `ceil(nchunks/8)` B + announced bitmap `ceil(nchunks/8)` B + at most one assembly (`ceil(nchunks/8) + ceil(nchunks/64)` B) + ~64 B bookkeeping (versions, timers, digest); unknown digests ≤ 256 × 32 B |
+| Mesh-wide per digest | local held bitmap `ceil(nchunks/8)` B + ~96 B (digest, version, counts) + chunk-location index entry per chunk (~48 B: root → (digest, index)) |
+| Events | informational queue ≤ `max_events` (1024) [oldest dropped, counted in `totals().events_dropped`]; critical queue unbounded in count but bounded by structure (below) |
 
-Total ≈ `download_budget + manifest_inflight·max_manifest_bytes +
-max_sessions·(control_budget + 2.2·H + 9 KB)` where H = bytes of one full
-have-bitmap over known segments (~9.4 KB at 75k chunks): about 8 + 64 + 64 ×
-0.09 ≈ 78 MiB with every default at its maximum, independent of chunk size.
+Total ≈ `download_budget + upload_budget + manifest_inflight·max_manifest_bytes
++ R + max_sessions·(control_budget + 3.2·H + 64·D + 9 KB)`, where H = bytes of
+one full bitmap over known segments (~9.4 KB at 75k chunks), D = known
+digests, and R = the mesh-wide registry index (~48 B per known chunk + H +
+~96 B per digest; ~3.7 MB at 75k chunks). With every default at its maximum:
+8 + 4 + 64 + 3.7 + 64 × (64 + 30 + 2 + 9) KB ≈ 86 MiB. Upload bytes are pins
+on `Arc`s the store returned; they are core-retained while pinned.
 The store, the manifest registry and the embedder's transport buffers are the
 embedder's. Removing a manifest frees what only it used. Message-flood CPU
 and session admission beyond `max_sessions` are the embedder's to limit.
 
-## Accounting `[R6]`
+**Events `[A5]`.** `Unavailable`, `SessionClosed`, `ManifestReceived`,
+`ManifestFailed` and `StoreFailed` are *critical*: never dropped, kept in a
+separate queue drained before informational events. Their count is bounded
+by structure: one `Unavailable` per want episode (episodes need embedder
+`want` calls), one `SessionClosed` per session, manifest events ≤
+`manifest_inflight` outstanding, one `StoreFailed` per verified chunk.
+`ChunkStored`, `ChunkCorrupt` and `PeerHello` are informational. Test: full
+informational queue when the urgent deadline fires; `Unavailable` still
+arrives.
+
+## Accounting `[R6, A5]`
 
 Per session, payload bytes only (headers are in `wire_up` / `wire_down`):
 
@@ -299,19 +377,23 @@ Per session, payload bytes only (headers are in `wire_up` / `wire_down`):
 - `down`: Data payload bytes received for an open chunk request.
 - `verified_down`: `chunk_size`, added once when a chunk from this session
   verifies and is stored.
-- `wasted`: payload bytes that were duplicate, for no open request, of the
-  wrong kind, or part of a chunk that failed.
+- `wasted`: each received payload byte at most once: bytes that were
+  duplicate, for no open request, of the wrong kind, or part of a chunk that
+  then failed (a duplicate byte of a failed chunk is counted once, not
+  twice).
 - `chunks_up`, `chunks_down`, `corrupt`, `timeouts`.
 
-Totals add these over all sessions ever opened. Under loss, `A.up(B) ≥
-B.down(A)`; with lossless, duplicate-free delivery they are equal. Manifest
-bytes are counted in the same fields with `manifest_` prefixes.
+Totals add these over all sessions ever opened. No ordering between
+`A.up(B)` and `B.down(A)` holds in general (loss lowers `down`, duplication
+raises it); tests assert exact counters for fixed scripted traces. With
+lossless, duplicate-free delivery they are equal. Manifest bytes are counted
+in the same fields with `manifest_` prefixes.
 
 ## Public API
 
 ```rust
 Mesh::<S: ChunkSource + ChunkSink>::new(cfg: MeshConfig, store: S, seed: [u8; 32])
-mesh.add_manifest(&SignedManifest, &VerifyingKey) -> Result<ManifestId>
+mesh.add_manifest(&SignedManifest, &VerifyingKey) -> Result<ManifestId>   // Err(ChunkTooLarge) over budget
 mesh.remove_manifest(&ManifestId, now)
 mesh.mark_have(roots, now)        // trusted: chunks the embedder already verified into the store
 mesh.evict(root, now)             // embedder dropped a chunk
@@ -321,6 +403,7 @@ mesh.open_session(now, transport_capacity) -> Result<SessionId>
 mesh.close_session(sid, now)
 mesh.handle_message(sid, &[u8], now)    // protocol error -> session closed + SessionClosed
 mesh.sessions_with_output() -> Vec<SessionId>
+mesh.send_limit(sid) -> Option<usize>
 mesh.poll_transmit(sid, now) -> Option<Vec<u8>>
 mesh.handle_timeout(now);  mesh.poll_timeout() -> Option<u64>
 mesh.poll_event() -> Option<Event>
