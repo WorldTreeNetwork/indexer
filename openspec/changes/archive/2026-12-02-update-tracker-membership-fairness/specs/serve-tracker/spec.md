@@ -1,6 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Membership stays off the hot path
+<!-- base: 8cd0f7ddc1bc047c34d9f47fd79a275c292ee43e openspec/specs/serve-tracker/spec.md -->
 The tracker SHALL NOT call the index on a scrape. On an announce it
 SHALL NOT call the index for a swarm whose stored sequence equals the
 sequence of the one `Arc<Snapshot>` that request loaded
