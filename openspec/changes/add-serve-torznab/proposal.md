@@ -30,9 +30,11 @@ any BitTorrent client.
 ## User journey & surfaces
 No new UI because the outcome is an API. An operator adds a "Generic
 Torznab" indexer in Prowlarr (or any Torznab client) with URL
-`http://host:8080`, API path `/api` and any API key. Working: the indexer test
-passes caps, a title search returns items with magnet links. Empty: a query
-with no match, or an empty query, returns a valid feed with zero items.
+`http://host:8080`, API path `/api` and any API key. Working: caps load and a
+title search returns items with magnet links. Empty: a query with no match,
+or an empty query, returns a valid feed with zero items, so a client "test"
+action that requires results reports "no results" (not verified by running
+a client; see design "Empty query").
 Failed: a malformed parameter returns a Torznab `<error>` element; an index
 fault returns error 900. Off: the server is down; the client marks the
 indexer failing.

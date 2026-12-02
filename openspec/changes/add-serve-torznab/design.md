@@ -10,12 +10,32 @@ Index cache miss copies and re-hashes a 256 KiB chunk (FACT 15).
 
 ## What we validate against
 There is no authoritative machine-readable Torznab schema (no XSD). The
-reference is the Torznab 1.3 specification prose
-(torznab.github.io/spec-1.3-draft, `torznab:attr` namespace
-`http://torznab.com/schemas/2015/feed`) and the elements Prowlarr's and
-Jackett's Torznab parsers read. Tests parse every response with a real XML
-parser and assert that shape (below). The report says "shape-checked against
-the spec prose and client parsers", not "schema-valid".
+oracle is three pinned texts, used as **shape checks**, not as executed
+client parsers:
+
+1. RSS 2.0 (rssboard.org/rss-specification): `rss@version="2.0"`, one
+   `channel` with required `title`, `link`, `description`; each `item` has a
+   `title` or `description`; `enclosure` has `url`, `length`, `type`.
+2. Torznab 1.3 draft (torznab.github.io/spec-1.3-draft): caps elements
+   (`server`, `limits`, `searching/*@available,@supportedParams`,
+   `categories/category@id,@name`); namespace
+   `http://torznab.com/schemas/2015/feed`; `torznab:response@offset,@total`;
+   `torznab:attr@name,@value` with `size` and `category` required, several
+   `category` attrs allowed; `<error code description>` codes.
+3. Prowlarr `src/NzbDrone.Core/Indexers/Definitions/Torznab/TorznabRssParser.cs`
+   at commit `2d6c818aec2d35cd91d7ed6537396edeb907ce5e` (2024-06-26): reads
+   `error@code/@description` (100–199 = auth), `torznab:attr` `size`,
+   `category` (list, falling back to `<category>` elements), `infohash`,
+   `magneturl`, `seeders`/`peers` (optional), `downloadvolumefactor` /
+   `uploadvolumefactor` (default 1), and enclosure URLs through its base RSS
+   parser.
+
+Tests parse every response with a real XML parser (roxmltree) and assert
+exactly these elements and attributes, the q-only capability declarations
+and the pubDate policy. No client (Prowlarr, Jackett, Sonarr, Radarr) is
+executed; the report says "shape-checked against the RSS 2.0 spec, the
+Torznab 1.3 draft and Prowlarr's parser at 2d6c818", never "schema-valid" or
+"compatible with client X".
 
 ## Endpoint
 `GET /api` with query parameters. Every response is XML, HTTP 200 (the
@@ -71,9 +91,12 @@ incorrect, 202 no such function, 900 unknown error (index fault).
 
 Items carry top-level categories only (the index does not know quality or
 format). `cat` filtering matches by family: a requested id `c` matches an
-item category `k` when `c / 1000 == k / 1000`, so Sonarr's `5030,5040` match a
-5000 item and Radarr's `2040` matches a 2000 item. No `cat` = no filter.
-Ids that are not numbers → error 201; unknown numeric ids simply match nothing.
+item category `k` when `c / 1000 == k / 1000`, so `5030,5040` match a 5000
+item and `2040` matches a 2000 item. Requested ids are ORed; an item is
+emitted once however many of its categories match. Family matching ignores
+whether `c` is a recognised subcategory: `2999` matches family 2000; an id
+whose family has no items here (e.g. `6000`, `100001`) matches nothing. No
+`cat` = no filter. A `cat` element that is not a u32 → error 201.
 
 ## Search response
 
@@ -81,7 +104,9 @@ Ids that are not numbers → error 201; unknown numeric ids simply match nothing
 <?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:torznab="http://torznab.com/schemas/2015/feed">
 <channel>
-  <title>index-server</title><description>Internet Archive torrent index</description>
+  <title>index-server</title>
+  <link>https://archive.org/</link>
+  <description>Internet Archive torrent index. pubDate is the index snapshot time, not the item upload date; seeders and peers are unknown and omitted.</description>
   <torznab:response offset="0" total="N"/>
   <item>
     <title>…</title>
@@ -112,14 +137,16 @@ Field decisions:
   announce URL.
 - **pubDate — no upload date exists in the index.** We emit the manifest's
   `created_unix` (the time this index snapshot was signed), formatted RFC 2822
-  in GMT, for every item. It is a true date about the data the server is
-  serving, not the item's upload date; clients such as Sonarr/Radarr reject
-  items without a pubDate, so omitting it would make the indexer unusable
-  for them. It is stated in the description of the channel ("pubDate is the
-  index snapshot time") and here. Clients' "age" will read as the snapshot
-  age.
+  in GMT, for every item, taken from the same snapshot as the records (one
+  `Arc<Snapshot>` per request). It is a true date about the data served, not
+  the item's upload date; it is disclosed in the channel description and
+  here. Clients' "age" reads as the snapshot age and refreshes with every
+  new manifest. A `created_unix` past 9999-12-31T23:59:59Z is clamped to that
+  instant (formatting never panics). We emit a date rather than omit it
+  because RSS consumers commonly require one; that is a judgement, not a
+  verified client behaviour.
 - **seeders / peers / grabs: omitted.** The index has no swarm data; inventing
-  a number would mislead ranking. Clients treat absent seeders as unknown.
+  a number would mislead ranking. Prowlarr's parser treats them as optional.
   serve-tracker may add its own swarm counts in a later change.
 - **downloadvolumefactor 0 / uploadvolumefactor 1**: there is no ratio
   economy (public torrents); emitted so clients do not assume private-tracker
@@ -131,50 +158,104 @@ Field decisions:
 
 ## Bounds on one request
 
-- **Empty query** (`q` absent, blank, or with no alphanumeric token): no
-  index work at all; a valid feed with zero items and `total="0"`. Clients
-  use this to test the indexer and to poll RSS. Known consequence: indexer
-  tests that require at least one result (Sonarr's "no results" warning)
-  warn; a "latest items" feed needs an enumeration API index-format does not
-  have (out of scope, follow-up).
-- **Window**: `offset + limit ≤ max_window` (default 1000). The search asks
-  `search_title(q, n)` for `n = offset + limit + 1` (no `cat`) or
-  `n = max_window` (with `cat`, so filtering has records to choose from),
-  filters by category, then returns `[offset, offset + limit)`. `offset ≥
-  max_window` returns zero items.
-- **total** = the number of matching (category-filtered) records found within
-  the scanned window. It is exact when the scan ended before `n`, otherwise a
-  lower bound (one more than the last returned position when more exist), so
-  clients that page until fewer than `limit` items come back stop correctly.
-- **Chunk budget**: each search may cause at most `search_budget_chunks`
-  (default 128, i.e. 32 MiB hashed at 256 KiB) Index cache misses. The
-  `PackSource` counts misses in a thread-local budget set by the search for
-  the blocking thread running it, and fails the read once it is spent. A
-  search over budget returns a valid feed with zero items, `total="0"`, and
-  the HTTP header `X-Torznab-Truncated: budget`, and is logged. Rationale: an
-  error code makes Prowlarr mark the whole indexer failing and back off all
-  queries; zero results only affect this one over-broad query.
-- **Directories are pre-loaded at adoption** (startup and every reload): the
-  snapshot runs one infohash probe that loads every segment directory into
-  the Index before it is published, so directory loads never count against a
-  search's budget and the first search after a swap is not penalised. This
-  adds ~one directory plus one hash block read per segment to adoption.
-- **Concurrency**: at most `max_concurrent_searches` (default = available
-  parallelism) searches run on the blocking pool at once; further searches
-  wait their turn on an async semaphore (no blocking-pool exhaustion).
-- An index fault other than the budget (decode, corrupt chunk) → `<error
-  code="900">`.
+### Parameters and paging
+- `limit`: absent → 50; `0` → zero items; above 100 → 100. `offset`: absent →
+  0. Each must parse as an unsigned 64-bit decimal, else error 201
+  (negative, non-numeric and overflowing values included). Arithmetic is
+  saturating; nothing panics.
+- `q`: tokenized with the index tokenizer. No token (absent, blank,
+  punctuation only) → the empty-query answer below. More than 16 distinct
+  tokens → error 201 (bounds the number of posting streams).
+- **Output window**: positions `[offset, min(offset + limit, max_window))` of
+  the category-filtered candidate list (default `max_window` 1000). The last
+  page is clamped, not rejected. `offset ≥ max_window` → no index work, zero
+  items, `total="0"`, header `X-Torznab-Truncated: window`.
+- **Candidate scan**: `search_title(q, n)` with `n = min(offset + limit,
+  max_window) + 1` without `cat`, or `n = max_window + 1` with `cat`. The `+1`
+  is a lookahead record allowed past the output window; it is never emitted.
+- **total**: `m` = number of category-matching records among the candidates.
+  If fewer than `n` candidates came back, the scan was complete and `m` is
+  exact. Otherwise `m` is a lower bound, the response carries
+  `X-Torznab-Truncated: window`, and without `cat` `m > offset + limit`, so a
+  client paging until it gets fewer than `limit` items asks again. With `cat`
+  the candidate prefix may hold fewer matches than exist further on (a
+  selective category beyond the first `max_window` title matches is not
+  found); the header discloses that the answer is a bounded prefix, not the
+  complete set.
+
+### Empty query
+No index work at all; a valid feed with zero items and `total="0"`. Clients
+use it to test the indexer and to poll RSS. Consequence: client "test"
+actions that require at least one result report "no results" for this
+indexer (not verified by running a client); a latest-items feed needs an
+enumeration API index-format lacks (out of scope, follow-up).
+
+### Work envelope
+The guarantee is stated in units the server can enforce without changing
+index-format:
+
+1. **Copy-and-hash budget (enforced).** A search may cause at most
+   `search_budget_chunks` (default 128 = 32 MiB at 256 KiB) chunk reads from
+   the packs, i.e. Index cache misses, each of which copies and re-hashes one
+   chunk (FACT 15). `PackSource` counts them in a thread-local budget that
+   the blocking closure installs and an RAII guard restores on exit or
+   unwind. Over budget → a valid feed with zero items, `total="0"`, header
+   `X-Torznab-Truncated: budget`, logged. This is an incomplete answer by
+   policy, not a zero-match result: an error code would make Prowlarr mark
+   the whole indexer failing (codes ≥ 200 throw in its parser).
+2. **Residual work on cache hits (bounded, not budgeted).** `Index::fetch`
+   returns cache hits before calling the source, so decoding chunks that are
+   already cached costs no budget. Its size is bounded by inputs: at most 16
+   tokens × S segments posting streams, each reading its list monotonically;
+   the cache holds at most `lookup_cache_chunks` chunks at a time (it empties
+   when full, so a chunk evicted mid-scan must be re-read and is charged);
+   chunks other requests insert during a search are bounded by their own
+   budgets and `max_concurrent_searches`; record materialization and
+   visibility checks are at most `n × (S + 1)` block decodes. Per search,
+   posting-chunk visits ≤ 2 × 16 × S boundary visits + `lookup_cache_chunks`
+   + `max_concurrent_searches × search_budget_chunks`, plus ≤ `n × (S + 1)`
+   block decodes. With defaults at full scale (S ≈ 40) that is a CPU bound of
+   the order of a second of decoding, not a tight one. Making it tight needs
+   an index-format API that counts every chunk visit (hits included) and
+   returns partial results, e.g.
+   `Index::search_title_bounded(q, limit, max_chunk_visits) -> Result<(Vec<Record>, bool)>`;
+   that is a follow-up for index-format, not this change.
+3. **No timeouts claimed.** Synchronous index work is not interrupted; the
+   bounds above are what limit it.
+
+### Concurrency and admission
+- At most `max_concurrent_searches` searches execute on the blocking pool.
+  The permit is an owned semaphore permit moved **into** the blocking
+  closure, so it is released only when the index work actually ends, even if
+  the HTTP request was cancelled meanwhile.
+- At most `max_queued_searches` (default 4 × concurrency) wait for a permit;
+  a search beyond that gets zero items, `total="0"` and
+  `X-Torznab-Truncated: busy` at once (same reasoning as the budget).
+- `max_concurrent_searches` must be ≥ 1: the CLI rejects 0 and `Config`
+  values of 0 are treated as 1.
+- Budget exhaustion is recorded by the guard for the closure that ran it and
+  reset on exit, so a pool thread reused after a failed or exhausted search
+  starts clean; other index faults (decode, corrupt chunk) → error 900.
+
+### Directory pre-load
+At adoption (startup and each reload) the snapshot runs
+`find_by_infohash(&[0; 20])` before publication. It loads every segment's
+directory, then the hash blocks whose fences cover the 8-byte prefix `0…0`
+(normally one per segment; more only if records share that prefix) and any
+records with that full infohash. Failure is logged and adoption proceeds;
+lookups that need the failed part answer 500. It is not budgeted.
 
 ## Plug-in (per add-serve-http design)
 
 - `src/torznab.rs`: `pub fn routes() -> Router<AppState>`; one `.merge` line in
   `app::router`.
 - `Config.torznab: torznab::TorznabConfig { trackers: Vec<String>,
-  max_window: usize, search_budget_chunks: u32, max_concurrent_searches: usize }`
+  max_window: usize, search_budget_chunks: u32, max_concurrent_searches: usize,
+  max_queued_searches: usize }`
   with `Default`, set in `Config::new`.
 - `cli::ServeArgs` flattens `torznab::TorznabArgs`: `--torznab-tracker <url>`
   (repeatable), `--torznab-max-window`, `--torznab-search-budget-chunks`,
-  `--torznab-max-concurrent-searches`.
+  `--torznab-max-concurrent-searches` (≥ 1), `--torznab-max-queued-searches`.
 - The semaphore and config live in `AppState` (one extra field set from
   `Config` at `start`), so handlers reach them through `State<AppState>`.
 - `state.rs` gains the thread-local chunk budget used by `PackSource` and the
