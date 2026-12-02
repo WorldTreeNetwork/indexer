@@ -17,13 +17,18 @@ chunks (DECISION 1), so peers on different manifest versions must still trade.
   sans-IO state machine over `index-format`. No threads, timers, sockets or
   randomness: the embedder passes time (ms), entropy (a 32-byte seed),
   inbound messages, and drains outbound messages and events.
-- Wire protocol v1: ten message types, one mesh message per transport message,
-  at most 16 KiB by default (negotiable up to 1 MiB); chunks travel as
-  fragments and are verified whole against the manifest (length, BEP 52
-  root, SHA-1) before they are stored.
-- Have-maps keyed by segment digest (SHA-256 of a segment's chunk roots) with
-  per-segment bitmaps or index lists, so a full 75k-chunk have-map is ~9 KB and
-  a sparse peer's is tiny; segments shared across manifest versions are
+- Wire protocol v1: eleven message types, one mesh message per transport
+  message; each side declares the largest message it accepts (16 KiB to
+  1 MiB) and senders stay under the peer's limit (16 KiB before its Hello).
+  Tolerates loss, duplication and reordering. Chunks travel as 1 KiB-aligned
+  fragments and are verified whole against the manifest (length, BEP 52 root,
+  SHA-1) before they are stored. Mesh-transport frames messages (one data
+  channel message, or a u32 length prefix on QUIC).
+- Availability keyed by segment digest (SHA-256 of a segment's chunk roots),
+  versioned per digest, exchanged as snapshots (bitmap pages or index lists),
+  deltas from a base version and periodic summaries that trigger resync, so
+  views converge after loss and a full 75k-chunk map is ~9 KB while a sparse
+  peer's is tiny; segments shared across manifest versions are
   traded by peers on different versions. The local store is keyed by chunk id.
 - Request scheduling (urgent then rarest-first background, per-peer and total
   in-flight caps, timeouts, re-request, "unavailable" fallback signal for the

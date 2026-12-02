@@ -1,7 +1,7 @@
 # Tasks
 
 - [ ] Crate `crates/mesh-core` depending on `index-format`; no threads/timers/sockets/randomness in the core
-- [ ] Wire codec: ten v1 messages, shortest-form varints, size limits, malformed-input rejection
+- [ ] Wire codec: eleven v1 messages, shortest-form varints, size limits, malformed-input rejection
 - [ ] Manifest registry: verify with trusted key, segment digests, root → (digest, index) locations
 - [ ] Local have-set by chunk id; have-map messages (bitmap or index list, paged under the message limit)
 - [ ] Sessions: open/close, Hello negotiation, remote have-maps, protocol errors close the session
@@ -11,5 +11,23 @@
 - [ ] Accounting: per-session and total up/down/verified/wasted bytes
 - [ ] Manifest exchange: request, fragmented data, size cap, `ManifestReceived`
 - [ ] Tests: codec round-trip and malformed input; two in-memory peers sync a segment; corrupted chunk rejected and re-fetched; reorder/duplicate/loss tolerance; peers on different manifest versions; scheduling and timeouts; accounting; manifest exchange
+- [ ] Handshake: directional limits, Hello retry/ack, immutable parameters, self-connection; asymmetric-Hello trace test
+- [ ] Availability: versions, snapshots, base deltas, summaries, HaveSync with backoff, unknown-digest memory; convergence tests
+- [ ] Requests: session-lifetime ids, anti-replay window, cancel-first, kind/root/total binding; late-reply and duplicate tests
+- [ ] Liveness: progress timeout, request lifetime, urgent budget, insert race; trickle and alternating-holder tests
+- [ ] Budgets: sessions, download/upload bytes, coverage, manifest transfer, control output, events; hostile-input tests
+- [ ] Per-session `poll_transmit`, `sessions_with_output`; blocked-session test; accounting under loss/duplication
+- [ ] Manifest exchange: requested-id binding, serving from signed bytes, removal cleanup; wrong-id test
+- [ ] Replay trace digest pinned and equal native/wasm
 - [ ] Same suite on wasm32-unknown-unknown via wasm-bindgen-test (Node); `scripts/test-wasm.sh`
 - [ ] Architecture review accept from an other-family reader (protocol blast)
+
+## Owed from architecture review 2026-12-01
+
+- [x] R1: Amend Hello negotiation for asymmetric loss/reordering, safe directional size limits, retry/duplicate rules and handshake trace tests (reviews/2026-12-01-advise.md).
+- [x] R2: Amend have-map reconciliation for lost/reordered snapshots and deltas, bounded paging, and re-advertisement after manifest adoption; add convergence scenarios.
+- [x] R3: Amend session-lifetime request identity, duplicate/type binding, reordered cancellation and terminal cleanup; add late-packet and idempotence scenarios.
+- [x] R4: Amend urgent fallback and request lifetime with finite progress budgets, exact episode resets, corruption exclusion and HTTP-insert race handling; add adversarial liveness scenarios.
+- [x] R5: Amend aggregate memory/admission budgets for manifests, fragment metadata, events, uploads and request bookkeeping, including maximum chunk sizes and cleanup; add resource-bound scenarios.
+- [x] R6: Amend transport framing/capacity ownership, per-session backpressure and output acceptance, plus precise accounting semantics; add blocked-session and loss/duplicate scenarios.
+- [x] R7: Amend manifest exchange with requested-ID binding, fixed-total/overlap rules, terminal retry/failure ownership and signed-byte serving lifecycle; add wrong-ID and loss scenarios.
