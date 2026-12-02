@@ -17,6 +17,7 @@ pub mod app;
 pub mod cli;
 pub mod config;
 pub mod http;
+pub mod index_torrent;
 pub mod state;
 pub mod store;
 pub mod testing;

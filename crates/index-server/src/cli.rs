@@ -53,6 +53,8 @@ pub struct ServeArgs {
     pub torznab: crate::torznab::TorznabArgs,
     #[command(flatten)]
     pub tracker: crate::tracker::TrackerArgs,
+    #[command(flatten)]
+    pub index_torrent: crate::index_torrent::IndexTorrentArgs,
 }
 
 #[derive(Args, Debug)]
@@ -96,6 +98,7 @@ impl ServeArgs {
             lookup_cache_chunks: self.lookup_cache_chunks,
             torznab: self.torznab.to_config(),
             tracker: self.tracker.to_config(),
+            index_torrent: self.index_torrent.to_config(),
             ..Config::new(&self.data, parse_key(&self.publisher_key)?)
         })
     }

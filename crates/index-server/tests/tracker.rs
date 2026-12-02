@@ -1195,7 +1195,11 @@ async fn membership_negative_reload_extra_and_caps() {
     );
     server.shutdown().await.unwrap();
 
-    let (_dir, _fixture, server) = boot(|cfg| cfg.tracker.max_extra = 1).await;
+    let (_dir, _fixture, server) = boot(|cfg| {
+        cfg.tracker.max_extra = 1;
+        cfg.index_torrent.enabled = false;
+    })
+    .await;
     let extra = [0x94u8; 20];
     let another = [0x95u8; 20];
     assert_eq!(server.state().register_tracked_infohash(extra), Ok(()));

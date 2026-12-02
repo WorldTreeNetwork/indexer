@@ -387,6 +387,29 @@ async fn corrupt_chunk_is_500_for_fetch_and_lookup() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn corrupt_chunk_with_matching_etag_is_304() {
+    let d = tempfile::tempdir().unwrap();
+    let f = base_fixture(d.path());
+    let p = store::pack_path(d.path(), 1);
+    let mut bytes = std::fs::read(&p).unwrap();
+    bytes[100] ^= 0xff;
+    std::fs::write(&p, bytes).unwrap();
+    let s = serve(&f).await;
+    let root = f.manifest.segments[0].chunks[0].root.to_hex();
+    let r = client()
+        .get(url(&s, &format!("/chunks/{root}")))
+        .header(header::IF_NONE_MATCH, format!("\"{root}\""))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(r.status(), StatusCode::NOT_MODIFIED);
+    assert_eq!(r.headers()[header::ETAG], format!("\"{root}\""));
+    assert_eq!(r.headers()[header::ACCEPT_RANGES], "bytes");
+    assert!(r.bytes().await.unwrap().is_empty());
+    s.shutdown().await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn startup_refusals() {
     // Missing pack.
     let d = tempfile::tempdir().unwrap();

@@ -237,6 +237,7 @@ struct Inner {
     reload_lock: Mutex<()>,
     torznab: crate::torznab::Runtime,
     tracker: crate::tracker::Runtime,
+    index_torrent: crate::index_torrent::Runtime,
 }
 
 /// Cheap-to-clone handle every protocol module shares.
@@ -269,6 +270,7 @@ impl AppState {
             reload_lock: Mutex::new(()),
             torznab: crate::torznab::Runtime::new(cfg.torznab.clone()),
             tracker: crate::tracker::Runtime::new(cfg.tracker.clone())?,
+            index_torrent: crate::index_torrent::Runtime::new(cfg.index_torrent.clone()),
         })))
     }
 
@@ -283,6 +285,10 @@ impl AppState {
 
     pub fn tracker(&self) -> &crate::tracker::Runtime {
         &self.0.tracker
+    }
+
+    pub fn index_torrent(&self) -> &crate::index_torrent::Runtime {
+        &self.0.index_torrent
     }
 
     /// Track `infohash` without an index lookup. Idempotent. Not persisted.
@@ -364,7 +370,11 @@ impl AppState {
             Ok(snap) => {
                 let sequence = snap.sequence();
                 tracing::info!(sequence, manifest = %snap.id_hex(), "manifest adopted");
+                // The gate keeps a publish of the previous snapshot from landing
+                // after this store. poke is notify_one, only on adopt.
+                let _gate = self.0.index_torrent.publish_gate();
                 self.0.current.store(Arc::new(snap));
+                self.0.index_torrent.poke();
                 ReloadOutcome::Adopted { sequence }
             }
             Err(e) => refused(e),

@@ -1,0 +1,83 @@
+{
+  "schema_version": "1.0",
+  "id": "pkt-add-serve-index-torrent-act",
+  "node_id": "indexer-7kz.2",
+  "change_id": "add-serve-index-torrent",
+  "capability": "serve-index-torrent",
+  "role": "builder",
+  "requester": {
+    "id": "agt-grok-builder-serve-index-torrent",
+    "kind": "model",
+    "harness": "grok",
+    "signing": {
+      "mode": "stand-in",
+      "stand_in_id": "agt-grok-builder-serve-index-torrent"
+    }
+  },
+  "assignee": {
+    "id": "agt-grok-builder-serve-index-torrent",
+    "kind": "model",
+    "harness": "grok",
+    "signing": {
+      "mode": "stand-in",
+      "stand_in_id": "agt-grok-builder-serve-index-torrent"
+    }
+  },
+  "goal": "Implement accepted change add-serve-index-torrent: publish the adopted index as one BitTorrent v1 torrent with this server as a BEP 19 webseed. Tests are cargo test -p index-server and clippy -p index-server.",
+  "anchors": [
+    {
+      "symbol": "openspec/changes/add-serve-index-torrent/design.md",
+      "invariant": "v1 metainfo, lifecycle, webseed, http.rs extraction"
+    },
+    {
+      "symbol": "openspec/changes/add-serve-index-torrent/specs/serve-index-torrent/spec.md",
+      "invariant": "ADDED requirements serve-index-torrent"
+    },
+    {
+      "symbol": "crates/index-format/src/torrent.rs",
+      "invariant": "torrent_layout and MANIFEST_PATH; do not edit"
+    },
+    {
+      "symbol": "crates/index-server/src/http.rs",
+      "invariant": "not_modified, load_verified, bytes_response; chunk responses unchanged"
+    },
+    {
+      "symbol": "crates/index-server/src/app.rs",
+      "invariant": "one route merge and one spawn after bind"
+    }
+  ],
+  "acceptance": {
+    "kind": "command",
+    "command": "cargo test -p index-server && cargo clippy -p index-server --all-targets -- -D warnings"
+  },
+  "out_of_scope": [
+    {
+      "item": "BitTorrent v2 or hybrid metainfo",
+      "tracked_as": "none"
+    },
+    {
+      "item": "editing crates/index-format or Publisher's public API",
+      "tracked_as": "none"
+    },
+    {
+      "item": "mesh signalling and the load harness",
+      "tracked_as": "indexer-7kz.9"
+    }
+  ],
+  "constraints": {
+    "permission": "write",
+    "paths": [
+      "crates/index-server",
+      "openspec/changes/add-serve-index-torrent"
+    ],
+    "do_not": [
+      "push",
+      "fold",
+      "edit crates/index-format",
+      "change the public API of index_server::store::Publisher",
+      "bump wasm-bindgen"
+    ]
+  },
+  "load_class": "intention-critical",
+  "rigor": "change"
+}

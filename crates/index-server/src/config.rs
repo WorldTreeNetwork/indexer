@@ -26,6 +26,8 @@ pub struct Config {
     pub torznab: crate::torznab::TorznabConfig,
     /// BitTorrent tracker settings (UDP bind, announce URLs, caps).
     pub tracker: crate::tracker::TrackerConfig,
+    /// Index-as-torrent settings (webseed URL, on/off).
+    pub index_torrent: crate::index_torrent::IndexTorrentConfig,
 }
 
 impl Config {
@@ -44,6 +46,7 @@ impl Config {
             lookup_cache_chunks: Self::DEFAULT_LOOKUP_CACHE_CHUNKS,
             torznab: Default::default(),
             tracker: Default::default(),
+            index_torrent: Default::default(),
         }
     }
 }

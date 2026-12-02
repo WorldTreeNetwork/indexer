@@ -19,6 +19,7 @@ pub fn router(state: AppState) -> Router {
         .merge(crate::http::routes())
         .merge(crate::torznab::routes())
         .merge(crate::tracker::routes())
+        .merge(crate::index_torrent::routes())
         .layer(cors())
         .with_state(state)
 }
@@ -120,6 +121,7 @@ pub async fn start(cfg: Config) -> Result<RunningServer> {
 
     spawn_reloader(&cfg, state.clone(), rx.clone(), &mut tasks);
     crate::tracker::spawn(&cfg, state.clone(), rx.clone(), &mut tasks).await?;
+    crate::index_torrent::spawn(&cfg, state.clone(), http_addr, rx.clone(), &mut tasks);
 
     Ok(RunningServer {
         http_addr,

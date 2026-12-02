@@ -12,7 +12,7 @@ use bytes::Bytes;
 use index_format::{ChunkId, Record};
 use serde::Serialize;
 
-use crate::state::{hex, unhex, AppState, Snapshot};
+use crate::state::{hex, unhex, AppState, ChunkHandle, Snapshot};
 use crate::store::ChunkFault;
 
 /// Header carrying the served manifest sequence on manifest and lookup responses.
@@ -161,32 +161,38 @@ pub fn parse_range(v: &str, len: u64) -> RangeReq {
     RangeReq::Partial(start, end.min(len - 1))
 }
 
-async fn chunk(
-    State(st): State<AppState>,
-    Path(root): Path<String>,
-    headers: HeaderMap,
-) -> Response {
-    let Some(id) = unhex::<32>(&root).map(ChunkId) else {
-        return error(StatusCode::BAD_REQUEST, "chunk root must be 64 hex digits");
-    };
-    let snap = st.current();
-    let Some(h) = snap.chunk(&id) else {
-        return error(StatusCode::NOT_FOUND, "chunk not in the current manifest");
-    };
-    drop(snap); // the handle keeps its pack (and mapping) alive
-    let etag = format!("\"{}\"", id.to_hex());
-    let common = [
+fn entity_headers(etag: &str, cache_control: &str) -> [(header::HeaderName, HeaderValue); 3] {
+    [
+        (header::ETAG, HeaderValue::from_str(etag).expect("etag")),
         (
-            header::ETAG,
-            HeaderValue::from_str(&etag).expect("hex etag"),
+            header::CACHE_CONTROL,
+            HeaderValue::from_str(cache_control).expect("cache-control"),
         ),
-        (header::CACHE_CONTROL, HeaderValue::from_static(IMMUTABLE)),
         (header::ACCEPT_RANGES, HeaderValue::from_static("bytes")),
-    ];
-    if none_match(&headers, &etag) {
-        return (StatusCode::NOT_MODIFIED, common).into_response();
+    ]
+}
+
+/// 304 when `If-None-Match` hits, before any chunk is hashed.
+pub(crate) fn not_modified(
+    headers: &HeaderMap,
+    etag: &str,
+    cache_control: &str,
+) -> Option<Response> {
+    if !none_match(headers, etag) {
+        return None;
     }
-    let bytes: Result<Bytes, ChunkFault> = if h.is_verified() {
+    Some(
+        (
+            StatusCode::NOT_MODIFIED,
+            entity_headers(etag, cache_control),
+        )
+            .into_response(),
+    )
+}
+
+/// Verified bytes of one chunk. `Err` is the 500 the chunk route returns today.
+pub(crate) async fn load_verified(h: ChunkHandle) -> Result<Bytes, Response> {
+    let bytes = if h.is_verified() {
         // Hot path: no hashing; ask for readahead so the socket write finds pages resident.
         h.will_need();
         h.verified_bytes()
@@ -196,23 +202,31 @@ async fn chunk(
         match tokio::task::spawn_blocking(move || h2.verified_bytes()).await {
             Ok(r) => r,
             Err(_) => {
-                return error(
+                return Err(error(
                     StatusCode::INTERNAL_SERVER_ERROR,
                     "verification task failed",
-                )
+                ))
             }
         }
     };
-    let body = match bytes {
-        Ok(b) => b,
-        Err(ChunkFault::Corrupt) => {
-            return error(
-                StatusCode::INTERNAL_SERVER_ERROR,
-                "chunk failed verification; not served",
-            )
-        }
-    };
+    match bytes {
+        Ok(b) => Ok(b),
+        Err(ChunkFault::Corrupt) => Err(error(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "chunk failed verification; not served",
+        )),
+    }
+}
+
+/// 200 / 206 / 416 for an already-loaded body. Does not check `If-None-Match`.
+pub(crate) fn bytes_response(
+    body: Bytes,
+    etag: &str,
+    cache_control: &str,
+    headers: &HeaderMap,
+) -> Response {
     let len = body.len() as u64;
+    let common = entity_headers(etag, cache_control);
     let range = match headers.get(header::RANGE).and_then(|v| v.to_str().ok()) {
         None => RangeReq::Full,
         Some(r) => {
@@ -264,6 +278,30 @@ async fn chunk(
                 .into_response()
         }
     }
+}
+
+async fn chunk(
+    State(st): State<AppState>,
+    Path(root): Path<String>,
+    headers: HeaderMap,
+) -> Response {
+    let Some(id) = unhex::<32>(&root).map(ChunkId) else {
+        return error(StatusCode::BAD_REQUEST, "chunk root must be 64 hex digits");
+    };
+    let snap = st.current();
+    let Some(h) = snap.chunk(&id) else {
+        return error(StatusCode::NOT_FOUND, "chunk not in the current manifest");
+    };
+    drop(snap); // the handle keeps its pack (and mapping) alive
+    let etag = format!("\"{}\"", id.to_hex());
+    if let Some(resp) = not_modified(&headers, &etag, IMMUTABLE) {
+        return resp;
+    }
+    let body = match load_verified(h).await {
+        Ok(b) => b,
+        Err(resp) => return resp,
+    };
+    bytes_response(body, &etag, IMMUTABLE, &headers)
 }
 
 /// Run a lookup on the blocking pool against one snapshot.
