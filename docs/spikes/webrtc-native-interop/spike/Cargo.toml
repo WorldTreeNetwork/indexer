@@ -25,5 +25,6 @@ web-sys = { version = "0.3", features = [
   "Window", "Response", "RequestInit", "Request", "Headers", "Location",
   "RtcPeerConnection", "RtcConfiguration", "RtcDataChannel", "RtcDataChannelInit",
   "RtcDataChannelType", "RtcSessionDescriptionInit", "RtcSdpType", "RtcSessionDescription",
-  "RtcIceGatheringState", "RtcDataChannelState", "MessageEvent", "Performance", "console",
+  "RtcIceGatheringState", "RtcDataChannelState", "RtcDataChannelEvent",
+  "MessageEvent", "Performance", "console",
 ] }

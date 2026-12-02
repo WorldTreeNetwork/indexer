@@ -17,7 +17,13 @@ cargo build --release --target wasm32-unknown-unknown --lib
 "$WASM_BINDGEN" --target web --out-dir www/pkg \
   target/wasm32-unknown-unknown/release/wrtc_spike.wasm
 
-# run-spike.sh records its cwd as /tmp/wrtc-spike-mesh. Point that at DEST.
-sed "s|/tmp/wrtc-spike-mesh|$DEST|g" run-spike.sh > /tmp/wrtc-spike-repro-run.sh
-chmod +x /tmp/wrtc-spike-repro-run.sh
-CHROMIUM="$CHROMIUM" bash /tmp/wrtc-spike-repro-run.sh
+# The run scripts record their cwd as /tmp/wrtc-spike-mesh. Point that at DEST.
+# run-spike.sh is the original three runs. run-answerer.sh and run-b2b.sh are
+# the addendum: Chromium answers a native offer, then two Chromium pages.
+for s in run-spike.sh run-answerer.sh run-b2b.sh; do
+  sed "s|/tmp/wrtc-spike-mesh|$DEST|g" "$s" > "/tmp/wrtc-spike-repro-$s"
+  chmod +x "/tmp/wrtc-spike-repro-$s"
+done
+CHROMIUM="$CHROMIUM" bash /tmp/wrtc-spike-repro-run-spike.sh
+CHROMIUM="$CHROMIUM" bash /tmp/wrtc-spike-repro-run-answerer.sh
+CHROMIUM="$CHROMIUM" bash /tmp/wrtc-spike-repro-run-b2b.sh

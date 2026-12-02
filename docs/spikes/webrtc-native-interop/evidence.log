@@ -170,3 +170,35 @@ PROBE-DOWN 1048577 err outbound packet larger than maximum message size
 TX probe-down 1048577 fail outbound packet larger than maximum message size
 TX probe-up 1048577 fail send
 LOG over {"size":1048577,"down":"fail","up":"send-threw {'message':'Failed to execute 'send' on 'RTCDataChannel': Trying to send message larger than max-message-size'}"}
+
+===== answerer stdout (native offers, Chromium answers, SPIKE_MAX_MSG=1048576 SPIKE_BUFFER=16777216 port 8120) =====
+BROWSER_RESULT {"open_ms":10,"browser_maxMessageSize":1048576,"role":"answer","offer_raw_mms":1048576,"answer_raw_mms":262144,"answer_set_mms":1048576,"answer_local_mms":1048576,"probes":[{"size":16384,"down":"ok","up":"ok"},{"size":65536,"down":"ok","up":"ok"},{"size":131072,"down":"ok","up":"ok"},{"size":262112,"down":"ok","up":"ok"},{"size":262143,"down":"ok","up":"ok"},{"size":262144,"down":"ok","up":"ok"},{"size":300000,"down":"ok","up":"ok"},{"size":524288,"down":"ok","up":"ok"},{"size":1048576,"down":"ok","up":"ok"}],"largest_both":1048576,"bulk_piece":1048576,"bulk_n":64,"down":{"msgs":64,"bytes":67108864,"ordered_complete":true,"ms":1373,"MiB_s":46.61},"up":{"msgs":64,"bytes":67108864,"ordered_complete":true,"native_ms":1468,"browser_ms":1496,"MiB_s":43.58},"oversize":{"size":1048577,"down":"fail","up":"send-threw {'message':'Failed to execute 'send' on 'RTCDataChannel': Trying to send message larger than max-message-size'}"}}
+
+===== answerer stderr (filtered) =====
+LISTEN http://127.0.0.1:8120/ max_msg=1048576 buffer=16777216
+NATIVE_OFFER mms=1048576
+NATIVE_GOT_ANSWER mms=1048576
+LOG answer-ack=ok offer_raw=1048576 answer_raw=262144 answer_set=1048576 answer_local=1048576
+CONNECTED
+CHANNEL_OPEN mesh Some(ChannelConfig { label: "mesh", ordered: true, reliability: Reliable, negotiated: None, protocol: "" })
+LOG open 10 ms browser_maxMessageSize=1048576 "role":"answer","offer_raw_mms":1048576,"answer_raw_mms":262144,"answer_set_mms":1048576,"answer_local_mms":1048576
+BULK-DOWN done ms=897.6 n=64
+BULK-UP done ms=1468.5 ok=true bytes=67108864
+CMD probe-down 1048577
+PROBE-DOWN 1048577 err outbound packet larger than maximum message size
+TX probe-down 1048577 fail outbound packet larger than maximum message size
+CMD probe-up 1048577
+CMD probe-up-abort 1048577
+TX probe-up 1048577 fail send
+LOG over {"size":1048577,"down":"fail","up":"send-threw {'message':'Failed to execute 'send' on 'RTCDataChannel': Trying to send message larger than max-message-size'}"}
+
+===== b2b stdout (two Chromium pages, mms=1048576, port 8121) =====
+BROWSER_RESULT {"open_ms":10,"browser_maxMessageSize":1048576,"role":"b2b-offer","offer_raw_mms":262144,"offer_set_mms":1048576,"offer_local_mms":1048576,"answer_recv_mms":1048576,"send_300000":"ok","send_1048576":"ok","recv_300000":true,"recv_1048576":true,"oversize":"threw {'message':'Failed to execute 'send' on 'RTCDataChannel': Trying to send message larger than max-message-size'}"}
+BROWSER_RESULT {"open_ms":41,"browser_maxMessageSize":1048576,"role":"b2b-answer","offer_recv_mms":1048576,"answer_raw_mms":262144,"answer_set_mms":1048576,"answer_local_mms":1048576,"send_300000":"ok","send_1048576":"ok","recv_300000":true,"recv_1048576":true,"oversize":"threw {'message':'Failed to execute 'send' on 'RTCDataChannel': Trying to send message larger than max-message-size'}"}
+
+===== b2b stderr (filtered) =====
+LISTEN http://127.0.0.1:8121/ max_msg=1048576 buffer=16777216
+LOG start role=b2b-offer mms_query=Some(1048576)
+LOG start role=b2b-answer mms_query=Some(1048576)
+LOG b2b max=1048576 send300=ok send1m=ok got300=true got1m=true over=threw {'message':'Failed to execute 'send' on 'RTCDataChannel': Trying to send message larger than max-message-size'}
+LOG b2b max=1048576 send300=ok send1m=ok got300=true got1m=true over=threw {'message':'Failed to execute 'send' on 'RTCDataChannel': Trying to send message larger than max-message-size'}

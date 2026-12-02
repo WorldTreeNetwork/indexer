@@ -1,5 +1,6 @@
 #!/bin/bash
-# Re-run the webrtc-native-interop spike. Three Chromium sessions.
+# Re-run the original three Chromium-offers sessions.
+# The answerer addendum is run-answerer.sh and run-b2b.sh.
 set -u
 cd /tmp/wrtc-spike-mesh
 BIN=./target/release/spike

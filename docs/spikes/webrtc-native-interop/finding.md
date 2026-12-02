@@ -98,16 +98,41 @@ mesh-core already requires one channel message per mesh message and already slic
 
 So the transport does **not** fragment mesh messages, and mesh-core does **not** change:
 
-- Negotiate `a=max-message-size` of 1048576 (native config on the answer, offer munged before `setLocalDescription`).
+- Negotiate `a=max-message-size` of 1048576. An offering browser munges the offer before `setLocalDescription`. An answering browser munges its own answer before `setLocalDescription` and applies the offer as received (addendum below). Native `set_sctp_max_message_size(1048576)` advertises 1048576 without munging.
 - Report `min(negotiated, 1 MiB)` as `open_session`'s transport capacity. Never report a capacity larger than one channel message.
 - Raise str0m's SCTP buffered amount above one full message (the spike used 16 MiB) and keep the single-mutation drive loop plus a socket buffer larger than one message.
 - A session that stays at the default 262144 still works: mesh-core sends a 256 KiB chunk as two `Data` messages. Prefer 1 MiB so a default chunk is one `Data` message and the session capacity matches mesh-core's maximum.
 
 FACT 23 expected transport-level fragmentation because both sides advertised 262144. That advertisement is Chromium's default, not a hard cap, and mesh-core already slices to the reported capacity. Fragmentation in the transport would duplicate that and is not the route to build.
 
+## Addendum: Chromium as the answerer
+
+The three runs above are the browser offering. This addendum is one run where native str0m creates the offer, plus a browser-to-browser run. Same Chromium 158.0.8127.88, same str0m 0.26.0, SCTP buffer 16 MiB, `SPIKE_MAX_MSG=1048576`, page query `mms=1048576`. The offer SDP is applied as received. The answering page rewrites `a=max-message-size` in its own answer, then calls `setLocalDescription`. Scripts: `spike/run-answerer.sh` and `spike/run-b2b.sh`.
+
+### Native offers, Chromium answers
+
+`createAnswer` still emits 262144 (`answer_raw_mms`). After the rewrite, `answer_set_mms` and `answer_local_mms` stay 1048576. The native peer logs `NATIVE_GOT_ANSWER mms=1048576`. The native offer itself is 1048576 (`NATIVE_OFFER`, `offer_raw_mms`), from `set_sctp_max_message_size`, with no offer munging. `browser_maxMessageSize` is 1048576. The channel opens in 10 ms.
+
+Probes from 16384 through 1048576 succeed both ways. 1048577 fails both ways and the channel stays open: native `outbound packet larger than maximum message size`, browser `RTCDataChannel.send` throws `Trying to send message larger than max-message-size`.
+
+Bulk, 64 MiB, piece 1048576, 64 messages, `ordered_complete` true: down (native → browser) 46.61 MiB/s (browser 1373 ms; native send 897.6 ms), up (browser → native) 43.58 MiB/s (native 1468 ms, browser 1496 ms).
+
+The munged answer is honored on this path. The contract keeps 1048576 here. A browser that did not keep the rewrite would leave the unmunged 262144, and mesh-core already slices a 256 KiB chunk into two Data messages at that capacity.
+
+### Browser to browser
+
+Two headless pages, same flags, separate user-data directories. The offering page munges its offer. The answering page munges its answer. The offerer applies the answer as received.
+
+| side | raw SDP | after its own rewrite | remote description as received | maxMessageSize | 300000 and 1048576 | 1048577 |
+|---|---|---|---|---:|---|---|
+| offerer | offer 262144 | local 1048576 | answer 1048576 | 1048576 | sent and received | send throws |
+| answerer | answer 262144 | local 1048576 | offer 1048576 | 1048576 | sent and received | send throws |
+
+Both pages enforce the munged ceiling. This path was not part of the original pass-line bulk sample. The go verdict is unchanged.
+
 ## Verdict: go
 
-str0m 0.26 holds an ordered, reliable Chromium data channel. With the SCTP buffer raised, 256 KiB messages move both ways at about 58 MiB/s over 64 MiB, ordered and complete, against a 4 MiB/s pass line. Chromium honors an offer munged to 1 MiB and enforces that exact ceiling; 1 MiB messages move at about 47 and 42 MiB/s. The browser half of the crate is wasm32 plus `web-sys`. mesh-core and the default chunk size stay as they are: the transport reports the negotiated channel maximum as the session capacity.
+str0m 0.26 holds an ordered, reliable Chromium data channel. With the SCTP buffer raised, 256 KiB messages move both ways at about 58 MiB/s over 64 MiB, ordered and complete, against a 4 MiB/s pass line. Chromium honors an offer munged to 1 MiB and enforces that exact ceiling; 1 MiB messages move at about 47 and 42 MiB/s. The addendum shows the same ceiling when Chromium answers, and between two Chromium pages. The browser half of the crate is wasm32 plus `web-sys`. mesh-core and the default chunk size stay as they are: the transport reports the negotiated channel maximum as the session capacity.
 
 confidence: high
 verification: empirically-tested

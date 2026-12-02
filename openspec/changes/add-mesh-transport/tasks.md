@@ -1,15 +1,16 @@
 # Tasks
 
-- [ ] Crate `crates/mesh-transport`: lib `mesh_transport`, bin `mesh-peer`, feature `native-peer` default and off for wasm32 and for the server
+- [ ] Crate `crates/mesh-transport`: lib `mesh_transport`, bin `mesh-peer`, feature `native-peer` off by default. `mesh-peer` requires it. The wasm32 build and `cargo build -p index-server` do not enable it
 - [ ] Sans-IO signalling hub and JSON messages, with the caps in the spec (connections, swarms, sessions, frame size, rate, idle)
 - [ ] Native WebRTC via str0m 0.26: ordered reliable channel, 1 MiB `max-message-size`, SCTP buffer above one message, socket buffers, `open_session` only after the channel is open with the negotiated capacity
-- [ ] wasm32 peer via `web-sys` `RTCPeerConnection`: offer munged to `a=max-message-size:1048576` before `setLocalDescription`, `WebSocket` signalling, no str0m linked
-- [ ] Native QUIC via quinn: one bidi stream, u32 length prefix checked before buffering, self-signed cert, fingerprint pin from signalling, ALPN `mesh/1`
-- [ ] Embed mesh-core: `poll_transmit` only when one message up to `send_limit` fits; transport failure calls `close_session`; `Unavailable` does one `GET /chunks/{root}` then `insert_chunk`
+- [ ] wasm32 peer via `web-sys` `RTCPeerConnection`: an offering browser munges `a=max-message-size` to 1048576 before `setLocalDescription`; an answering browser applies the offer as received and munges its own answer before `setLocalDescription`; capacity is read from the remote description as received. `WebSocket` signalling, no str0m linked
+- [ ] Native QUIC via quinn, behind `native::quic`: one bidi stream, u32 length prefix checked before buffering, self-signed cert, fingerprint pin from signalling, ALPN `mesh/1`. At most one outbound dial per remote connection id, at most 4 new dials per second, abandon a silent dial after 3 seconds
+- [ ] Embed mesh-core: `poll_transmit` only when one message up to `send_limit` fits; transport failure calls `close_session`. `Unavailable` is Urgent only: one `GET /chunks/{root}` of at most `chunk_size` bytes, then `insert_chunk`. A failed fetch calls `want(root, Urgent)` again after 5 seconds, at most 8 times. On session close, re-want in-flight chunks that are still missing at Urgent. Glare: the lower connection id keeps its offer; the other sends `bye` for its own and answers. One mesh session per remote connection id. After both sides reconnect signalling, a duplicate session to one process is possible, bounded by `max_sessions`, and accepted
 - [ ] Demo page: connect, fetch, show counters and one `GET /v1/items/{identifier}` result
-- [ ] `index-server` WebSocket `GET /mesh/v1` calling the hub, config field and CLI flatten, route not covered by the read-only CORS layer, `--mesh-disable`, `--mesh-stun` default empty
-- [ ] Tests: hub bounds and inject-rejection; WebRTC capacity and backpressure with a fake channel; QUIC length-prefix rejection; two native peers trade a chunk over the in-process hub
+- [ ] `index-server` WebSocket `GET /mesh/v1` calling the hub, config field and CLI flatten, route not covered by the read-only CORS layer, `--mesh-disable`, `--mesh-stun` default empty, `--mesh-per-ip` default 32. No forwarded-header trust
+- [ ] Tests: hub bounds and inject-rejection; an unknown transport name in `transports` or in an offer is ignored; WebRTC capacity and backpressure with a fake channel; QUIC length-prefix rejection; two native peers trade a chunk over the in-process hub
 - [ ] Journey test: `index-server` fixture, native peer, headless Chromium wasm peer; each serves the other a chunk the chunk route did not serve; a chunk nobody holds comes from `GET /chunks/{root}`
+- [ ] Acceptance covers a browser as the WebRTC answerer (native creates the offer). Random connection ids alone cover only one of the two WebRTC paths
 - [ ] `cargo test -p mesh-transport` and `cargo clippy -p mesh-transport --all-targets -- -D warnings` green; wasm32 lib builds with wasm-bindgen 0.2.130
 - [ ] Architecture review accept from an other-family reader (protocol blast)
 
@@ -44,8 +45,8 @@ Detail in `reviews/2026-12-02-advise.md`. Contract edits only; no product code.
 
 Detail in `reviews/2026-12-02-advise-r2.md`. S1 to S6 are answered. Contract edits only; no product code.
 
-- [ ] S7 Self-connection: remove "a second mesh session to the same process is refused by mesh-core's self-connection check" from the spec and the "backstop" clause from the design (the nonce is per session, `lib.rs:766` and `lib.rs:1088`). State what happens to a duplicate session after both sides reconnect signalling: accepted and bounded by `max_sessions`, or guarded by remote certificate fingerprint
-- [ ] S8 Answer rewrite: a browser that answers rewrites its own answer before `setLocalDescription` (not "an answer before `setRemoteDescription`"); same line in the design; capacity is read from the remote description as received; Limits says the answering-browser path was not spiked
-- [ ] S9 Per-IP cap behind a proxy: make the 32 per source IP limit an operator setting, or state in Consequences that a reverse-proxied server meshes at most 32 peers
-- [ ] S10 Task lines 3, 6 and 8 match the amended spec (`native-peer` off by default; answering browser; re-arm, `chunk_size` cap and `Urgent` re-want), and tasks name the QUIC dial limits and the glare rule
+- [x] S7 Self-connection: the false self-connection sentence is gone from the spec and the design. After both sides reconnect signalling, a duplicate mesh session to one process is possible, bounded by `max_sessions`, and accepted. No mesh-core change
+- [x] S8 Answer rewrite: an answering browser rewrites `a=max-message-size` in its own answer before `setLocalDescription`. Capacity is read from the remote description as received. Chromium 158 honors that rewrite (spike addendum): both sides negotiate and enforce 1048576. A browser that does not keep the rewrite leaves 262144, and mesh-core slices. Acceptance tests cover a browser as answerer
+- [x] S9 Per-IP cap: operator setting `--mesh-per-ip`, default 32. The spec states the reverse-proxy consequence. No forwarded-header trust
+- [x] S10 Task lines match the spec: `native-peer` off by default, answering browser, Urgent re-arm with the `chunk_size` cap, QUIC dial limits, and the glare rule. tasks.md, design.md and the spec agree on S1–S10
 - [ ] Architecture review round 3 accept after S7 to S10

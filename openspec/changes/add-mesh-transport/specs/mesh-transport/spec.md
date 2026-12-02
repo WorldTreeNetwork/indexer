@@ -7,7 +7,8 @@ with neither `maxRetransmits` nor `maxPacketLifeTime`, and one channel message
 SHALL be one mesh message. QUIC SHALL use one bidirectional stream per mesh
 session, SHALL frame each message as a big-endian u32 length followed by that
 many bytes, SHALL check the length against the session `max_recv` before
-buffering, and SHALL NOT use datagrams. The reassembly buffer SHALL NOT grow
+buffering, and SHALL NOT use datagrams. A length of zero SHALL close the
+session before a buffer is allocated. The reassembly buffer SHALL NOT grow
 past that checked length. If the channel, the stream, or the read fails, resets,
 or closes, the embedder SHALL call `close_session` and SHALL NOT keep sending
 on that session.
@@ -35,8 +36,17 @@ drops out of the minimum. The transport SHALL pass that capacity to
 open. It SHALL NOT report a capacity larger than one channel message. It SHALL
 NOT fragment or reassemble mesh messages itself. A capacity below
 16 KiB SHALL NOT be passed to `open_session`; the channel SHALL be closed.
-The browser SHALL apply the same rewrite to an answer before
-`setRemoteDescription` when it is not the offerer.
+A browser that answers SHALL rewrite `a=max-message-size` in its own
+answer to 1048576 before `setLocalDescription`. It SHALL apply the offer
+with `setRemoteDescription` as received and SHALL NOT rewrite that offer.
+Capacity SHALL be computed from the remote description as received, never
+from a copy this peer rewrote before applying it. On Chromium 158 that
+answer rewrite is honored: the local description keeps 1048576, the native
+peer reads 1048576 from the answer, and both sides enforce it (1048576
+passes, 1048577 fails). A browser that does not keep the rewrite leaves
+the remote advertisement at its unmunged value, 262144 on current
+Chromium, and the capacity on that path is 262144. mesh-core already
+slices a 256 KiB chunk into two `Data` messages at that capacity.
 
 #### Scenario: a default chunk fits one Data message at the negotiated size
 - GIVEN a channel whose local and remote `a=max-message-size` are both 1048576
@@ -57,6 +67,11 @@ The browser SHALL apply the same rewrite to an answer before
 - GIVEN a browser peer creating an offer
 - WHEN `createOffer` returns an SDP advertising 262144
 - THEN the SDP set as the local description advertises 1048576
+
+#### Scenario: an answering browser rewrites its own answer
+- GIVEN a browser that received an offer advertising 1048576, applied as received
+- WHEN `createAnswer` returns an SDP advertising 262144
+- THEN the SDP set as the local description advertises 1048576 and the capacity is read from the offer as received
 
 ### Requirement: Native WebRTC and native QUIC, browser WebRTC only
 A native peer SHALL speak WebRTC (str0m) to a browser peer and QUIC (quinn)
@@ -89,8 +104,11 @@ to store a chunk that fails that verification. A native peer SHALL start
 at most one QUIC dial per remote connection id at a time, and at most 4
 new dials per second. A dial that receives no packet SHALL be abandoned
 after 3 seconds. A reconnect of the signalling socket assigns a new
-connection id; a second mesh session to the same process is refused by
-mesh-core's self-connection check, not by the id.
+connection id. After both sides reconnect, a second mesh session to the
+same process is possible, because each side's connection id changed.
+mesh-core accepts that duplicate. How many stay open is bounded by
+`max_sessions`. When only one side reconnects, the side whose connection
+id did not change still answers a second offer for that id with `bye`.
 
 #### Scenario: a substituted certificate is rejected
 - GIVEN a native peer that signalled fingerprint F
@@ -111,10 +129,14 @@ connection a 16-byte random id and SHALL send it in a welcome message together
 with the configured STUN list. The client SHALL NOT choose the id used to
 route messages to it. The server SHALL set the sender id on every relayed
 message. A `join` SHALL add manifest ids, at most 8 per connection, and SHALL set
-that connection's transports to `["webrtc"]` or `["webrtc","quic"]`. A
-`swarm` reply SHALL list other members as `{id, transports}`. A `quic`
-offer SHALL include `addr` (`ip:port`) and `fingerprint`; a `webrtc` offer
-SHALL include `sdp` and SHALL NOT include `addr`. An offer SHALL be
+that connection's transports to the recognized names in the `transports`
+list. `webrtc` and `quic` are recognized. Any other name is ignored and
+SHALL NOT be an error and SHALL NOT be stored. A `swarm` reply SHALL list
+other members as `{id, transports}` containing only recognized names. An
+offer whose `transport` is not `webrtc` or `quic` SHALL be ignored: no
+error, no session, no stored record. A `quic` offer SHALL include `addr`
+(`ip:port`) and `fingerprint`; a `webrtc` offer SHALL include `sdp` and
+SHALL NOT include `addr`. An offer SHALL be
 delivered only to a different live connection that shares a joined
 manifest, and SHALL create a session id binding those two connections.
 Later answer, ICE, and bye messages SHALL be relayed only when the sender is
@@ -123,6 +145,11 @@ session the sender is not part of SHALL be rejected and SHALL NOT be stored.
 Each side SHALL send `bye` when its data channel or QUIC stream connects or
 fails, and the server SHALL drop a signalling session 30 seconds after it
 is created.
+
+#### Scenario: an unknown transport name is ignored
+- GIVEN a join whose `transports` are `["webrtc","other"]` and an offer whose `transport` is `other`
+- WHEN the server handles them
+- THEN the join is accepted with transports `["webrtc"]`, and the offer creates no session and no error
 
 #### Scenario: a third peer cannot inject into a session
 - GIVEN sessions bound to connections A and B
@@ -136,8 +163,15 @@ is created.
 
 ### Requirement: Signalling state is bounded
 The server SHALL keep signalling state only in memory in the one process.
-It SHALL close new connections past 4096, and past 32 from one observed
-source IP. It SHALL track at most 1024 swarms. Membership of a swarm is
+It SHALL close new connections past 4096, and past the configured
+per-source-IP cap. That cap defaults to 32 and SHALL be set with
+`--mesh-per-ip`. The observed source IP is the TCP peer address. The
+server SHALL NOT trust `X-Forwarded-For` or any other forwarded header.
+`index-server` has no TLS of its own, so a page served over https can open
+only `wss`, and a public deployment sits behind a reverse proxy. Every
+mesh connection then shares the proxy's address, and the cap is the size
+of the whole mesh unless the operator raises it. Peers past the cap use
+HTTP. It SHALL track at most 1024 swarms. Membership of a swarm is
 every connection that joined an allowed manifest, bounded by those
 connection caps, not by a per-swarm ceiling of 64. A `swarm` message SHALL
 list at most 64 other members, a deterministic window over the member ids
@@ -171,6 +205,11 @@ send `join` again at least every 25 seconds while it wants to stay listed.
 - GIVEN a signalling session whose target outbound queue has less than one frame of room
 - WHEN the other side sends an offer or an ICE candidate
 - THEN the sender receives `peer-busy`, the session is dropped, and the target connection stays open
+
+#### Scenario: the per-source cap is the proxy's mesh size
+- GIVEN a server behind a reverse proxy with the default per-source-IP cap of 32 and no forwarded-header trust
+- WHEN a 33rd mesh connection arrives from that proxy
+- THEN the connection is closed and that peer uses HTTP
 
 #### Scenario: an oversized frame closes the socket
 - GIVEN an open signalling connection
@@ -282,7 +321,10 @@ server router. It SHALL assert from mesh-core session stats that each
 peer served at least one chunk to the other, that those chunks were not served
 by `GET /chunks/{root}`, and that a chunk neither peer holds is served by that
 route. Chromium SHALL be started with mDNS host-candidate hiding disabled,
-the same flag the spike used. The visual demo SHALL remain an unchecked EYES step with the commands
+the same flag the spike used. The acceptance tests SHALL also cover a
+browser as the WebRTC answerer, with the native peer creating the offer,
+because random connection ids otherwise exercise only one of the two
+WebRTC paths. The visual demo SHALL remain an unchecked EYES step with the commands
 in `tasks.md`.
 
 #### Scenario: browser and native trade chunks

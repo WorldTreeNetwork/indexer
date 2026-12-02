@@ -2,7 +2,8 @@
 
 Drafted 2026-12-02 by Fable (`fable-design`); the driver settled the
 open points the same day. Amended the same day for advise round 1
-(S1–S6, `reviews/2026-12-02-advise.md`). Builds on `add-mesh-core`
+(S1–S6, `reviews/2026-12-02-advise.md`) and for round 2
+(S7–S10, `reviews/2026-12-02-advise-r2.md`). Builds on `add-mesh-core`
 (ADR-002, DECISION 4)
 and the spike `docs/spikes/webrtc-native-interop/finding.md` (verdict go,
 942b802).
@@ -45,8 +46,11 @@ accounts or auth, multi-node clustering. Also out: TURN, any change to
 1. **Native WebRTC is str0m 0.26.0**, `default-features = false`,
    `features = ["rust-crypto"]`. The browser half is `wasm32` plus `web-sys`
    `RTCPeerConnection`. No Rust WebRTC stack is compiled to wasm.
-2. **Native-to-native is QUIC** (quinn): one connection per remote peer, one
-   bidirectional stream, one mesh session, `u32` big-endian length prefix.
+2. **The native-to-native transport in this change is QUIC** (quinn), behind
+   `native::quic`, the same adapter boundary as `native::webrtc`: one
+   connection per remote peer, one bidirectional stream, one mesh session,
+   `u32` big-endian length prefix. Signalling does not treat `quic` and
+   `webrtc` as the only transport names. An unknown name is ignored.
 3. **One transport message is one mesh message.** The transport does not
    fragment. WebRTC negotiates `max-message-size` 1048576. The session
    capacity is at most one channel message and at most 1 MiB.
@@ -86,10 +90,16 @@ accounts or auth, multi-node clustering. Also out: TURN, any change to
   after 3 seconds of silence. That is the bound, not the signalling
   session cap: `bye` frees a session slot immediately.
 - **No forwarded-header trust.** The server does not read
-  `X-Forwarded-For` or any proxy header. Behind a reverse proxy the
-  observed source IP is the proxy, the QUIC rewrite points at the proxy,
-  and native peers fall back to HTTP unless the operator set STUN so the
-  clients learn a server-reflexive address themselves.
+  `X-Forwarded-For` or any proxy header. The per-source-IP connection cap
+  is an operator setting, `--mesh-per-ip`, default 32. `index-server` has
+  no TLS of its own, so a page served over https can open only `wss`, and
+  a public deployment sits behind a reverse proxy. Every mesh connection
+  then shares the proxy's address, and the cap is the size of the whole
+  mesh unless the operator raises it. Peers past the cap use HTTP. The
+  same observed address is what the QUIC rewrite uses, so behind a proxy
+  the rewrite points at the proxy and native peers fall back to HTTP
+  unless the operator set STUN so the clients learn a server-reflexive
+  address themselves.
 - str0m and quinn are the heaviest dependency trees in the workspace. They
   are behind one feature and never reach the server or the wasm build.
 
@@ -129,7 +139,7 @@ Package `mesh-transport`, lib `mesh_transport`, `crate-type = ["cdylib",
 | `signal` | all targets | Message types, JSON codec, `Hub` (sans-IO) |
 | `driver` | all targets | The loop shared by both peers: mesh, sessions, HTTP fallback, dialing rules. Generic over a transport trait and a clock |
 | `native::webrtc` | `native-peer`, not wasm | str0m adapter and UDP drive loop |
-| `native::quic` | `native-peer`, not wasm | quinn endpoint, pinning, framing |
+| `native::quic` | `native-peer`, not wasm | quinn endpoint, pinning, framing. Same adapter boundary as `native::webrtc`. A later native transport would be another module here; this change does not add one |
 | `native::ws`, `native::http` | `native-peer`, not wasm | Signalling client, seed fetch |
 | `web` | wasm32 only | `web-sys` `RtcPeerConnection`, `WebSocket`, `fetch`; `wasm-bindgen` exports for the demo |
 | `bin/mesh-peer` | `native-peer`, not wasm | `required-features = ["native-peer"]` |
@@ -174,9 +184,10 @@ Not taken: webrtc-rs, libdatachannel, any TURN crate.
   connection. The WebSocket layer is configured with that limit so a larger
   frame is never buffered.
 - Every message is an object with a string `t`. An unknown `t`, invalid
-  JSON, a missing or malformed field, or an unknown field value is answered
-  with `error` and grows no state. That covers a mesh Data message sent by
-  mistake: it is not text, so it closes the connection.
+  JSON, or a missing or malformed field is answered with `error` and grows
+  no state. An unknown transport name is the exception: it is ignored, not
+  an error. That covers a mesh Data message sent by mistake: it is not
+  text, so it closes the connection.
 - Ids are lowercase hex: connection id 32 digits, session id 32 digits,
   manifest id 64 digits.
 
@@ -184,8 +195,8 @@ Not taken: webrtc-rs, libdatachannel, any TURN crate.
 
 | `t` | Fields |
 |---|---|
-| `join` | `manifests`: 1 to 8 manifest ids; `transports`: `["webrtc"]` or `["webrtc","quic"]` |
-| `offer` | `to`, `session`, `transport`, and `sdp` (webrtc) or `fingerprint` + `addr` (quic) |
+| `join` | `manifests`: 1 to 8 manifest ids; `transports`: a list of names. `webrtc` and `quic` are kept. Any other name is ignored |
+| `offer` | `to`, `session`, `transport`, and `sdp` (webrtc) or `fingerprint` + `addr` (quic). An unknown `transport` is ignored |
 | `answer` | `session`, `transport`, and `sdp` (webrtc) or `fingerprint` (quic) |
 | `ice` | `session`, `candidate` |
 | `bye` | `session` |
@@ -199,7 +210,9 @@ Not taken: webrtc-rs, libdatachannel, any TURN crate.
 | `offer`, `answer`, `ice`, `bye` | As sent, with `to` removed and `from` set by the server |
 | `error` | `code`, and `session` or `manifest` when it applies |
 
-- `transport` is `"webrtc"` or `"quic"`.
+- `transport` is a string. `webrtc` and `quic` are acted on. Any other
+  name in `transports` or in an offer is ignored: no error, no session,
+  and the name is not stored. The codec does not reject it.
 - `session` is 16 random bytes chosen by the offerer.
 - `fingerprint` is the SHA-256 of the sender's certificate DER, 64 hex.
 - `addr` is the offerer's QUIC socket address, `ip:port`. It is required
@@ -214,8 +227,9 @@ Not taken: webrtc-rs, libdatachannel, any TURN crate.
 - `join` replaces nothing. It adds the listed manifests to the
   connection's memberships, up to 8 in total, and sets that connection's
   `transports` (a browser sends `["webrtc"]`, a native peer
-  `["webrtc","quic"]`). A manifest already joined is kept. A later `join`
-  may widen `transports` and may not drop one.
+  `["webrtc","quic"]`; an unrecognized name in that list is dropped). A
+  manifest already joined is kept. A later `join` may widen `transports`
+  with recognized names and may not drop one.
 - The reply is one `swarm` per listed manifest that the connection is a
   member of. `swarm` is sent only in reply to `join`. Members are not told
   about newcomers; they learn of them from an offer.
@@ -256,7 +270,7 @@ Not taken: webrtc-rs, libdatachannel, any TURN crate.
 | Connections | 4096 | The upgrade is accepted and closed at once |
 | Swarms | 1024 | `too-many-swarms` |
 | Peers announced per swarm | 64 (a window, not a membership cap) | extra members stay joined and are omitted from this viewer's sample |
-| Connections per source IP | 32 | upgrade closed |
+| Connections per source IP | operator setting, default 32 (`--mesh-per-ip`) | upgrade closed |
 | Manifests joined per connection | 8 | `too-many-manifests` |
 | Sessions per connection (as A or B) | 8 | `too-many-sessions` to the offerer |
 | ICE relays per session | 32 | Further `ice` ignored |
@@ -307,10 +321,10 @@ describes the merge and applies it when the lease is free.
 - **Module** `crates/index-server/src/mesh.rs`: `MeshSignalConfig`,
   `MeshSignalArgs`, `routes(&AppState)`, and the upgrade handler.
 - **Config.** `pub mesh: MeshSignalConfig` on `Config`, defaulted in
-  `Config::new` to `{ enabled: true, stun: vec![] }`.
+  `Config::new` to `{ enabled: true, stun: vec![], per_ip: 32 }`.
 - **CLI.** `#[command(flatten)] pub mesh: MeshSignalArgs` on `ServeArgs`,
-  with `--mesh-disable` and repeatable `--mesh-stun <url>`. `to_config`
-  gains one line.
+  with `--mesh-disable`, repeatable `--mesh-stun <url>`, and
+  `--mesh-per-ip <n>` (default 32). `to_config` gains one line.
 - **Route.** `GET /mesh/v1`. No new listen port. With `--mesh-disable`,
   `routes` returns an empty router and the path is 404.
 - **CORS.** The merge goes after the layer, so the read-only CORS layer
@@ -332,7 +346,10 @@ describes the merge and applies it when the lease is free.
 - **Handler.** It draws 16 random bytes, calls `connect`, and runs one
   task per socket. Each inbound frame takes the lock, feeds the hub and
   drains outputs into per-connection bounded queues. The lock is never held
-  across an await. A queue that is full closes its connection.
+  across an await. A relay that does not fit the target's queue drops
+  that frame and that signalling session and returns `peer-busy`; the
+  target stays up. A connection is closed when its own queue fills from
+  the replies to its own `join`.
 - **Shutdown.** Socket tasks watch the existing shutdown signal and close.
 
 The handler needs the peer's source IP for the QUIC rewrite. `app::start`
@@ -355,6 +372,12 @@ str0m is closed.
   `a=max-message-size` to 1048576, then `setLocalDescription`.
 - A dialing native peer creates the channel in str0m with the same
   reliability. The browser takes it in `ondatachannel`.
+- An answering browser applies the offer with `setRemoteDescription` as
+  received, calls `createAnswer`, rewrites `a=max-message-size` in that
+  answer to 1048576, then `setLocalDescription`. It does not rewrite the
+  offer. Chromium 158 keeps that rewrite and enforces 1048576 both ways
+  (the answerer addendum in the spike finding). A browser that drops the
+  rewrite leaves 262144, and mesh-core slices.
 - The native side calls `set_sctp_max_message_size(1048576)`, so its
   description advertises 1048576 without munging.
 - The offerer gathers ICE until complete or 2 seconds, whichever is first,
@@ -368,7 +391,9 @@ str0m is closed.
 - The mesh-core session opens only after the channel is open and both
   descriptions are set.
 - `transport_capacity = min(local advertised, remote advertised,
-  1048576)`. A missing `a=max-message-size` counts as 65536 (RFC 8841).
+  1048576)`, read from the remote description as received. A missing
+  `a=max-message-size` counts as 65536 (RFC 8841). A value of 0 counts as
+  unlimited and drops out of the minimum.
 - A capacity never exceeds one channel message. A peer that stays at
   262144 works: the core sends a 256 KiB chunk as two Data messages.
 - If `open_session` refuses (capacity below 16 KiB, or the session table is
@@ -448,8 +473,12 @@ These are client rules. They need no protocol field.
 - **Glare.** If an offer arrives from a peer we have a pending offer to,
   the side with the lower connection id keeps its offer. The other sends
   `bye` for its own and answers.
-- One mesh session per remote connection id. A second is refused with
-  `bye`. The core's `SelfConnection` check stays as a backstop.
+- One mesh session per remote connection id. A second offer for an id
+  that already has a mesh session is answered with `bye`. That holds when
+  only one side reconnects signalling, because its id did not change.
+  After both sides reconnect, both connection ids are new, so a second
+  mesh session to the same process is possible. mesh-core accepts it.
+  `max_sessions` bounds how many stay open.
 
 ## Driving mesh-core
 
@@ -489,7 +518,7 @@ One loop, the same on both targets.
 
 | Item | Bound |
 |---|---|
-| Hub | 4096 connections; 1024 swarms × 64 ids; 8 sessions per connection; outbound 128 KiB per connection |
+| Hub | 4096 connections; per-source-IP cap default 32; 1024 swarms, each `swarm` reply a window of at most 64 ids; 8 sessions per connection; outbound 128 KiB per connection |
 | WebRTC send buffer, native | 8 MiB per session |
 | WebRTC send buffer, browser | 4 MiB per session, plus one message |
 | QUIC send buffer | `send_limit + 4` per session, plus quinn's stream window |
@@ -512,6 +541,8 @@ is not polled.
   - each cap rejects at its limit and state size does not grow past it;
   - disconnect relays `bye`, frees sessions and deletes empty swarms;
   - binary, oversize, unknown `t` and malformed JSON;
+  - an unknown transport name in `transports` or in an offer is ignored
+    and creates no session;
   - the QUIC rewrite for private and public addresses.
 - **QUIC**, native loopback, two peers and an in-test hub: a chunk moves
   each way; a wrong fingerprint is refused on each side; a length prefix of
@@ -553,7 +584,10 @@ Assertions:
 - The server's count for C is at least 1, and both peers hold C.
 
 Native-to-native QUIC is covered by the loopback test above, not by the
-journey. The journey has one native peer.
+journey. The journey has one native peer. A second acceptance run, or a
+test hook that stops one side from offering, covers a browser as the
+WebRTC answerer. Random connection ids otherwise exercise only one of the
+two WebRTC paths.
 
 **By hand.**
 
@@ -598,9 +632,11 @@ result. It is not a search UI.
   peer-reflexive candidate. The spike and the journey disable mDNS hiding
   (`--disable-features=WebRtcHideLocalIpsWithMdns`). The by-hand demo uses
   the same flag. Stock Chromium flags are not the acceptance path.
-- **Other browsers.** Only Chromium 158 was shown to honor a munged
-  `max-message-size`. A browser that ignores the munge yields a smaller
-  capacity, and mesh-core already slices to that capacity.
+- **Other browsers.** Chromium 158 honors a munged `max-message-size` on
+  both paths that were measured: the browser offer, and the browser
+  answer (native str0m offers; the answerer addendum in the spike
+  finding). A browser that ignores the munge leaves 262144, and mesh-core
+  already slices a 256 KiB chunk into two Data messages at that capacity.
 - **Background tabs.** Browsers throttle timers in a hidden tab, so
   `handle_timeout` runs late and peers of that tab see progress timeouts.
   A visible tab is the demo and the journey.

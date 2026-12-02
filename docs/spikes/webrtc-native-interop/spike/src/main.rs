@@ -24,11 +24,11 @@ mod native {
     use std::net::{SocketAddr, TcpListener, TcpStream, UdpSocket};
     use std::os::fd::AsRawFd;
     use std::path::PathBuf;
-    use std::sync::mpsc;
+    use std::sync::{mpsc, Arc, Mutex};
     use std::thread;
     use std::time::{Duration, Instant};
 
-    use str0m::change::SdpOffer;
+    use str0m::change::{SdpAnswer, SdpOffer, SdpPendingOffer};
     use str0m::channel::ChannelId;
     use str0m::net::{Protocol, Receive, Transmit};
     use str0m::{Candidate, Event, Input, Output, Rtc, RtcConfig, RtcError};
@@ -67,19 +67,120 @@ mod native {
             l.local_addr().unwrap()
         );
         let (done_tx, done_rx) = mpsc::channel::<String>();
+        let (off_tx, off_rx) = mpsc::channel::<OffererCmd>();
+        thread::spawn(move || offerer_thread(off_rx, max_msg, buffer));
+        let relay = Arc::new(Mutex::new(Relay {
+            offer: None,
+            answer: None,
+        }));
         thread::spawn(move || {
             for s in l.incoming() {
-                let (www, done_tx) = (www.clone(), done_tx.clone());
-                thread::spawn(move || http(s.unwrap(), &www, &done_tx, max_msg, buffer));
+                let (www, done_tx, off_tx, relay) = (
+                    www.clone(),
+                    done_tx.clone(),
+                    off_tx.clone(),
+                    relay.clone(),
+                );
+                thread::spawn(move || {
+                    http(s.unwrap(), &www, &done_tx, max_msg, buffer, &off_tx, &relay)
+                });
             }
         });
-        let result = done_rx
-            .recv_timeout(Duration::from_secs(240))
-            .unwrap_or_else(|_| "TIMEOUT".into());
-        println!("BROWSER_RESULT {result}");
+        let expect: usize = std::env::var("SPIKE_EXPECT")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(1);
+        let deadline = Instant::now() + Duration::from_secs(240);
+        for _ in 0..expect {
+            let left = deadline.saturating_duration_since(Instant::now());
+            let result = done_rx
+                .recv_timeout(left)
+                .unwrap_or_else(|_| "TIMEOUT".into());
+            println!("BROWSER_RESULT {result}");
+        }
     }
 
-    fn http(mut s: TcpStream, www: &PathBuf, done: &mpsc::Sender<String>, max_msg: u32, buffer: usize) {
+    struct Relay {
+        offer: Option<String>,
+        answer: Option<String>,
+    }
+
+    enum OffererCmd {
+        Start(mpsc::Sender<String>),
+        Answer(String, mpsc::Sender<String>),
+    }
+
+    fn offerer_thread(rx: mpsc::Receiver<OffererCmd>, max_msg: u32, buffer: usize) {
+        let Ok(cmd) = rx.recv() else {
+            return;
+        };
+        let OffererCmd::Start(reply) = cmd else {
+            return;
+        };
+        let mut rtc = RtcConfig::new()
+            .set_sctp_max_message_size(max_msg)
+            .set_sctp_max_buffered_amount(buffer)
+            .build(Instant::now());
+        let socket = UdpSocket::bind("127.0.0.1:0").unwrap();
+        tune(&socket);
+        let addr = socket.local_addr().unwrap();
+        rtc.add_local_candidate(Candidate::host(addr, "udp").unwrap())
+            .expect("host candidate");
+        let pending: SdpPendingOffer = {
+            let mut api = rtc.sdp_api();
+            let _cid = api.add_channel("mesh".into());
+            match api.apply() {
+                Some((offer, pending)) => {
+                    let j = serde_json::to_string(&offer).unwrap();
+                    eprintln!("NATIVE_OFFER mms={}", mms_of(&j));
+                    let _ = reply.send(j);
+                    pending
+                }
+                None => {
+                    let _ = reply.send(r#"{"error":"no offer"}"#.into());
+                    return;
+                }
+            }
+        };
+        let (body, areply) = match rx.recv_timeout(Duration::from_secs(30)) {
+            Ok(OffererCmd::Answer(body, areply)) => (body, areply),
+            Ok(OffererCmd::Start(_)) => {
+                eprintln!("native offerer: unexpected second start");
+                return;
+            }
+            Err(e) => {
+                eprintln!("native offerer: no answer ({e})");
+                return;
+            }
+        };
+        let answer: SdpAnswer = match serde_json::from_str(&body) {
+            Ok(a) => a,
+            Err(e) => {
+                let _ = areply.send(format!(r#"{{"error":"answer json {e}"}}"#));
+                return;
+            }
+        };
+        eprintln!("NATIVE_GOT_ANSWER mms={}", mms_of(&body));
+        if let Err(e) = rtc.sdp_api().accept_answer(pending, answer) {
+            eprintln!("accept answer: {e:?}");
+            let _ = areply.send(format!(r#"{{"error":"accept {e:?}"}}"#));
+            return;
+        }
+        let _ = areply.send("ok".into());
+        if let Err(e) = run(rtc, socket) {
+            eprintln!("rtc exited: {e}");
+        }
+    }
+
+    fn http(
+        mut s: TcpStream,
+        www: &PathBuf,
+        done: &mpsc::Sender<String>,
+        max_msg: u32,
+        buffer: usize,
+        offerer: &mpsc::Sender<OffererCmd>,
+        relay: &Arc<Mutex<Relay>>,
+    ) {
         let mut r = BufReader::new(s.try_clone().unwrap());
         let mut line = String::new();
         if r.read_line(&mut line).is_err() {
@@ -111,6 +212,16 @@ mod native {
         let (ctype, out): (&str, Vec<u8>) = match (method.as_str(), path.as_str()) {
             ("GET", p) => {
                 let p = p.split('?').next().unwrap_or("/");
+                if p == "/b2b/offer" || p == "/b2b/answer" {
+                    let guard = relay.lock().unwrap();
+                    let body = if p == "/b2b/offer" {
+                        guard.offer.clone()
+                    } else {
+                        guard.answer.clone()
+                    }
+                    .unwrap_or_else(|| "{}".into());
+                    ("application/json", body.into_bytes())
+                } else {
                 let p = if p == "/" { "/index.html" } else { p };
                 let f = www.join(p.trim_start_matches('/'));
                 let ct = if p.ends_with(".wasm") {
@@ -121,6 +232,7 @@ mod native {
                     "text/html"
                 };
                 (ct, std::fs::read(f).unwrap_or_default())
+                }
             }
             ("POST", "/offer") => {
                 let offer: SdpOffer = match serde_json::from_slice(&body) {
@@ -156,6 +268,37 @@ mod native {
                     }
                 });
                 ("application/json", j)
+            }
+            ("POST", "/native-offer") => {
+                let (tx, rx) = mpsc::channel();
+                if offerer.send(OffererCmd::Start(tx)).is_err() {
+                    ("application/json", br#"{"error":"offerer down"}"#.to_vec())
+                } else {
+                    match rx.recv_timeout(Duration::from_secs(20)) {
+                        Ok(j) => ("application/json", j.into_bytes()),
+                        Err(_) => ("application/json", br#"{"error":"offerer timeout"}"#.to_vec()),
+                    }
+                }
+            }
+            ("POST", "/native-answer") => {
+                let body = String::from_utf8_lossy(&body).into_owned();
+                let (tx, rx) = mpsc::channel();
+                if offerer.send(OffererCmd::Answer(body, tx)).is_err() {
+                    ("application/json", br#"{"error":"offerer down"}"#.to_vec())
+                } else {
+                    match rx.recv_timeout(Duration::from_secs(20)) {
+                        Ok(j) => ("text/plain", j.into_bytes()),
+                        Err(_) => ("text/plain", br#"{"error":"answer timeout"}"#.to_vec()),
+                    }
+                }
+            }
+            ("POST", "/b2b/offer") => {
+                relay.lock().unwrap().offer = Some(String::from_utf8_lossy(&body).into_owned());
+                ("text/plain", b"ok".to_vec())
+            }
+            ("POST", "/b2b/answer") => {
+                relay.lock().unwrap().answer = Some(String::from_utf8_lossy(&body).into_owned());
+                ("text/plain", b"ok".to_vec())
             }
             ("POST", "/log") => {
                 eprintln!("LOG {}", String::from_utf8_lossy(&body));
