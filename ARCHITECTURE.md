@@ -23,6 +23,7 @@ Rust workspace, `members = ["crates/*"]`, toolchain pinned to 1.95.0 with
 | `crates/mesh-core` | Sans-IO mesh protocol state machine (wire v1, types 0x01 to 0x0B), wasm-safe, tested natively and on wasm32 under Node. | `openspec/specs/mesh-core/spec.md` |
 | `crates/index-server` (`tracker`) | HTTP `/announce` and `/scrape` on the HTTP listener, UDP tracker on `--tracker-udp`; membership in the index checked off the hot path; up to 16 extra registered infohashes. | `openspec/specs/serve-tracker/spec.md` |
 | `crates/index-server` (`index_torrent`) | `GET/HEAD /index.torrent`, `/index.magnet`, `/webseed/{name}/{*path}`: the adopted snapshot as one v1 multi-file torrent named `index-<manifest id>`, webseeded from the packs, its infohash registered as one of the tracker's 16 extra slots. | `openspec/specs/serve-index-torrent/spec.md` |
+| `crates/mesh-transport` | Transports for mesh-core: browser WebRTC (wasm + web-sys), native WebRTC (str0m 0.26) and QUIC (quinn) behind the off-by-default `native-peer` feature, the sans-IO signalling hub the server mounts at `GET /mesh/v1`, the `mesh-peer` binary, and `demo/`. The server build does not link str0m or quinn. | `openspec/specs/mesh-transport/spec.md` |
 | `crates/index-crawler` | Separate binary (`full`, `refresh`, `rollup`) that scrapes the Internet Archive and publishes through `index_server::store::Publisher`; state and the publisher key live in its state directory (`catalog.json` holds the public key). | `openspec/specs/ingest-crawler/spec.md` |
 
 ## ADR-001: index format
@@ -213,3 +214,113 @@ entries expire individually; a response omits every entry carrying the
 announcer's peer_id; scrape is read-only (no swarm creation, no membership
 lookup, no mutation); the generation is the loaded snapshot's sequence, with
 no side counter. Undo: a later change adding BEP 7 dual-address announces.
+
+## ADR-003: mesh transport
+
+Folded 2026-12-02 from `openspec/changes/archive/2026-12-02-add-mesh-transport/design.md`.
+Spike: `docs/spikes/webrtc-native-interop/`. Builds on ADR-002 (DECISION 4).
+Later direction, not decided here: an Iroh transport for native peers is
+being spiked outside this campaign (`indexer-9lt`); a relay is hosted at
+`iroh-relay.worldtree.network` (indexer-7kz FACT 33).
+
+**Context.**
+
+- `mesh-core` is sans-IO and requires reliable, ordered, whole-message
+  delivery per session (DECISION 4). It slices Data to
+  `send_limit - DATA_OVERHEAD` (32) itself, refuses a capacity below 16 KiB
+  and caps `max_recv` at 1 MiB (FACT 21).
+- Browser peers can only speak WebRTC. Native peers can speak WebRTC and
+  QUIC.
+- The spike showed str0m 0.26.0 holds an ordered reliable data channel with
+  Chromium 158, that both sides honor a negotiated `max-message-size` of
+  1048576, and that 256 KiB messages move at about 58 MiB/s each way on
+  loopback against a 4 MiB/s pass line.
+- The server is a public, read-only HTTP seed. Peers are anonymous.
+
+**Decision.**
+
+1. **Native WebRTC is str0m 0.26.0**, `default-features = false`,
+   `features = ["rust-crypto"]`. The browser half is `wasm32` plus `web-sys`
+   `RTCPeerConnection`. No Rust WebRTC stack is compiled to wasm.
+2. **The native-to-native transport in this change is QUIC** (quinn), behind
+   `native::quic`, the same adapter boundary as `native::webrtc`: one
+   connection per remote peer, one bidirectional stream, one mesh session,
+   `u32` big-endian length prefix. Signalling does not treat `quic` and
+   `webrtc` as the only transport names. An unknown name is ignored.
+3. **One transport message is one mesh message.** The transport does not
+   fragment. WebRTC negotiates `max-message-size` 1048576. The session
+   capacity is at most one channel message and at most 1 MiB.
+4. **Signalling is JSON text over one WebSocket** on the existing HTTP
+   listener, `GET /mesh/v1`. The hub is sans-IO and lives in
+   `mesh-transport`. The server relays offers, answers and candidates
+   between two connections that share a manifest. It never carries chunk
+   bytes and never stores SDP.
+5. **The server assigns identity.** A connection id is 16 random bytes
+   chosen by the server. The server sets `from` on every relay.
+6. **No public infrastructure by default.** The STUN list is empty unless
+   the operator sets `--mesh-stun`. There is no TURN. A peer that cannot
+   connect uses the HTTP seed.
+7. **QUIC peers pin certificates.** Each process has a self-signed
+   certificate. Each side checks the SHA-256 of the peer's certificate DER
+   against the fingerprint carried in signalling.
+8. **Integrity is not the transport's job.** `mesh-core` verifies every
+   chunk against the signed manifest. DTLS and the QUIC pin only stop a
+   third party from splicing into a session.
+
+**Consequences.**
+
+- **Peer IP addresses are exposed to other peers.** ICE candidates and the
+  QUIC address carry them. Any client that joins a swarm can learn the
+  addresses of peers that answer its offers. The demo page and the
+  `mesh-peer --help` text say so. A user who does not accept that uses HTTP
+  only.
+- With the default empty STUN list, WebRTC has host candidates only. Peers
+  connect when they are on the same network or when one side is directly
+  reachable. Everything else falls back to HTTP.
+- No TURN means peers behind symmetric NAT never mesh. That is accepted.
+- The server learns which connection ids share a manifest and who offered
+  to whom. It retains that only while the connections live.
+- A client can put any public address in a QUIC offer. Each native peer
+  starts at most 4 QUIC dials per second toward signalling-supplied
+  addresses, at most one per remote connection id, and abandons a dial
+  after 3 seconds of silence. That is the bound, not the signalling
+  session cap: `bye` frees a session slot immediately.
+- **No forwarded-header trust.** The server does not read
+  `X-Forwarded-For` or any proxy header. The per-source-IP connection cap
+  is an operator setting, `--mesh-per-ip`, default 32. `index-server` has
+  no TLS of its own, so a page served over https can open only `wss`, and
+  a public deployment sits behind a reverse proxy. Every mesh connection
+  then shares the proxy's address, and the cap is the size of the whole
+  mesh unless the operator raises it. Peers past the cap use HTTP. The
+  same observed address is what the QUIC rewrite uses, so behind a proxy
+  the rewrite points at the proxy and native peers fall back to HTTP
+  unless the operator set STUN so the clients learn a server-reflexive
+  address themselves.
+- str0m and quinn are the heaviest dependency trees in the workspace. They
+  are behind one feature and never reach the server or the wasm build.
+
+**Rejected.**
+
+- (a) **Transport-level fragmentation.** `Mesh::next_upload` already slices
+  to the reported capacity. A second slicer duplicates it and adds a
+  reassembly buffer to bound.
+- (b) **Changing the default chunk size.** 256 KiB fits one message at the
+  negotiated 1 MiB, and fits two at Chromium's default 262144. Nothing
+  requires it.
+- (c) **A Rust WebRTC stack compiled to wasm.** The browser has one. A
+  second would need raw UDP, which a page does not have.
+- (d) **A hard-coded public STUN server.** It sends every user's address to
+  a third party the operator did not choose.
+- (e) **Bundling TURN.** A relay carries chunk bytes at the operator's
+  cost. The HTTP seed already does that job, with caching.
+- (f) **Signalling over HTTP long-poll.** It needs POST, so the read-only
+  CORS layer would have to widen. It also needs per-client server queues
+  that outlive a request.
+- (g) **The server relaying chunk bytes over the socket.** That is a second
+  seed path with no cache and no Range. `GET /chunks/{root}` exists.
+- (h) **QUIC without a fingerprint.** There is no CA and peers are
+  anonymous. Without the pin, anyone on the path can terminate the session.
+- (i) **Logging ICE addresses at info by default "for debugging".** It
+  turns the server log into a record of user addresses.
+- (j) **webrtc-rs, libdatachannel.** Not tested. str0m met the claim and is
+  sans-IO like `mesh-core`.

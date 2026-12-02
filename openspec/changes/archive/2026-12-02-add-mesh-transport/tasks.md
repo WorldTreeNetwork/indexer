@@ -29,6 +29,7 @@
       python3 -m http.server -d crates/mesh-transport/demo 8081
       ```
       Then open Chromium on `http://127.0.0.1:8081/?server=http://127.0.0.1:8080&key=$KEY` with `--allow-loopback-in-peer-connection --disable-features=WebRtcHideLocalIpsWithMdns`.
+      Fold note 2026-12-02: open at fold, owed to the human, not to a builder. The automated journey (`scripts/journey.sh`) passed (orchestrator, cb08ef9); this by-eye check has not been run. The spec's Journey requirement keeps it an unchecked EYES step with these commands; the change was folded with it open.
 
 ## Owed from advise 2026-12-02 (send-back, fable-arch-review)
 
@@ -41,6 +42,7 @@ Detail in `reviews/2026-12-02-advise.md`. Contract edits only; no product code.
 - [x] S5 Feature gate: `native-peer` off by default (or `signal` in its own crate), or the "server does not link str0m or quinn" claim scoped to `-p index-server` builds; EYES and by-hand build commands corrected so they do not unify the feature into the server
 - [x] S6 Move design-only rules into the spec delta as SHALLs: capacity `min(local, remote, 1 MiB)` with missing = 65536 and 0 = unlimited; glare and one session per remote id; browser backpressure gate; outbound queue cap; QUIC roles and the 5-second fingerprint match; the 25-second `join` refresh. Scenarios for glare and for a side that stays at 262144
 - [ ] Architecture review round 2 accept after S1 to S6
+  - Fold note 2026-12-02: superseded, not owed. Round 2 sent back (`reviews/2026-12-02-advise-r2.md`, S7 to S10); round 4 accepted (`reviews/2026-12-02-advise-r4.md`). Left unticked because no accept exists for this round.
 
 ## Owed from advise round 2, 2026-12-02 (send-back, fable-arch-review)
 
@@ -51,6 +53,7 @@ Detail in `reviews/2026-12-02-advise-r2.md`. S1 to S6 are answered. Contract edi
 - [x] S9 Per-IP cap: operator setting `--mesh-per-ip`, default 32. The spec states the reverse-proxy consequence. No forwarded-header trust
 - [x] S10 Task lines match the spec: `native-peer` off by default, answering browser, Urgent re-arm with the `chunk_size` cap, QUIC dial limits, and the glare rule. tasks.md, design.md and the spec agree on S1–S10
 - [ ] Architecture review round 3 accept after S7 to S10
+  - Fold note 2026-12-02: superseded, not owed. Round 3 sent back (`reviews/2026-12-02-advise-r3.md`, S11); round 4 accepted (`reviews/2026-12-02-advise-r4.md`). Left unticked because no accept exists for this round.
 
 ## Owed from advise round 3, 2026-12-02 (send-back, fable-arch-review)
 
