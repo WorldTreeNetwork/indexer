@@ -3,3 +3,10 @@
 .dolt/
 *.db
 .beads-credential-key
+
+# Intention scratch (conductor isolate, spawn stage, harness session)
+.worktrees/
+.spawns/
+.omc/
+.omx/
+groups/*/inventory.json
