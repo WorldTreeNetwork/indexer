@@ -10,3 +10,6 @@
 .omc/
 .omx/
 groups/*/inventory.json
+
+# Rust
+/target/

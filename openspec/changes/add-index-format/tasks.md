@@ -1,27 +1,27 @@
 # Tasks
 
 - [x] Spike `ia-btih-scrape` (go; `docs/spikes/ia-btih-scrape/finding.md`)
-- [ ] Cargo workspace at repo root; crate `crates/index-format`
-- [ ] Record model and binary encoding
-- [ ] Chunking: fixed-size chunks, BEP 52 merkle root, SHA-1 piece hash
-- [ ] Segment writer and reader: record blocks, infohash index, title index, directory
-- [ ] Manifest: canonical encoding, Ed25519 sign/verify, parent hash, `missing_chunks`
-- [ ] Deltas: tombstones, newest-first resolution, compaction
-- [ ] Chunk stores: in-memory (core), filesystem (`fs` feature)
-- [ ] Round-trip test: build from sample records, verify every chunk against the signed manifest, point (identifier, infohash) and title lookups, delta + compaction
-- [ ] BEP 52 merkle root checked against an independent vector
-- [ ] Golden multi-chunk fixture (16 KiB chunks: padding, oversized term, tombstone, directory across a boundary), offsets recovered independently, chunk ids pinned
-- [ ] Malformed-input tests: overlong/overflow varints, non-canonical envelope, trailing bytes, bad chunk size, bad chunk count, unknown codec, wrong-length chunk, wrong key, altered body
-- [ ] Lookup-semantics tests: changed hash/title, delete+reinsert, duplicate infohash, equal prefix across blocks, shadowed first result with limit, long/multibyte/empty queries, compaction equivalence
-- [ ] Builder streaming tests: chunk emitted before `finish`; sink failure leaves no descriptor
-- [ ] Compaction-range tests: mid-list run rejected, suffix run keeps tombstones and answers, full compaction drops tombstones (seqs [1,2,3] example)
-- [ ] `rust-toolchain.toml` pin; golden test asserts `char::UNICODE_VERSION`
-- [ ] Lineage tests: `check_successor` (append, rewrite, wrong parent, sequence, chunk size, publisher), `missing_chunks` dedup and reuse
-- [ ] Sparse-source test: fetch-on-miss retry, error propagation, fetched-chunk count
-- [ ] `torrent_layout` with order and v1 hash test
-- [ ] Scale fixture `examples/scale.rs` (counting allocator); record peak memory and bytes/record in `docs/spikes/scale-129m/finding.md`
-- [ ] `cargo build -p index-format --target wasm32-unknown-unknown` passes
-- [ ] Architecture review accept from an other-family reader
+- [x] Cargo workspace at repo root; crate `crates/index-format`
+- [x] Record model and binary encoding
+- [x] Chunking: fixed-size chunks, BEP 52 merkle root, SHA-1 piece hash
+- [x] Segment writer and reader: record blocks, infohash index, title index, directory
+- [x] Manifest: canonical encoding, Ed25519 sign/verify, parent hash, `missing_chunks`
+- [x] Deltas: tombstones, newest-first resolution, compaction
+- [x] Chunk stores: in-memory (core), filesystem (`fs` feature)
+- [x] Round-trip test: build from sample records, verify every chunk against the signed manifest, point (identifier, infohash) and title lookups, delta + compaction
+- [x] BEP 52 merkle root checked against an independent vector
+- [x] Golden multi-chunk fixture (16 KiB chunks: padding, oversized term, tombstone, directory across a boundary), offsets recovered independently, chunk ids pinned
+- [x] Malformed-input tests: overlong/overflow varints, non-canonical envelope, trailing bytes, bad chunk size, bad chunk count, unknown codec, wrong-length chunk, wrong key, altered body
+- [x] Lookup-semantics tests: changed hash/title, delete+reinsert, duplicate infohash, equal prefix across blocks, shadowed first result with limit, long/multibyte/empty queries, compaction equivalence
+- [x] Builder streaming tests: chunk emitted before `finish`; sink failure leaves no descriptor
+- [x] Compaction-range tests: mid-list run rejected, suffix run keeps tombstones and answers, full compaction drops tombstones (seqs [1,2,3] example)
+- [x] `rust-toolchain.toml` pin; golden test asserts `char::UNICODE_VERSION`
+- [x] Lineage tests: `check_successor` (append, rewrite, wrong parent, sequence, chunk size, publisher), `missing_chunks` dedup and reuse
+- [x] Sparse-source test: fetch-on-miss retry, error propagation, fetched-chunk count
+- [x] `torrent_layout` with order and v1 hash test
+- [x] Scale fixture `examples/scale.rs` (counting allocator); record peak memory and bytes/record in `docs/spikes/scale-129m/finding.md`
+- [x] `cargo build -p index-format --target wasm32-unknown-unknown` passes
+- [x] Architecture review accept from an other-family reader
 
 ## Owed amendments — advise 2026-12-01
 

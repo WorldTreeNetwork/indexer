@@ -341,16 +341,20 @@ compact(&Index, range: Range<usize>, cfg, first_seq, sink) -> Result<Vec<Segment
 tokenize(&str) -> Vec<String>
 ```
 
-## Measurements owed by this change
+## Measurements
 
-- `scale-129m` — at 129M records the index is ~19 GB and the segment builder
-  peaks ≤ 512 MiB at `max_entries` = 4M. Not a spike: it needs this crate.
-  The implementation adds `examples/scale.rs` (counting allocator) that builds
-  a scaled-down synthetic run and records peak memory and bytes per record in
-  `docs/spikes/scale-129m/finding.md`. A miss changes the default cap, not
-  the format.
+- `scale-129m` — measured (`docs/spikes/scale-129m/finding.md`): one full
+  configured segment (4,194,304 synthetic entries, 256 KiB chunks) peaks at
+  220.7 MiB heap in the streaming builder; 139 B/record stored on 109 B of
+  synthetic payload, ~19.5 GB at 129M when scaled to the spike's real payload.
+  Query-side peak and real title-token distribution are not measured yet.
+- Sequence high-water mark: the publisher keeps the highest seq it has ever
+  issued, even when a full compaction leaves few segments or none;
+  `build_segments` and `compact` use checked seq increments and fail on
+  exhaustion without returning a replacement list.
 
 ## Unverified hypotheses
 
-None open. `ia-btih-scrape` — go (`docs/spikes/ia-btih-scrape/finding.md`,
-high, empirically-tested). Scale clause corrected to 129M items.
+`ia-btih-scrape` — go (`docs/spikes/ia-btih-scrape/finding.md`, high,
+empirically-tested); scale clause corrected to 129M items. `scale-129m` — go
+for builder memory and total size (medium: synthetic titles). Neither gates act.
