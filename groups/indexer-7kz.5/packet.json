@@ -1,0 +1,86 @@
+{
+  "schema_version": "1.0",
+  "id": "pkt-indexer-7kz.5-load-harness",
+  "node_id": "indexer-7kz.5",
+  "capability": "load-harness",
+  "role": "builder",
+  "requester": {
+    "id": "agt-grok-builder-load-harness",
+    "kind": "model",
+    "harness": "grok",
+    "signing": {
+      "mode": "stand-in",
+      "stand_in_id": "agt-grok-builder-load-harness"
+    }
+  },
+  "assignee": {
+    "id": "agt-grok-builder-load-harness",
+    "kind": "model",
+    "harness": "grok",
+    "signing": {
+      "mode": "stand-in",
+      "stand_in_id": "agt-grok-builder-load-harness"
+    }
+  },
+  "goal": "A reproducible open-loop load run of index-server that prints req/s and p99 against pass thresholds written down before the counting run.",
+  "anchors": [
+    {
+      "symbol": "crates/index-server/src/store.rs",
+      "invariant": "Publisher::open, pack_writer, commit, install is the only data-dir writer; the server does not hold the lock"
+    },
+    {
+      "symbol": "crates/index-server/src/cli.rs",
+      "invariant": "serve --data --publisher-key --http --reload-secs --tracker-udp; reload-secs 0 is SIGHUP only"
+    },
+    {
+      "symbol": "crates/index-server/src/tracker/udp.rs",
+      "invariant": "BEP 15 magic 0x0417_2710_1980; bad connection id returns Connection ID missmatch"
+    },
+    {
+      "symbol": "docs/spikes/scale-129m/finding.md",
+      "invariant": "139 B/record stored on the short-title spike; do not build 129,357,278 records"
+    }
+  ],
+  "acceptance": {
+    "kind": "command",
+    "command": "cargo test -p index-load && cargo clippy -p index-load --all-targets -- -D warnings"
+  },
+  "out_of_scope": [
+    {
+      "item": "Editing the server, the format, the crawler, or mesh crates"
+    },
+    {
+      "item": "Loosening a threshold or tuning the server after the counting run"
+    },
+    {
+      "item": "Pack garbage collection",
+      "tracked_as": "indexer-4m3"
+    },
+    {
+      "item": "First-publish record floor and printing the publisher key",
+      "tracked_as": "indexer-vam"
+    }
+  ],
+  "constraints": {
+    "permission": "write",
+    "paths": [
+      "crates/index-load",
+      "docs/load",
+      "groups/indexer-7kz.5"
+    ],
+    "do_not": [
+      "push",
+      "fold",
+      "edit crates/index-server",
+      "edit crates/index-format",
+      "edit crates/index-crawler",
+      "edit crates/mesh-core",
+      "edit crates/mesh-transport",
+      "contact anything beyond loopback",
+      "loosen a threshold after the counting run",
+      "build the 129357278-record index"
+    ]
+  },
+  "load_class": "intention-critical",
+  "rigor": "brief"
+}
