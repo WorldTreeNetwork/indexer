@@ -31,3 +31,11 @@
 - [x] R5: Amend aggregate memory/admission budgets for manifests, fragment metadata, events, uploads and request bookkeeping, including maximum chunk sizes and cleanup; add resource-bound scenarios.
 - [x] R6: Amend transport framing/capacity ownership, per-session backpressure and output acceptance, plus precise accounting semantics; add blocked-session and loss/duplicate scenarios.
 - [x] R7: Amend manifest exchange with requested-ID binding, fixed-total/overlap rules, terminal retry/failure ownership and signed-byte serving lifecycle; add wrong-ID and loss scenarios.
+
+## Owed from architecture review round 2 2026-12-01
+
+- [ ] A1 (R1): Complete Hello retry/ack behavior after a lost final acknowledgement; test eventual handshake quiescence (reviews/2026-12-01-advise-r2.md).
+- [ ] A2 (R2): Preserve availability generations across digest removal/re-addition; define withdrawal, partial-snapshot retry and mutation during paging; correct convergence timing and add focused traces.
+- [ ] A3 (R5): Define aggregate byte admission and over-budget chunk behavior for downloads/uploads, including 16 MiB and mixed-size chunks; include announced bitmaps, upload pins and registry-dependent metadata in the resource formula.
+- [ ] A4 (R4): Restore reason-specific rejection backoff/rescheduling; test that a repeatedly rejecting preferred peer cannot starve a serving peer or create an immediate retry loop.
+- [ ] A5 (R6): Prevent blocked sessions retaining all upload reservations indefinitely; preserve observable critical events under event-queue pressure; correct loss/duplication accounting assertions and add adapter-facing traces.
