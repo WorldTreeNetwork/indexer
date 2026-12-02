@@ -1,0 +1,80 @@
+{
+  "schema_version": "1.0",
+  "id": "pkt-add-mesh-transport",
+  "node_id": "indexer-7kz.9",
+  "change_id": "add-mesh-transport",
+  "capability": "mesh-transport",
+  "role": "builder",
+  "requester": {
+    "id": "agt-grok-builder-mesh-transport",
+    "kind": "model",
+    "harness": "grok",
+    "signing": {
+      "mode": "stand-in",
+      "stand_in_id": "agt-grok-builder-mesh-transport"
+    }
+  },
+  "assignee": {
+    "id": "agt-grok-builder-mesh-transport",
+    "kind": "model",
+    "harness": "grok",
+    "signing": {
+      "mode": "stand-in",
+      "stand_in_id": "agt-grok-builder-mesh-transport"
+    }
+  },
+  "goal": "Land add-mesh-transport: peers exchange mesh-core chunks, browser over WebRTC (web-sys) and native over str0m WebRTC plus QUIC, signalling in index-server, HTTP seed of last resort. Spike webrtc-native-interop is go (docs/spikes/webrtc-native-interop/finding.md).",
+  "anchors": [
+    {
+      "symbol": "docs/spikes/webrtc-native-interop/finding.md",
+      "invariant": "str0m 0.26 + Chromium data channels, negotiate 1 MiB, report that capacity, no mesh-core change"
+    },
+    {
+      "symbol": "crates/mesh-core/src/lib.rs",
+      "invariant": "FACT 21 embedder contract; do not edit"
+    },
+    {
+      "symbol": "openspec/changes/add-mesh-core/design.md",
+      "invariant": "DECISION 4 transport obligations"
+    }
+  ],
+  "acceptance": {
+    "kind": "journey",
+    "command": "a browser peer and a native peer each fetch at least one chunk from the other; the server only signals those chunks; a chunk no peer holds comes from GET /chunks/{root}"
+  },
+  "out_of_scope": [
+    {
+      "item": "Editing crates/mesh-core or crates/index-format",
+      "tracked_as": "landed indexer-7kz.8 and indexer-7kz.1"
+    },
+    {
+      "item": "Signalling inside crates/index-server while serve-tracker holds that lease",
+      "tracked_as": "indexer-7kz.4"
+    },
+    {
+      "item": "TURN relay, accounts, multi-node clustering, search UI, content mirroring",
+      "tracked_as": "campaign non-goals"
+    }
+  ],
+  "constraints": {
+    "permission": "write",
+    "paths": [
+      "docs/spikes/webrtc-native-interop",
+      "groups/indexer-7kz.9",
+      "openspec/changes/add-mesh-transport",
+      "crates/mesh-transport",
+      "Cargo.lock"
+    ],
+    "do_not": [
+      "push",
+      "fold",
+      "edit crates/mesh-core",
+      "edit crates/index-format",
+      "edit crates/index-server until this packet's paths include it and the lease is held",
+      "revert Cargo.lock lines from other lanes",
+      "bump wasm-bindgen off 0.2.130"
+    ]
+  },
+  "load_class": "intention-critical",
+  "rigor": "architecture"
+}

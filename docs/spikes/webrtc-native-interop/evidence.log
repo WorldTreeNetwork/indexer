@@ -1,0 +1,172 @@
+===== diag stdout (SPIKE_MAX_MSG=262144 SPIKE_BUFFER=131072 port 8099) =====
+BROWSER_RESULT {"open_ms":11,"browser_maxMessageSize":262144,"offer_raw_mms":262144,"offer_set_mms":262144,"offer_local_mms":262144,"answer_raw_mms":262144,"answer_set_mms":262144,"probes":[{"size":16384,"down":"ok","up":"ok"},{"size":65536,"down":"ok","up":"ok"},{"size":131072,"down":"ok","up":"ok"},{"size":262112,"down":"fail","up":"ok"},{"size":262143,"down":"fail","up":"ok"},{"size":262144,"down":"fail","up":"ok"}],"largest_both":131072,"bulk_piece":131072,"bulk_n":512,"down":{"msgs":512,"bytes":67108864,"ordered_complete":true,"ms":6068,"MiB_s":10.55},"up":{"msgs":512,"bytes":67108864,"ordered_complete":true,"native_ms":973,"browser_ms":979,"MiB_s":65.78},"oversize":{"size":262145,"down":"fail","up":"send-threw {'message':'Failed to execute 'send' on 'RTCDataChannel': Trying to send message larger than max-message-size'}"}}
+
+===== diag stderr (filtered) =====
+LISTEN http://127.0.0.1:8099/ max_msg=262144 buffer=131072
+LOG start mms_query=None
+OFFER mms=262144
+ANSWER mms=262144
+CHANNEL_OPEN mesh Some(ChannelConfig { label: "mesh", ordered: true, reliability: Reliable, negotiated: None, protocol: "" })
+TX cfg Some(ChannelConfig { label: "mesh", ordered: true, reliability: Reliable, negotiated: None, protocol: "" })
+LOG open 11 ms browser_maxMessageSize=262144 offer_raw=262144 offer_local=262144 answer_raw=262144 answer_set=262144
+TX pong
+PROBE-DOWN queued 16384
+TX probe-down 16384 ok
+PROBE-UP 16384 ok len=16384
+TX probe-up 16384 ok 16384
+LOG {"size":16384,"down":"ok","up":"ok"}
+PROBE-DOWN queued 65536
+TX probe-down 65536 ok
+PROBE-UP 65536 ok len=65536
+TX probe-up 65536 ok 65536
+LOG {"size":65536,"down":"ok","up":"ok"}
+PROBE-DOWN queued 131072
+TX probe-down 131072 ok
+PROBE-UP 131072 ok len=131072
+TX probe-up 131072 ok 131072
+LOG {"size":131072,"down":"ok","up":"ok"}
+TX probe-down 262112 fail blocked
+PROBE-UP 262112 ok len=262112
+TX probe-up 262112 ok 262112
+LOG {"size":262112,"down":"fail","up":"ok"}
+TX probe-down 262143 fail blocked
+PROBE-UP 262143 ok len=262143
+TX probe-up 262143 ok 262143
+LOG {"size":262143,"down":"fail","up":"ok"}
+TX probe-down 262144 fail blocked
+PROBE-UP 262144 ok len=262144
+TX probe-up 262144 ok 262144
+LOG {"size":262144,"down":"fail","up":"ok"}
+LOG bulk piece=131072 n=512
+BULK-DOWN done ms=6064.8 n=512
+TX bulk-down-done 6064.8 512
+LOG down {"msgs":512,"bytes":67108864,"ordered_complete":true,"ms":6068,"MiB_s":10.55}
+BULK-UP done ms=973.0 ok=true bytes=67108864
+TX bulk-up 973.0 true 67108864
+LOG up {"msgs":512,"bytes":67108864,"ordered_complete":true,"native_ms":973,"browser_ms":979,"MiB_s":65.78}
+TX probe-down 262145 fail blocked
+TX probe-up 262145 fail send
+LOG over {"size":262145,"down":"fail","up":"send-threw {'message':'Failed to execute 'send' on 'RTCDataChannel': Trying to send message larger than max-message-size'}"}
+
+===== fixed stdout (SPIKE_MAX_MSG=262144 SPIKE_BUFFER=16777216 port 8100) =====
+BROWSER_RESULT {"open_ms":10,"browser_maxMessageSize":262144,"offer_raw_mms":262144,"offer_set_mms":262144,"offer_local_mms":262144,"answer_raw_mms":262144,"answer_set_mms":262144,"probes":[{"size":16384,"down":"ok","up":"ok"},{"size":65536,"down":"ok","up":"ok"},{"size":131072,"down":"ok","up":"ok"},{"size":262112,"down":"ok","up":"ok"},{"size":262143,"down":"ok","up":"ok"},{"size":262144,"down":"ok","up":"ok"}],"largest_both":262144,"bulk_piece":262144,"bulk_n":256,"down":{"msgs":256,"bytes":67108864,"ordered_complete":true,"ms":1097,"MiB_s":58.34},"up":{"msgs":256,"bytes":67108864,"ordered_complete":true,"native_ms":1108,"browser_ms":1116,"MiB_s":57.78},"oversize":{"size":262145,"down":"fail","up":"send-threw {'message':'Failed to execute 'send' on 'RTCDataChannel': Trying to send message larger than max-message-size'}"}}
+
+===== fixed stderr (filtered) =====
+LISTEN http://127.0.0.1:8100/ max_msg=262144 buffer=16777216
+LOG start mms_query=None
+OFFER mms=262144
+ANSWER mms=262144
+CHANNEL_OPEN mesh Some(ChannelConfig { label: "mesh", ordered: true, reliability: Reliable, negotiated: None, protocol: "" })
+TX cfg Some(ChannelConfig { label: "mesh", ordered: true, reliability: Reliable, negotiated: None, protocol: "" })
+LOG open 10 ms browser_maxMessageSize=262144 offer_raw=262144 offer_local=262144 answer_raw=262144 answer_set=262144
+TX pong
+PROBE-DOWN queued 16384
+TX probe-down 16384 ok
+PROBE-UP 16384 ok len=16384
+TX probe-up 16384 ok 16384
+LOG {"size":16384,"down":"ok","up":"ok"}
+PROBE-DOWN queued 65536
+TX probe-down 65536 ok
+PROBE-UP 65536 ok len=65536
+TX probe-up 65536 ok 65536
+LOG {"size":65536,"down":"ok","up":"ok"}
+PROBE-DOWN queued 131072
+TX probe-down 131072 ok
+PROBE-UP 131072 ok len=131072
+TX probe-up 131072 ok 131072
+LOG {"size":131072,"down":"ok","up":"ok"}
+PROBE-DOWN queued 262112
+TX probe-down 262112 ok
+PROBE-UP 262112 ok len=262112
+TX probe-up 262112 ok 262112
+LOG {"size":262112,"down":"ok","up":"ok"}
+PROBE-DOWN queued 262143
+TX probe-down 262143 ok
+PROBE-UP 262143 ok len=262143
+TX probe-up 262143 ok 262143
+LOG {"size":262143,"down":"ok","up":"ok"}
+PROBE-DOWN queued 262144
+TX probe-down 262144 ok
+PROBE-UP 262144 ok len=262144
+TX probe-up 262144 ok 262144
+LOG {"size":262144,"down":"ok","up":"ok"}
+LOG bulk piece=262144 n=256
+BULK-DOWN done ms=842.5 n=256
+TX bulk-down-done 842.5 256
+LOG down {"msgs":256,"bytes":67108864,"ordered_complete":true,"ms":1097,"MiB_s":58.34}
+BULK-UP done ms=1107.6 ok=true bytes=67108864
+TX bulk-up 1107.6 true 67108864
+LOG up {"msgs":256,"bytes":67108864,"ordered_complete":true,"native_ms":1108,"browser_ms":1116,"MiB_s":57.78}
+PROBE-DOWN 262145 err outbound packet larger than maximum message size
+TX probe-down 262145 fail outbound packet larger than maximum message size
+TX probe-up 262145 fail send
+LOG over {"size":262145,"down":"fail","up":"send-threw {'message':'Failed to execute 'send' on 'RTCDataChannel': Trying to send message larger than max-message-size'}"}
+
+===== munge3 stdout (SPIKE_MAX_MSG=1048576 SPIKE_BUFFER=16777216 port 8112 ?mms=1048576) =====
+BROWSER_RESULT {"open_ms":10,"browser_maxMessageSize":1048576,"offer_raw_mms":262144,"offer_set_mms":1048576,"offer_local_mms":1048576,"answer_raw_mms":1048576,"answer_set_mms":1048576,"probes":[{"size":16384,"down":"ok","up":"ok"},{"size":65536,"down":"ok","up":"ok"},{"size":131072,"down":"ok","up":"ok"},{"size":262112,"down":"ok","up":"ok"},{"size":262143,"down":"ok","up":"ok"},{"size":262144,"down":"ok","up":"ok"},{"size":300000,"down":"ok","up":"ok"},{"size":524288,"down":"ok","up":"ok"},{"size":1048576,"down":"ok","up":"ok"}],"largest_both":1048576,"bulk_piece":1048576,"bulk_n":64,"down":{"msgs":64,"bytes":67108864,"ordered_complete":true,"ms":1356,"MiB_s":47.18},"up":{"msgs":64,"bytes":67108864,"ordered_complete":true,"native_ms":1515,"browser_ms":1546,"MiB_s":42.24},"oversize":{"size":1048577,"down":"fail","up":"send-threw {'message':'Failed to execute 'send' on 'RTCDataChannel': Trying to send message larger than max-message-size'}"}}
+
+===== munge3 stderr (filtered) =====
+LISTEN http://127.0.0.1:8112/ max_msg=1048576 buffer=16777216
+LOG start mms_query=Some(1048576)
+OFFER mms=1048576
+ANSWER mms=1048576
+CHANNEL_OPEN mesh Some(ChannelConfig { label: "mesh", ordered: true, reliability: Reliable, negotiated: None, protocol: "" })
+TX cfg Some(ChannelConfig { label: "mesh", ordered: true, reliability: Reliable, negotiated: None, protocol: "" })
+LOG open 10 ms browser_maxMessageSize=1048576 offer_raw=262144 offer_local=1048576 answer_raw=1048576 answer_set=1048576
+TX pong
+PROBE-DOWN queued 16384
+TX probe-down 16384 ok
+PROBE-UP 16384 ok len=16384
+TX probe-up 16384 ok 16384
+LOG {"size":16384,"down":"ok","up":"ok"}
+PROBE-DOWN queued 65536
+TX probe-down 65536 ok
+PROBE-UP 65536 ok len=65536
+TX probe-up 65536 ok 65536
+LOG {"size":65536,"down":"ok","up":"ok"}
+PROBE-DOWN queued 131072
+TX probe-down 131072 ok
+PROBE-UP 131072 ok len=131072
+TX probe-up 131072 ok 131072
+LOG {"size":131072,"down":"ok","up":"ok"}
+PROBE-DOWN queued 262112
+TX probe-down 262112 ok
+PROBE-UP 262112 ok len=262112
+TX probe-up 262112 ok 262112
+LOG {"size":262112,"down":"ok","up":"ok"}
+PROBE-DOWN queued 262143
+TX probe-down 262143 ok
+PROBE-UP 262143 ok len=262143
+TX probe-up 262143 ok 262143
+LOG {"size":262143,"down":"ok","up":"ok"}
+PROBE-DOWN queued 262144
+TX probe-down 262144 ok
+PROBE-UP 262144 ok len=262144
+TX probe-up 262144 ok 262144
+LOG {"size":262144,"down":"ok","up":"ok"}
+PROBE-DOWN queued 300000
+TX probe-down 300000 ok
+PROBE-UP 300000 ok len=300000
+TX probe-up 300000 ok 300000
+LOG {"size":300000,"down":"ok","up":"ok"}
+PROBE-DOWN queued 524288
+TX probe-down 524288 ok
+PROBE-UP 524288 ok len=524288
+TX probe-up 524288 ok 524288
+LOG {"size":524288,"down":"ok","up":"ok"}
+PROBE-DOWN queued 1048576
+TX probe-down 1048576 ok
+PROBE-UP 1048576 ok len=1048576
+TX probe-up 1048576 ok 1048576
+LOG {"size":1048576,"down":"ok","up":"ok"}
+LOG bulk piece=1048576 n=64
+BULK-DOWN done ms=878.6 n=64
+TX bulk-down-done 878.6 64
+LOG down {"msgs":64,"bytes":67108864,"ordered_complete":true,"ms":1356,"MiB_s":47.18}
+BULK-UP done ms=1515.1 ok=true bytes=67108864
+TX bulk-up 1515.1 true 67108864
+LOG up {"msgs":64,"bytes":67108864,"ordered_complete":true,"native_ms":1515,"browser_ms":1546,"MiB_s":42.24}
+PROBE-DOWN 1048577 err outbound packet larger than maximum message size
+TX probe-down 1048577 fail outbound packet larger than maximum message size
+TX probe-up 1048577 fail send
+LOG over {"size":1048577,"down":"fail","up":"send-threw {'message':'Failed to execute 'send' on 'RTCDataChannel': Trying to send message larger than max-message-size'}"}
