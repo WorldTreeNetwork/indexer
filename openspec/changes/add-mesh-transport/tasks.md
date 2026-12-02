@@ -50,3 +50,9 @@ Detail in `reviews/2026-12-02-advise-r2.md`. S1 to S6 are answered. Contract edi
 - [x] S9 Per-IP cap: operator setting `--mesh-per-ip`, default 32. The spec states the reverse-proxy consequence. No forwarded-header trust
 - [x] S10 Task lines match the spec: `native-peer` off by default, answering browser, Urgent re-arm with the `chunk_size` cap, QUIC dial limits, and the glare rule. tasks.md, design.md and the spec agree on S1–S10
 - [ ] Architecture review round 3 accept after S7 to S10
+
+## Owed from advise round 3, 2026-12-02 (send-back, fable-arch-review)
+
+Detail in `reviews/2026-12-02-advise-r3.md`. S7 (main claim), S8, S9, S10 and the unknown-transport sentence are answered. One sentence is owed. Contract edit only; no product code. The round 3 accept box above stays open until S11 is read.
+
+- [ ] S11 One-sided reconnect: the spec sentence and the design "Dialing" clause name the wrong peer. The side that reconnected still holds the session under the other side's unchanged id, and it is the one that answers the new offer with `bye`
