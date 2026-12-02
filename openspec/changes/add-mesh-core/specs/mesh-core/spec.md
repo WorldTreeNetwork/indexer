@@ -23,7 +23,7 @@ one bidirectional stream with each message prefixed by its u32 big-endian
 length, checked against the receiver's limit before buffering, and SHALL NOT
 use datagrams. A message that breaks an ordering rule (a first message that is
 not Hello, a second Hello, a request id that does not increase, a delta for a
-digest with no snapshot and no outstanding request, a non-contiguous page or
+digest with no snapshot and no outstanding request, a non-contiguous
 fragment) SHALL be a protocol error that closes the session.
 
 #### Scenario: ordering violations close the session
@@ -83,13 +83,17 @@ reaching the corruption limit SHALL be banned for its lifetime.
 
 ### Requirement: Availability by segment
 The local holding SHALL be a set of chunk ids. Availability on the wire SHALL
-be per segment digest: per session, one snapshot (index list or contiguous
-bitmap pages built at poll time) followed by in-order deltas, with a
-withdrawal sent as a single empty snapshot when the last manifest using the
-digest is removed. A peer SHALL answer a snapshot request with a fresh
+be per segment digest: per session, one snapshot followed by in-order deltas,
+with a withdrawal sent as a single empty snapshot when the last manifest using
+the digest is removed. A snapshot SHALL always be one whole message (index
+list or bitmap, bit i = bit i mod 8 of byte i/8, least significant first, zero
+padding) that fits 16 KiB; `add_manifest` SHALL reject a manifest containing a
+segment of more than 130,776 chunks with `SegmentTooLarge`. A peer SHALL answer a snapshot request with a fresh
 snapshot (empty for unknown digests). After adding a manifest, a peer SHALL
-request a snapshot of each newly known digest from every session. Snapshots
-and deltas for unknown digests SHALL be ignored. Requests SHALL name chunk
+request a snapshot of each newly known digest from every session, and SHALL
+ignore deltas for that digest until the snapshot arrives. Snapshots and deltas
+for unknown digests SHALL be ignored whole. Out-of-range indices, wrong chunk
+counts and bad padding SHALL be protocol errors. Requests SHALL name chunk
 roots. Once the holder's adapter has transmitted every generated availability
 message and the transport delivered them, the receiver's view SHALL equal the
 holder's holding.
@@ -104,10 +108,15 @@ holder's holding.
 - WHEN A removes the last manifest using D and does not re-add it
 - THEN B's view of A's holding in D becomes empty
 
-#### Scenario: mutation while paging
-- GIVEN a bitmap snapshot streamed over several polls
-- WHEN A's holding changes between polls
-- THEN after the stream and the following delta B's view equals A's holding
+#### Scenario: segment size limit
+- GIVEN a manifest with a segment of 130,777 chunks, and one with 130,776
+- WHEN each is added
+- THEN the first is rejected with `SegmentTooLarge`, and the second is accepted and its full bitmap snapshot is exactly 16,384 bytes
+
+#### Scenario: adoption after an ignored snapshot
+- GIVEN A sent B a snapshot of digest D while B did not know D, and A's deltas for D are in flight
+- WHEN B adds a manifest defining D and its HaveRequest reaches A after those deltas reach B
+- THEN B ignores the deltas, A's answering snapshot makes B's view equal A's holding, and the session stays open; the same holds when B removes and re-adds D between A's snapshot and its deltas
 
 #### Scenario: peers on different manifest versions
 - GIVEN peer A on manifest M1 and peer B on its successor M2 that appends a delta segment, on an open session
@@ -205,18 +214,25 @@ within upload reservation, queue and optional rate limits, preferring sessions
 that have uploaded more to it while serving any session waiting longer than
 the aging limit. It SHALL count per session and in total: payload bytes up
 (handed to the embedder), down, verified down (once per stored chunk) and
-wasted (each received byte at most once), plus header bytes separately, for the
-life of the session or mesh only.
+wasted (a subset of down, each received byte at most once), plus header bytes
+separately and manifest bytes in parallel fields, for the life of the session
+or mesh only. Once every polled message is delivered, a peer's bytes up to a
+session SHALL equal that session's bytes down at the other peer.
 
 #### Scenario: accounting matches transfer
 - GIVEN a sync of a segment from A to B
 - WHEN it completes and every polled message is delivered
-- THEN A's bytes up to B equal B's bytes down from A plus B's waste from A, and B's verified bytes equal the chunk count times the chunk size
+- THEN A's bytes up to B equal B's bytes down from A, B's waste is zero, and B's verified bytes equal the chunk count times the chunk size
 
-#### Scenario: accounting with a cancel in flight
-- GIVEN a scripted trace where B cancels a request while fragments are in flight
-- WHEN the trace completes
-- THEN every counter equals its value computed for that trace, and the in-flight fragments count as waste once
+#### Scenario: accounting for a corrupt chunk
+- GIVEN B fully receives a chunk from C that fails verification
+- WHEN the request ends
+- THEN B's down and waste from C each equal the chunk size, and verified bytes are zero
+
+#### Scenario: accounting with a cancel or timeout
+- GIVEN scripted traces where B's request ends by cancel, and by timeout, with fragments still in flight
+- WHEN every polled message is delivered
+- THEN A's bytes up equal B's bytes down, the fragments after the end are counted in B's waste exactly once, and every counter equals its value computed for the trace
 
 ### Requirement: Manifest exchange
 A session SHALL advertise its newest manifest in Hello and later by Advertise.

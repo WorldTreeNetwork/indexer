@@ -67,3 +67,31 @@ events before retrying"; fixed term in the memory formula; three never-drained
 tests plus the stalled-upload admission test.
 
 **Cost to undo:** high once mesh-transport is built on it.
+
+## DECISION 6 (orchestrator) — 2026-12-01 — advise round 4 (C1, C2)
+
+Raised by `reviews/2026-12-01-advise-r4.md`.
+
+**C1 options:** (a) an acquisition phase that tolerates the tail of a paged
+snapshot begun while the digest was unknown · (b) single-message snapshots,
+with a segment size limit enforced at `add_manifest`.
+
+**Chose (b).** It deletes the state the defect lives in (assembly, contiguity,
+mutation between pages), and the limit is far above any segment this format
+builds by default: a 4M-entry segment is ~2,000 chunks at 256 KiB (265-byte
+bitmap) and ~34,000 at the 16 KiB minimum (~4.2 KiB). A snapshot is one whole
+message that fits the 16 KiB floor; `add_manifest` returns
+`Err(SegmentTooLarge)` above 130,776 chunks per segment (computed from the
+37-byte bitmap snapshot header). Deltas for a digest with an outstanding
+HaveRequest stay ignored; a delta with neither snapshot nor outstanding request
+stays a protocol error.
+
+**To undo:** add paging in a later protocol version.
+
+**C2:** as the builder proposed — `down` counts every received payload byte,
+`wasted` is a subset, `A.up(B) == B.down(A)` once delivered (manifests in
+parallel fields), exact-counter traces for a fully received corrupt chunk and a
+transfer cut off by cancel or timeout. All round-4 non-blocking notes applied
+(bit order and padding, delta index bounds, `insert_chunk` store failure as an
+error not an event, pending core close survives `close_session`, two flags per
+want entry, obsolete task wording).

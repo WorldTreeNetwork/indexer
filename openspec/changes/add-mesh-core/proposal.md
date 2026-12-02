@@ -26,7 +26,8 @@ chunks (DECISION 1), so peers on different manifest versions must still trade.
   as contiguous fragments and are verified whole against the manifest
   (length, BEP 52 root, SHA-1) before they are stored.
 - Availability keyed by segment digest (SHA-256 of a segment's chunk roots),
-  sent per session as one snapshot (bitmap pages or index list) then in-order
+  sent per session as one single-message snapshot (bitmap or index list; a
+  segment may have at most 130,776 chunks so it fits 16 KiB) then in-order
   deltas, withdrawn by an empty snapshot; a full 75k-chunk map is ~9 KB while
   a sparse peer's is tiny; segments shared across manifest versions are
   traded by peers on different versions. The local store is keyed by chunk id.
