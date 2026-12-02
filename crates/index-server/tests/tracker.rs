@@ -49,6 +49,14 @@ fn client() -> reqwest::Client {
         .unwrap()
 }
 
+fn client_bound(ip: IpAddr) -> reqwest::Client {
+    reqwest::Client::builder()
+        .local_address(ip)
+        .timeout(Duration::from_secs(10))
+        .build()
+        .unwrap()
+}
+
 async fn boot(edit: impl FnOnce(&mut Config)) -> (tempfile::TempDir, Fixture, RunningServer) {
     let dir = tempfile::tempdir().unwrap();
     let records = vec![record("alpha", 1, "Alpha"), record("bravo", 2, "Bravo")];
@@ -1514,5 +1522,185 @@ async fn magnets_prefer_torznab_and_logs_omit_peer_ips() {
         .await
         .unwrap();
     assert!(!feed.contains("tr="), "{feed}");
+    server.shutdown().await.unwrap();
+}
+
+fn unknown_hash(tag: u8, n: u8) -> [u8; 20] {
+    let mut hash = [tag; 20];
+    hash[19] = n;
+    hash
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn one_http_address_cannot_spend_anothers_first_announce() {
+    let _reset = guard_reset();
+    let _lock = lock().await;
+    let (_dir, _fixture, server) = boot(|cfg| {
+        cfg.tracker.membership_per_sec = 64;
+        cfg.tracker.membership_per_source_per_sec = 2;
+        cfg.tracker.announce_per_sec = 8192;
+    })
+    .await;
+    let flood = client_bound(IpAddr::V4(Ipv4Addr::new(127, 0, 0, 1)));
+    let other = client_bound(IpAddr::V4(Ipv4Addr::new(127, 0, 0, 2)));
+    let mut unregistered = 0;
+    let mut retry = 0;
+    for i in 0..8u8 {
+        let body = fetch(
+            &flood,
+            &server,
+            &announce_path(
+                &unknown_hash(0xE1, i),
+                &[i; 20],
+                2100 + u16::from(i),
+                "&event=started",
+            ),
+        )
+        .await;
+        match failure_reason(&body).as_deref() {
+            Some("unregistered torrent") => unregistered += 1,
+            Some("retry later") => retry += 1,
+            other => panic!("flood reply {other:?}: {}", String::from_utf8_lossy(&body)),
+        }
+    }
+    assert_eq!(
+        unregistered, 2,
+        "the source bucket admits its burst, then stops"
+    );
+    assert_eq!(
+        retry, 6,
+        "the excess is retry later after those lookups finish"
+    );
+    let body = fetch(
+        &other,
+        &server,
+        &announce_path(&ALPHA, &[0xB2; 20], 6881, "&event=started"),
+    )
+    .await;
+    assert!(
+        failure_reason(&body).is_none(),
+        "the other socket's first mirrored announce: {}",
+        String::from_utf8_lossy(&body)
+    );
+    assert!(field_int(&body, "interval") > 0);
+    server.shutdown().await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn one_udp_address_cannot_spend_anothers_first_announce() {
+    let _reset = guard_reset();
+    let _lock = lock().await;
+    let (_dir, _fixture, server) = boot(|cfg| {
+        cfg.tracker.membership_per_sec = 64;
+        cfg.tracker.membership_per_source_per_sec = 2;
+        cfg.tracker.announce_per_sec = 8192;
+        cfg.tracker.udp_addr = "127.0.0.1:0".parse().unwrap();
+    })
+    .await;
+    let to = server.state().tracker_udp_addr().unwrap();
+    let flood = UdpSocket::bind("127.0.0.1:0").await.unwrap();
+    let other = UdpSocket::bind("127.0.0.2:0").await.unwrap();
+    let flood_id = udp_connect(&flood, to).await;
+    let other_id = udp_connect(&other, to).await;
+    let mut unregistered = 0;
+    let mut retry = 0;
+    for i in 0..8u8 {
+        let reply = udp_announce(
+            &flood,
+            to,
+            &flood_id,
+            &ann(
+                unknown_hash(0xE2, i),
+                [0xA0 + i; 20],
+                2,
+                1,
+                0,
+                3100 + u16::from(i),
+                0,
+            ),
+        )
+        .await;
+        let action = u32::from_be_bytes(reply[..4].try_into().unwrap());
+        assert_eq!(action, 3, "an unknown hash is not admitted: {reply:?}");
+        match udp_error(&reply).as_str() {
+            "unregistered torrent" => unregistered += 1,
+            "retry later" => retry += 1,
+            other => panic!("udp flood reply {other}"),
+        }
+    }
+    assert_eq!(unregistered, 2);
+    assert_eq!(retry, 6);
+    let reply = udp_announce(
+        &other,
+        to,
+        &other_id,
+        &ann(ALPHA, [0xB3; 20], 2, 1, 0, 6882, 0xffff_ffff),
+    )
+    .await;
+    assert_eq!(
+        u32::from_be_bytes(reply[..4].try_into().unwrap()),
+        1,
+        "the other socket's first mirrored announce: {}",
+        udp_error(&reply)
+    );
+    server.shutdown().await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn forwarded_for_does_not_mint_a_membership_bucket() {
+    let _reset = guard_reset();
+    let _lock = lock().await;
+    let (_dir, _fixture, server) = boot(|cfg| {
+        cfg.tracker.trust_forwarded_for = true;
+        cfg.tracker.membership_per_sec = 64;
+        cfg.tracker.membership_per_source_per_sec = 1;
+    })
+    .await;
+    let same = client();
+    let first = same
+        .get(url(
+            &server,
+            &announce_path(&unknown_hash(0xE3, 1), &[0xC1; 20], 4101, "&event=started"),
+        ))
+        .header("x-forwarded-for", "203.0.113.10")
+        .send()
+        .await
+        .unwrap()
+        .bytes()
+        .await
+        .unwrap();
+    assert_eq!(
+        failure_reason(&first).as_deref(),
+        Some("unregistered torrent")
+    );
+    let second = same
+        .get(url(
+            &server,
+            &announce_path(&unknown_hash(0xE3, 2), &[0xC2; 20], 4102, "&event=started"),
+        ))
+        .header("x-forwarded-for", "203.0.113.11")
+        .send()
+        .await
+        .unwrap()
+        .bytes()
+        .await
+        .unwrap();
+    assert_eq!(
+        failure_reason(&second).as_deref(),
+        Some("retry later"),
+        "two forwarded addresses on one socket share a bucket"
+    );
+    let other = client_bound(IpAddr::V4(Ipv4Addr::new(127, 0, 0, 2)));
+    let third = fetch(
+        &other,
+        &server,
+        &announce_path(&unknown_hash(0xE3, 3), &[0xC3; 20], 4103, "&event=started"),
+    )
+    .await;
+    assert_eq!(
+        failure_reason(&third).as_deref(),
+        Some("unregistered torrent"),
+        "a second socket still has its own bucket"
+    );
     server.shutdown().await.unwrap();
 }

@@ -1,0 +1,81 @@
+{
+  "schema_version": "1.0",
+  "id": "pkt-update-tracker-membership-fairness-act",
+  "node_id": "indexer-7kz.12",
+  "change_id": "update-tracker-membership-fairness",
+  "capability": "serve-tracker",
+  "role": "builder",
+  "requester": {
+    "id": "agt-grok-builder-tracker-fairness",
+    "kind": "model",
+    "harness": "grok",
+    "family": "grok",
+    "signing": {
+      "mode": "stand-in",
+      "stand_in_id": "agt-grok-builder-tracker-fairness"
+    }
+  },
+  "assignee": {
+    "id": "agt-grok-builder-tracker-fairness",
+    "kind": "model",
+    "harness": "grok",
+    "family": "grok",
+    "signing": {
+      "mode": "stand-in",
+      "stand_in_id": "agt-grok-builder-tracker-fairness"
+    }
+  },
+  "goal": "Implement update-tracker-membership-fairness. A cold membership lookup takes a per-source token, a global token, and an in-flight permit together, or takes none. The source is the socket address (IPv4-mapped folded to IPv4). IPv6 is one bucket per /64. X-Forwarded-For and the UDP IP field do not select the bucket. Defaults: membership_per_sec 256, membership_per_source_per_sec 8, membership_source_cap 4096, inflight stays 8. The source map never exceeds the cap; further sources share one overflow bucket for the process lifetime. HTTP and UDP tests: a flood from one socket does not make another socket's first mirrored announce retry later, with the preconditions in the spec. Unit tests cover /64, the cap, overflow across two refill windows, the byte ceiling, and a held permit that refuses without spending tokens.",
+  "anchors": [
+    {
+      "symbol": "openspec/changes/update-tracker-membership-fairness/specs/serve-tracker/spec.md",
+      "invariant": "per-source token and global token are taken together or not at all"
+    },
+    {
+      "symbol": "crates/index-server/src/tracker/membership.rs",
+      "invariant": "source map cap plus one overflow bucket"
+    },
+    {
+      "symbol": "openspec/changes/add-serve-tracker/steer.md",
+      "invariant": "DECISION 7 socket source, no client-supplied ip"
+    }
+  ],
+  "acceptance": {
+    "kind": "command",
+    "command": "cargo test -p index-server && cargo clippy -p index-server --all-targets -- -D warnings"
+  },
+  "out_of_scope": [
+    {
+      "item": "Negative cache policy, scrape, extra-registered hashes"
+    },
+    {
+      "item": "Lookup re-hash on cache miss",
+      "tracked_as": "indexer-z7x"
+    },
+    {
+      "item": "Mesh files and docs/load/thresholds.md"
+    },
+    {
+      "item": "Folding or pushing"
+    }
+  ],
+  "constraints": {
+    "permission": "write",
+    "paths": [
+      "crates/index-server/src/tracker",
+      "crates/index-server/tests/tracker.rs",
+      "openspec/changes/update-tracker-membership-fairness",
+      "groups/indexer-7kz.12"
+    ],
+    "do_not": [
+      "push",
+      "fold",
+      "edit crates/index-format",
+      "edit crates/index-load",
+      "edit src/mesh.rs",
+      "edit docs/load/thresholds.md"
+    ]
+  },
+  "load_class": "structure-clear",
+  "rigor": "change"
+}

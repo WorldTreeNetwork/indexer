@@ -115,7 +115,7 @@ async fn announce(state: &AppState, pkt: &[u8], src: SocketAddr, txn: u32) -> Ve
         numwant,
         family,
     };
-    match state.tracker().announce(state, input).await {
+    match state.tracker().announce(state, input, ip).await {
         Outcome::Failure(reason) => error(txn, reason),
         Outcome::Peers(v) => {
             let mut o = Vec::with_capacity(20 + v.peers.len() * 18);

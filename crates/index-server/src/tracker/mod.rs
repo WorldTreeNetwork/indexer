@@ -1,6 +1,7 @@
 //! BitTorrent tracker for mirrored infohashes. HTTP announce and scrape,
 //! UDP BEP 15. Peer state is memory only. Contract:
-//! `openspec/changes/add-serve-tracker/`.
+//! `openspec/changes/add-serve-tracker/` and
+//! `openspec/changes/update-tracker-membership-fairness/`.
 
 mod bencode;
 mod connid;
@@ -9,7 +10,7 @@ mod membership;
 mod swarm;
 mod udp;
 
-use std::net::SocketAddr;
+use std::net::{IpAddr, SocketAddr};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, MutexGuard};
 use std::time::Duration;
@@ -47,7 +48,9 @@ pub struct TrackerConfig {
     pub negative_cache: usize,
     pub negative_ttl: Duration,
     pub membership_per_sec: u32,
+    pub membership_per_source_per_sec: u32,
     pub membership_inflight: usize,
+    pub membership_source_cap: usize,
     pub announce_per_sec: u32,
 }
 
@@ -66,8 +69,10 @@ impl Default for TrackerConfig {
             max_extra: 16,
             negative_cache: 65_536,
             negative_ttl: Duration::from_secs(600),
-            membership_per_sec: 32,
+            membership_per_sec: 256,
+            membership_per_source_per_sec: 32,
             membership_inflight: 8,
+            membership_source_cap: 4096,
             announce_per_sec: 8192,
         }
     }
@@ -84,7 +89,11 @@ impl TrackerConfig {
         self.max_extra = self.max_extra.min(CAP);
         self.negative_cache = self.negative_cache.min(CAP);
         self.membership_per_sec = self.membership_per_sec.min(100_000);
+        self.membership_per_source_per_sec = self
+            .membership_per_source_per_sec
+            .min(self.membership_per_sec);
         self.membership_inflight = self.membership_inflight.min(64);
+        self.membership_source_cap = self.membership_source_cap.min(CAP);
         self.announce_per_sec = self.announce_per_sec.min(100_000);
         self
     }
@@ -149,7 +158,9 @@ impl Runtime {
         let gates = membership::Gates::new(
             cfg.announce_per_sec,
             cfg.membership_per_sec,
+            cfg.membership_per_source_per_sec,
             cfg.membership_inflight,
+            cfg.membership_source_cap,
         );
         Ok(Runtime {
             cfg,
@@ -188,7 +199,12 @@ impl Runtime {
         &self.udp_addr
     }
 
-    pub async fn announce(&self, app: &AppState, input: swarm::AnnounceIn) -> swarm::Outcome {
+    pub async fn announce(
+        &self,
+        app: &AppState,
+        input: swarm::AnnounceIn,
+        source: IpAddr,
+    ) -> swarm::Outcome {
         let now = now_ms();
         if !self.gates().try_announce(now) {
             return swarm::Outcome::Failure("retry later");
@@ -198,7 +214,7 @@ impl Runtime {
         let begun = self.table().begin(&input, seq, now, &self.cfg);
         match begun {
             swarm::Begin::Done(out) => out,
-            swarm::Begin::Lookup => self.lookup(app, snap, seq, input, now).await,
+            swarm::Begin::Lookup => self.lookup(app, snap, seq, input, source, now).await,
         }
     }
 
@@ -208,9 +224,10 @@ impl Runtime {
         snap: std::sync::Arc<crate::state::Snapshot>,
         seq: u64,
         input: swarm::AnnounceIn,
+        source: IpAddr,
         now: u64,
     ) -> swarm::Outcome {
-        let Some(permit) = self.gates().try_lookup(now) else {
+        let Some(permit) = self.gates().try_lookup(now, source) else {
             return swarm::Outcome::Failure("retry later");
         };
         let delay = TEST_MEMBERSHIP_DELAY_MS.load(Ordering::SeqCst);
@@ -298,4 +315,28 @@ pub async fn spawn(
         }
     });
     Ok(())
+}
+
+#[cfg(test)]
+mod config_tests {
+    use super::*;
+
+    #[test]
+    fn per_source_rate_clamps_down_to_the_global_rate() {
+        let cfg = TrackerConfig {
+            membership_per_sec: 10,
+            membership_per_source_per_sec: 100,
+            membership_source_cap: usize::MAX,
+            ..TrackerConfig::default()
+        }
+        .clamped();
+        assert_eq!(cfg.membership_per_sec, 10);
+        assert_eq!(cfg.membership_per_source_per_sec, 10);
+        assert_eq!(cfg.membership_source_cap, CAP);
+        let defaults = TrackerConfig::default();
+        assert_eq!(defaults.membership_per_sec, 256);
+        assert_eq!(defaults.membership_per_source_per_sec, 32);
+        assert_eq!(defaults.membership_source_cap, 4096);
+        assert!(defaults.membership_per_source_per_sec < defaults.membership_per_sec);
+    }
 }

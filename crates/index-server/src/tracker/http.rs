@@ -41,7 +41,8 @@ async fn announce(
         Ok(v) => v,
         Err(()) => return failure("invalid request"),
     };
-    match st.tracker().announce(&st, input).await {
+    let source = super::membership::socket_ip(peer);
+    match st.tracker().announce(&st, input, source).await {
         Outcome::Peers(v) => ok(announce_body(&v, compact_mode(&parsed))),
         Outcome::Failure(reason) => failure(reason),
     }

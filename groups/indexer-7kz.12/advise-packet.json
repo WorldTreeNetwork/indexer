@@ -1,0 +1,66 @@
+{
+  "schema_version": "1.0",
+  "id": "pkt-update-tracker-membership-fairness-advise-r2",
+  "node_id": "indexer-7kz.12-advise-r2",
+  "change_id": "update-tracker-membership-fairness",
+  "capability": "serve-tracker",
+  "role": "reader",
+  "surface": "packet-only",
+  "requester": {
+    "id": "agt-grok-builder-tracker-fairness",
+    "kind": "model",
+    "harness": "grok",
+    "family": "grok",
+    "signing": {
+      "mode": "stand-in",
+      "stand_in_id": "agt-grok-builder-tracker-fairness"
+    }
+  },
+  "assignee": {
+    "id": "agt-astra-arch-review",
+    "kind": "model",
+    "harness": "codex",
+    "family": "astra",
+    "interface": "gpt-6-astra",
+    "effort": "medium",
+    "signing": {
+      "mode": "stand-in",
+      "stand_in_id": "agt-astra-arch-review"
+    }
+  },
+  "goal": "Round 2 advise of update-tracker-membership-fairness. You are the same reader who sent it back (route id astra-arch-review). Write a new file openspec/changes/update-tracker-membership-fairness/reviews/2026-12-02-advise-r2.md. Do not edit the round-1 review. Do not implement, do not fold, do not flip the banner.\n\nRound 1 is reviews/2026-12-02-advise.md. It sent the change back on R1 (the fairness scenario was unconditional) and R2 (lifetime overflow and shared-proxy isolation were not in the contract). The amendment is in specs/serve-tracker/spec.md, design.md, proposal.md, and tasks.md. Judge whether that amendment answers R1 and R2. Do not reopen a settled point that the amendment already answers. A new send-back must name a hole that is still open.\n\nBLIND PASS first, from the Why and the current predecessor requirement and cited code, before you re-open design.md. Why: one global membership bucket (default 32/s, 8 in flight) lets one socket's unknown-infohash announces make every other socket's first cold announce retry later. There is no living spec. The predecessor requirement is openspec/changes/add-serve-tracker/specs/serve-tracker/spec.md \"Membership stays off the hot path\". Cited code is unchanged: crates/index-server/src/tracker/membership.rs, mod.rs, http.rs source_ip, udp.rs, and DECISION 7 in openspec/changes/add-serve-tracker/steer.md. No LEARNINGS line names this change.\n\nThen read the amended spec, design, and tasks, including your round-1 review, and compare. Write the 10-line take in the new review file before that comparison.\n\nVerdict banners, after the title, exactly:\n> **ADVISE:** accept\nor\n> **ADVISE:** send-back\n> **READER:** astra-arch-review\n> **SPAWN:** the absolute path of the directory that contains this prompt\nNotes in the body. On send-back, add new owed checkboxes to tasks.md. Do not write accept-with-nits. The open checkboxes already on tasks.md are the implementation of this contract; they are not a reason to send the contract back.",
+  "anchors": [
+    {
+      "symbol": "openspec/changes/add-serve-tracker/specs/serve-tracker/spec.md",
+      "invariant": "cold check is one global rate token, default 32/s, plus 8 in flight"
+    },
+    {
+      "symbol": "crates/index-server/src/tracker/membership.rs",
+      "invariant": "one global membership bucket"
+    },
+    {
+      "symbol": "docs/load/followup.md",
+      "invariant": "one unknown-hash flood drains the bucket for the next cold announce"
+    }
+  ],
+  "acceptance": {
+    "kind": "none"
+  },
+  "constraints": {
+    "permission": "write",
+    "paths": [
+      "openspec/changes/update-tracker-membership-fairness/reviews",
+      "openspec/changes/update-tracker-membership-fairness/tasks.md"
+    ],
+    "do_not": [
+      "implement",
+      "fold",
+      "push",
+      "deploy",
+      "flip the banner"
+    ]
+  },
+  "load_class": "structure-clear",
+  "rigor": "change",
+  "density": "lean"
+}
