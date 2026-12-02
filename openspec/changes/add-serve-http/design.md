@@ -203,7 +203,7 @@ carry `Cache-Control: no-cache` and `X-Manifest-Sequence`.
   and one call in `start()`. A listener that binds port 0 reports its bound
   address through `RunningServer`.
 - **Config/CLI:** `Config` is a plain struct; the CLI (`cli.rs`, clap derive)
-  has subcommands `serve` and `import`. A lane adds a `#[derive(clap::Args)]`
+  has subcommands `serve`, `import` and `fixture` (a small synthetic signed data directory for demos; prints the publisher key). A lane adds a `#[derive(clap::Args)]`
   struct flattened into `ServeArgs` and a matching field in `Config` with a
   default, so tests that build `Config::new(data_dir, key)` keep compiling.
 - **Tests:** `start(Config { http_addr: "127.0.0.1:0".parse()?, ..Config::new(dir, key) }).await?`
