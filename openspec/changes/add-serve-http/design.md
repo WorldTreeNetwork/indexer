@@ -14,6 +14,7 @@ segments plus deltas. Load-harness will set a requests/second and p99 bar.
   segments/
     s{seq:020}.seg              pack: the segment's chunks back to back
     .*.tmp                      in-progress writes (ignored)
+  .publish.lock                 publisher lock (advisory; content unused)
 ```
 
 - Pack `s{seq}.seg` has length `chunks.len() × chunk_size`; chunk `i` is bytes
@@ -24,26 +25,40 @@ segments plus deltas. Load-harness will set a requests/second and p99 bar.
   Linux's default `vm.max_map_count` (65,530), and one mapping per segment is
   ~40 mappings in total. `FsStore` stays a fine build-time store; `import`
   converts it.
+- **One publisher at a time (DECISION 2, `steer.md`).** Every write to the
+  data directory goes through `store::Publisher`, which holds an exclusive
+  OS advisory lock (`File::lock`) on `<data>/.publish.lock` for its whole
+  life: from the freshness check through the manifest rename. `import` and
+  the public `install_manifest` take it; `PackWriter`s are only created from
+  a `Publisher`. The OS releases the lock when the holder exits, so a lock
+  file left by a crashed process never blocks the next publisher. The server
+  never takes this lock; it only reads.
 - **Writers are exclusive and never clobber.** A writer creates
   `segments/.s{seq:020}.seg.tmp` with create-new semantics, so a second writer
   for the same seq fails at once; a tmp left by a crashed writer must be
   removed by the operator (the error names it). Commit publishes by
   `hard_link(tmp, final)` then removes the tmp: a hard link fails if the final
   name exists, so a published pack is never replaced. The manifest is
-  installed last, by writing `.manifest.ixsm.tmp` and renaming over
-  `manifest.ixsm`, so a reader never sees a manifest whose packs are absent.
+  installed last, under the publisher lock: it checks freshness (newer than
+  the installed manifest, or the same id) and that every listed pack exists
+  with exact length, writes a unique create-new temporary
+  `.manifest.ixsm.{pid}.{n}.tmp` (removed on any error), fsyncs and renames
+  it over `manifest.ixsm`. A reader never sees a partial manifest or one
+  whose packs are absent.
 - **A published pack is immutable.** Nothing in this crate writes, truncates
   or replaces it. External in-place writes or truncation of a live pack are
   unsupported: a truncation can fault the process (SIGBUS) and a rewrite of a
   chunk already verified is not re-detected. Corruption that is on disk
   before a chunk is first verified is detected and refused (500).
 - **Existing packs at import.** For each segment of the candidate manifest:
-  if the installed manifest lists the same seq with an identical descriptor
-  and chunk size, the pack is kept without reading it; if a pack file exists
-  for any other reason (leftover of a failed import, another lineage), import
-  hashes all of its chunks against the candidate descriptor and refuses with
-  an error on any length or hash mismatch, leaving the pack and the installed
-  manifest untouched; otherwise the pack is written. Any import error leaves
+  a missing pack is written from the source, each chunk verified; an
+  existing pack of the wrong length is refused (left untouched, manifest
+  unchanged); an existing exact-length pack whose descriptor and chunk size
+  are identical in the installed manifest is kept **without rehashing**
+  (trust premise: published packs are immutable and were verified when
+  written); any other existing exact-length pack (leftover of a failed
+  import, another lineage) is hashed chunk by chunk against the candidate
+  descriptor and refused on mismatch. Any import error leaves
   the previously installed manifest in place and servable.
 - A seq names the same segment for the life of a lineage (publisher
   invariant, index-format design); the server still checks every chunk
@@ -53,18 +68,28 @@ segments plus deltas. Load-harness will set a requests/second and p99 bar.
 
 ## Library API (`index_server`)
 
-- `store::PackWriter` — a `ChunkSink` for one segment: `PackWriter::create(data_dir, seq)`
+- `store::Publisher` — the only supported write path:
+  `Publisher::open(data) -> Result<Publisher>` (blocks for the lock),
+  `Publisher::try_open(data) -> Result<Option<Publisher>>`,
+  `publisher.pack_writer(seq) -> Result<PackWriter>`,
+  `publisher.install(&SignedManifest, &VerifyingKey) -> Result<()>`,
+  `publisher.import(&SignedManifest, &VerifyingKey, &impl ChunkSource) -> Result<ImportReport>`.
+- `store::PackWriter` — a `ChunkSink` for one segment from `publisher.pack_writer(seq)`
   (exclusive, fails if a writer or tmp exists), pass `&mut writer` to
   `SegmentBuilder::new`, then `writer.commit(&desc)` (checks seq and the exact
   chunk refs written, fsyncs, publishes without clobbering). Drop without
   commit removes its own tmp file.
-- `store::import(data_dir, &SignedManifest, &VerifyingKey, &impl ChunkSource) -> Result<ImportReport>` —
+- `store::import(data_dir, &SignedManifest, &VerifyingKey, &impl ChunkSource) -> Result<ImportReport>`
+  (= `Publisher::open(data)?.import(..)`) —
   verifies the manifest with the trusted key (the trust boundary: descriptors
   come only from a verified manifest), refuses one that is not newer than an
   installed manifest from the same key (re-installing the same id is a
-  no-op), handles existing packs as above, writes the rest verifying each
-  chunk as it copies, then installs the manifest.
-- `store::install_manifest(data_dir, &SignedManifest)` — the atomic rename alone.
+  no-op apart from writing missing packs), handles existing packs as above,
+  writes the rest verifying each chunk as it copies, then installs the
+  manifest, all under the publisher lock.
+- `store::install_manifest(data_dir, &SignedManifest, &VerifyingKey)` —
+  `Publisher::open(data)?.install(..)`: freshness, pack presence and length,
+  atomic rename, under the lock.
 - `AppState` — cheap `Clone`; `state.current() -> Arc<Snapshot>`;
   `state.reload() -> Result<ReloadOutcome>` (`Adopted{sequence}`, `Unchanged`, `Refused(reason)`).
 - `Snapshot` — one adopted manifest: `signed()`, `manifest()`, `id()`,
@@ -103,7 +128,8 @@ segments plus deltas. Load-harness will set a requests/second and p99 bar.
   (default 256, 64 MiB at 256 KiB). That bounds retained entries, not total
   lookup memory: lookups in flight, and an old snapshot still held by a
   request during a swap, hold further chunk copies. Load-harness owns the
-  capacity thresholds. A lookup that hits a corrupt chunk is 500, never 404. Follow-up
+  capacity thresholds. A lookup that hits a corrupt chunk or any decode
+  error is 500, never 404. Follow-up
   for index-format, not this change: a way to supply pre-verified chunks.
 - **Manifest.** Served from a `Bytes` held by the snapshot (no copy).
 - **Snapshot access.** `arc_swap::ArcSwap<Snapshot>`; a request loads it once

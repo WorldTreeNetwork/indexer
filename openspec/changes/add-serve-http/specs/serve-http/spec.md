@@ -8,10 +8,17 @@ The server SHALL read its index from a data directory holding `manifest.ixsm`
 be replaced or rewritten by the server or its writers: a pack writer SHALL be
 exclusive per seq and SHALL refuse to publish over an existing pack. The
 `import` operation SHALL accept only a manifest that verifies with the trusted
-key and is newer than the installed one, SHALL write every missing pack from a
-chunk source verifying each chunk, SHALL refuse an existing pack that does not
-match the manifest, and SHALL install the manifest last by atomic rename. A
-failed import SHALL leave the previously installed manifest in place.
+key and is newer than the installed one (re-importing the installed id is a
+no-op apart from writing missing packs), SHALL write every missing pack from a
+chunk source verifying each chunk, SHALL refuse an existing pack of the wrong
+length or, unless the installed manifest lists the same descriptor, whose
+chunks do not hash to the manifest's, and SHALL install the manifest last by
+atomic rename. An exact-length pack whose descriptor the installed manifest
+already lists identically SHALL be kept without rehashing. A failed import
+SHALL leave the previously installed manifest in place. All publication
+(pack writers, import, manifest install) SHALL hold one exclusive per-directory
+publisher lock from the freshness check through the manifest rename, and the
+manifest SHALL be written through a unique temporary file.
 
 #### Scenario: import then serve
 - GIVEN a signed manifest and its chunks in an `FsStore`
@@ -27,6 +34,16 @@ failed import SHALL leave the previously installed manifest in place.
 - GIVEN an installed manifest and a leftover pack whose bytes do not match the next manifest
 - WHEN that next manifest is imported
 - THEN import fails, the pack is unchanged, and the installed manifest is still the prior one
+
+#### Scenario: concurrent imports
+- GIVEN an installed manifest n and a publisher holding the lock
+- WHEN another import of n+1 starts, and the holder installs n+2 and releases
+- THEN the n+1 import waits, then is refused as not newer; the installed manifest is n+2 and always parses
+
+#### Scenario: unchanged pack missing or truncated
+- GIVEN an installed manifest whose segment s pack was deleted, or truncated, offline
+- WHEN a successor that keeps s unchanged is imported
+- THEN a missing pack is rewritten from the source with verification, and a truncated pack makes import fail without touching the pack or the manifest
 
 #### Scenario: missing pack refuses startup
 - GIVEN a data directory whose manifest lists a segment with no pack
@@ -77,7 +94,7 @@ memory mapping without copying them into a per-request buffer.
 #### Scenario: corrupt chunk
 - GIVEN a pack whose bytes for one chunk were corrupted on disk before the server mapped it
 - WHEN a client first fetches that chunk, and when a lookup needs it
-- THEN both responses are 500 and no chunk bytes are returned
+- THEN both responses are 500 and no chunk bytes are returned; a lookup that hits a decode error is also 500, never 404
 
 #### Scenario: repeated chunk occurrences
 - GIVEN two segments containing a chunk with the same root
@@ -131,7 +148,7 @@ bytes it started with across a swap.
 
 #### Scenario: overlapping reloads
 - GIVEN reloads running concurrently while manifests n+1 then n+2 are installed
-- WHEN they all finish
+- WHEN they all finish and one more reload runs after n+2 is installed
 - THEN every observed served sequence is non-decreasing and the final one is n+2
 
 #### Scenario: skipped generation
