@@ -17,3 +17,8 @@
 - [x] R1: Pin serialized or compare-and-swap reload publication and add a deterministic concurrent-reload scenario proving sequence monotonicity and preservation of the current snapshot on refusal (reviews/2026-12-01-advise.md).
 - [x] R2: Bind pack reuse/verification to chunk size and exact candidate length; define same-seq descriptor collision and skipped-generation policies; add changed-size, conflicting-descriptor and skipped-generation scenarios (reviews/2026-12-01-advise.md).
 - [x] R3: Pin writer exclusivity/collision handling and published-pack no-clobber behavior; define invalid existing-pack refusal, align corruption testing with immutable mmap ownership, and test failed import preserves the prior manifest (reviews/2026-12-01-advise.md).
+
+## Advise round 2 amendments
+
+- [ ] R2-A: Specify cross-process manifest publication ownership covering import freshness through publication, exclusive manifest temporary ownership/cleanup, and install_manifest participation or preconditions; test concurrent imports with disjoint or existing packs cannot expose partial manifests or overwrite a newer successful publication (reviews/2026-12-01-advise-r2.md).
+- [ ] R2-B: Validate existence and exact length before reusing matching-descriptor packs during import; create missing packs through verified writes and refuse existing wrong-length packs without changing the manifest; clarify the content-rehash trust exception in design/spec and test missing and wrong-length unchanged packs offline (reviews/2026-12-01-advise-r2.md).
