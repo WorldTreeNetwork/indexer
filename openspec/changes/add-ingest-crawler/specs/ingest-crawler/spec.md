@@ -1,0 +1,212 @@
+## ADDED Requirements
+
+### Requirement: Crawl command
+The system SHALL provide a crate `index-crawler` (library `index_crawler`,
+binary `index-crawler`) with commands `full`, `refresh`, and `rollup`. `full`
+and `refresh` SHALL scrape the Internet Archive scrape API, or a URL given
+by the operator, into a state directory and publish segment packs into a
+separate data directory. The default scrape URL SHALL be
+`https://archive.org/services/search/v1/scrape`. The default query SHALL be
+`*:*`. The default page size SHALL be 10000. Tests SHALL be able to point
+the client at another base URL and another page size. No test SHALL contact
+archive.org.
+
+#### Scenario: bounded collection from a local server
+- GIVEN a local scrape server with a fixed collection of a few pages
+- WHEN `full` runs against that server
+- THEN the data directory contains a signed manifest and one pack per segment, and each item with a valid infohash is readable back by identifier
+
+### Requirement: Polite client
+The client SHALL wait a configured minimum interval between request starts.
+The default interval SHALL be 2000 milliseconds. The client SHALL send
+`Cache-Control: no-cache` and `Pragma: no-cache`. The default User-Agent
+SHALL be `index-crawler/0.1` and SHALL contain no personal name, email
+address, or URL. The operator SHALL be able to set another User-Agent. On
+HTTP 429, HTTP 5xx, and connection failure the client SHALL retry up to
+eight times, honoring a `Retry-After` delay in seconds and otherwise
+backing off from one second, doubling, capped at 300 seconds. Any other
+4xx SHALL fail without retry. A failed request SHALL NOT advance the
+checkpoint.
+
+#### Scenario: backoff then success
+- GIVEN a local server that answers the first scrape request with 429 and `Retry-After: 0`, then with a page
+- WHEN `full` runs with a zero minimum interval
+- THEN the crawl publishes the page's items and the client waited for the retry
+
+### Requirement: Record normalization
+The crawler SHALL request identifier, btih, title, item size, mediatype,
+collection, and the date fields it uses for ordering. An item without a
+40-hex `btih` SHALL be skipped and counted, and SHALL NOT appear in a
+segment. Collection names that start with `fav-` SHALL be dropped. The
+remaining collections SHALL be sorted by bytes and deduplicated. Title and
+mediatype MAY be empty. When the encoded record would exceed
+`chunk_size - 5` bytes the crawler SHALL shorten the title on a character
+boundary, then drop collections from the end, and SHALL skip and count the
+item only if it still does not fit. The identifier SHALL NOT be truncated.
+The date fields SHALL be used only to compute the refresh watermark. They
+SHALL NOT be stored in the index record.
+
+#### Scenario: skip, drop, truncate
+- GIVEN a page containing an item with no btih, an item whose only extra collection is `fav-example`, and an item whose title alone exceeds the chunk
+- WHEN `full` publishes that page
+- THEN the no-btih item is absent, the favourite collection is absent, and the long title is shorter and the record is present
+
+### Requirement: Page order
+The crawler SHALL accept a page only when its non-empty identifiers are
+strictly ascending in byte order, and, when a previous page was accepted,
+its first identifier sorts strictly after that page's last identifier.
+When the page carries a cursor, that cursor SHALL decode to this page's
+last identifier. A missing identifier SHALL be a skipped bad item and
+SHALL NOT by itself fail the order check. A page that fails SHALL NOT be
+written. The crawler SHALL retry that request with the same backoff as a
+429, up to eight attempts, and SHALL then stop with an error that names
+the failed rule. The checkpoint SHALL stay on the last accepted page, and
+no manifest SHALL be published by that failed attempt.
+
+#### Scenario: replayed page is not spooled
+- GIVEN a local server that returns page 1 again for a valid cursor
+- WHEN `full` runs
+- THEN the process exits non-zero, the first page remains checkpointed, the replay is not in the state directory as an accepted later page, and no manifest is installed
+
+### Requirement: End of results
+The crawler SHALL NOT use the scrape `total` field for progress, for a
+completeness check, or to decide that a crawl is finished. The crawl
+SHALL stop fetching when the response has no `cursor` value. A cursor
+that is present SHALL mean another page exists even when fewer items than
+the page size were returned.
+
+#### Scenario: misleading total still fetches every page
+- GIVEN a local server that returns several pages and sets `total` to 1 on every page
+- WHEN `full` runs
+- THEN every page's kept items are in the index
+
+### Requirement: Resumable identical segments
+The crawler SHALL write each accepted page to the state directory and fsync
+it before it records that page's cursor as the resume point. A page that
+does not advance past the previous cursor's last identifier, or whose cursor
+does not name its own last identifier, SHALL NOT be written. After the
+retries in the design are exhausted the crawl SHALL stop without publishing.
+A later run with the same state directory SHALL continue from the last
+checkpoint and SHALL NOT depend on pages that were only partially received.
+The segment packs of a crawl that is killed and resumed SHALL be
+byte-identical to the packs of an uninterrupted crawl of the same responses.
+The publisher lock SHALL NOT be held while pages are being fetched or while
+sorted runs are being built.
+
+#### Scenario: kill mid-crawl and resume
+- GIVEN a local server with a stable multi-page collection, and a clean crawl of it
+- WHEN a second crawl is killed after at least one page has been checkpointed and before publish, then run again against the same server
+- THEN the second data directory's pack files match the clean crawl byte for byte, and a lookup by identifier returns the same records
+
+#### Scenario: fetch does not hold the publisher lock
+- GIVEN a crawl blocked inside a scrape request
+- WHEN another publisher tries the data directory lock
+- THEN it acquires the lock
+
+### Requirement: Bounded sort
+The crawler SHALL sort records by identifier bytes before building segments,
+using temporary runs whose size is bounded by a configured budget (default
+256 MiB). The set of records SHALL NOT be held in memory at once. Entries
+SHALL be pushed to `SegmentBuilder` in strictly ascending identifier order.
+A segment SHALL be cut at `max_entries` (default 4,194,304).
+
+#### Scenario: more records than one segment
+- GIVEN more kept records than `max_entries`
+- WHEN `full` publishes them
+- THEN the manifest lists more than one segment, each segment's identifiers are a contiguous ascending range, and the ranges do not overlap
+
+### Requirement: Publish through the publisher
+The crawler SHALL write packs and the manifest only through
+`index_server::store::Publisher`. It SHALL hold that publisher from the
+start of pack emission through manifest install, and SHALL NOT hold it
+during fetch or sort. It SHALL allocate segment sequences strictly above
+every sequence already present in the installed manifest or in a pack file
+on disk. It SHALL NOT delete a published pack or the publisher lock file.
+On a crash mid-segment it MAY delete the uncommitted pack temporary for the
+sequence it is about to write. The first manifest in a data directory SHALL
+be sequence 1. A later manifest SHALL be a successor of the installed one.
+
+#### Scenario: successor is newer and complete
+- GIVEN a data directory that already has a signed manifest
+- WHEN `full` completes against a local server
+- THEN the installed manifest's sequence is greater, every listed pack exists at the exact length, and the previous manifest's packs are still on disk
+
+### Requirement: Shrink guard
+Before `full` writes a pack, it SHALL count the merged records it would
+publish. When an installed manifest has a record count above zero and the
+new count is below `--min-percent` (default 90) of that count, `full`
+SHALL exit non-zero, SHALL install nothing, and SHALL leave the installed
+manifest and its packs unchanged. The comparison SHALL be those record
+counts and SHALL NOT use `total`. `--allow-shrink` SHALL publish the
+smaller base anyway. The first publish into a data directory with no
+installed manifest SHALL NOT be refused for size. A new count of 9 against
+an installed count of 10 at the default percent SHALL publish. A new count
+of 8 against 10 SHALL refuse unless `--allow-shrink` is set.
+
+#### Scenario: undersized base refuses
+- GIVEN an installed manifest of 10 records
+- WHEN `full` would publish 8 records without `--allow-shrink`
+- THEN the process fails and the installed manifest is unchanged
+
+#### Scenario: boundary and override
+- GIVEN an installed manifest of 10 records
+- WHEN `full` would publish 9 records, and a separate run publishes 8 records with `--allow-shrink`
+- THEN both publishes install a successor and the 8-record publish does not install without the flag
+
+### Requirement: Incremental refresh
+`refresh` SHALL require a catalog written by a successful `full` for the
+same query. It SHALL scrape that query conjoined with an `oai_updatedate`
+lower bound taken from the stored watermark minus the configured overlap
+(default 48 hours). It SHALL publish one successor whose segment list is
+the previously installed segments followed by one or more delta segments of
+upserts. It SHALL NOT write tombstones. When the scrape returns no kept
+records it SHALL install no manifest. An item that appears only in the
+refresh SHALL be visible from the new manifest, and packs of segments the
+new manifest still lists SHALL be unchanged. Deletions at the Internet
+Archive SHALL be reflected only by the next `full`. `refresh` SHALL NOT
+remove an identifier.
+
+#### Scenario: refresh picks up a new item
+- GIVEN a published full crawl of a collection
+- WHEN the server grows by one item and `refresh` runs
+- THEN a lookup of the new identifier returns it, a lookup of an old identifier returns the old record, and the previous packs are byte-identical
+
+#### Scenario: empty refresh
+- GIVEN a published crawl and a server that returns no items for the refresh query
+- WHEN `refresh` runs
+- THEN the installed manifest is unchanged
+
+### Requirement: Removals and rollup
+Removals SHALL be applied only by `full`, which SHALL publish a successor
+whose segment list contains only the segments just built, so an identifier
+absent from that crawl is absent from the index. `refresh` SHALL NOT claim
+to detect removals. `rollup` SHALL compact only the newest suffix of
+segments after the catalog's base prefix, appending replacement segments
+with fresh sequences, and SHALL refuse to compact from the oldest segment.
+After a successful refresh, when the number of delta segments is at least
+`--rollup-after` (default 8), the crawler SHALL roll up before it exits.
+`--rollup-after 0` SHALL disable that automatic rollup. A rollup with no
+delta segments SHALL install nothing.
+
+#### Scenario: full crawl drops a removed identifier
+- GIVEN a published crawl containing identifier A
+- WHEN A disappears from the server and `full` runs again
+- THEN a lookup of A is absent and an identifier that remained is present
+
+#### Scenario: rollup replaces the delta suffix
+- GIVEN a base segment and enough delta segments to meet the rollup threshold
+- WHEN rollup runs
+- THEN the installed manifest still starts with that base segment, the delta sequences are gone from the manifest, the new sequences are greater, and a lookup returns the same records as before the rollup
+
+### Requirement: Signing key handling
+The signing key SHALL be read from a file given by `--signing-key` or, if
+that flag is absent, from the path in `INDEX_SIGNING_KEY_FILE`. The file
+SHALL contain exactly 32 bytes. The crawler SHALL NOT write the key into
+the data directory or the state directory, and SHALL NOT print the key
+bytes. A catalog whose recorded public key differs from this key SHALL
+refuse to publish.
+
+#### Scenario: key file is not copied
+- GIVEN a 32-byte key file outside the data and state directories
+- WHEN `full` completes
+- THEN neither directory contains those 32 bytes

@@ -1,0 +1,148 @@
+//! `index-crawler full|refresh|rollup`.
+
+use std::env;
+use std::fs;
+use std::path::PathBuf;
+use std::process::ExitCode;
+use std::time::Duration;
+
+use anyhow::{bail, Context, Result};
+use clap::{Args, Parser, Subcommand};
+use index_format::SigningKey;
+
+use index_crawler::options::{
+    Mode, Options, DEFAULT_MAX_ENTRIES, DEFAULT_MIN_INTERVAL_MS, DEFAULT_MIN_PERCENT, DEFAULT_OVERLAP_SECS,
+    DEFAULT_PAGE_SIZE, DEFAULT_QUERY, DEFAULT_ROLLUP_AFTER, DEFAULT_SCRAPE_URL, DEFAULT_SORT_BUDGET,
+    DEFAULT_USER_AGENT,
+};
+use index_crawler::{run, Hooks, ReqwestTransport, SystemClock};
+
+#[derive(Parser)]
+#[command(name = "index-crawler", version, about = "Crawl the Internet Archive scrape API into an index-server data directory")]
+struct Cli {
+    #[command(subcommand)]
+    cmd: Cmd,
+}
+
+#[derive(Subcommand)]
+enum Cmd {
+    /// Scrape a query and publish a new base.
+    Full(RunArgs),
+    /// Scrape items changed since the watermark and publish upserts.
+    Refresh(RunArgs),
+    /// Compact the delta suffix into fresh segments.
+    Rollup(RunArgs),
+}
+
+#[derive(Args)]
+struct RunArgs {
+    #[arg(long)]
+    data: PathBuf,
+    #[arg(long)]
+    state: PathBuf,
+    /// File of exactly 32 raw key bytes. Overrides INDEX_SIGNING_KEY_FILE.
+    #[arg(long)]
+    signing_key: Option<PathBuf>,
+    #[arg(long, default_value = DEFAULT_QUERY)]
+    query: String,
+    #[arg(long, default_value = DEFAULT_SCRAPE_URL)]
+    scrape_url: String,
+    #[arg(long, default_value_t = DEFAULT_PAGE_SIZE)]
+    page_size: u32,
+    #[arg(long, default_value_t = DEFAULT_MIN_INTERVAL_MS)]
+    min_interval_ms: u64,
+    #[arg(long, default_value = DEFAULT_USER_AGENT)]
+    user_agent: String,
+    /// Sort-run budget in bytes.
+    #[arg(long, default_value_t = DEFAULT_SORT_BUDGET)]
+    sort_budget: u64,
+    #[arg(long, default_value_t = 262_144)]
+    chunk_size: u32,
+    #[arg(long, default_value_t = DEFAULT_MAX_ENTRIES)]
+    max_entries: u32,
+    /// Roll up automatically after a refresh once this many delta segments exist. 0 disables it.
+    #[arg(long, default_value_t = DEFAULT_ROLLUP_AFTER)]
+    rollup_after: u32,
+    #[arg(long, default_value_t = DEFAULT_OVERLAP_SECS)]
+    overlap_secs: u64,
+    /// Refuse a full publish below this percent of the installed record count.
+    #[arg(long, default_value_t = DEFAULT_MIN_PERCENT)]
+    min_percent: u32,
+    /// Publish a full base even when it is below --min-percent.
+    #[arg(long)]
+    allow_shrink: bool,
+    /// Let full replace the catalog query.
+    #[arg(long)]
+    replace: bool,
+}
+
+fn main() -> ExitCode {
+    match real_main() {
+        Ok(code) => code,
+        Err(err) => {
+            eprintln!("error: {err:#}");
+            ExitCode::from(1)
+        }
+    }
+}
+
+fn real_main() -> Result<ExitCode> {
+    let cli = Cli::parse();
+    let (mode, args) = match cli.cmd {
+        Cmd::Full(args) => (Mode::Full, args),
+        Cmd::Refresh(args) => (Mode::Refresh, args),
+        Cmd::Rollup(args) => (Mode::Rollup, args),
+    };
+    let key = load_key(args.signing_key.as_deref())?;
+    let opts = Options {
+        mode,
+        data: args.data,
+        state: args.state,
+        query: args.query,
+        scrape_url: args.scrape_url,
+        page_size: args.page_size,
+        min_interval: Duration::from_millis(args.min_interval_ms),
+        user_agent: args.user_agent,
+        sort_budget: args.sort_budget,
+        chunk_size: args.chunk_size,
+        max_entries: args.max_entries,
+        rollup_after: args.rollup_after,
+        overlap: Duration::from_secs(args.overlap_secs),
+        min_percent: args.min_percent,
+        allow_shrink: args.allow_shrink,
+        replace: args.replace,
+    };
+    let mut transport = ReqwestTransport::new()?;
+    let mut clock = SystemClock::new();
+    let mut hooks = Hooks::default();
+    let report = run(&opts, &key, &mut transport, &mut clock, &mut hooks)?;
+    if report.published {
+        println!(
+            "published {} records from {} pages (skipped {} without btih, {} bad, {} oversize)",
+            report.records, report.pages, report.skipped_no_btih, report.skipped_bad, report.skipped_oversize
+        );
+    } else if mode == Mode::Rollup {
+        println!("rollup installed nothing");
+    } else {
+        println!("installed nothing ({} pages, {} records)", report.pages, report.records);
+    }
+    if report.rolled_up {
+        println!("rolled up the delta suffix");
+    }
+    Ok(ExitCode::SUCCESS)
+}
+
+fn load_key(flag: Option<&std::path::Path>) -> Result<SigningKey> {
+    let from_env = env::var_os("INDEX_SIGNING_KEY_FILE").map(PathBuf::from);
+    let path = flag.map(|p| p.to_path_buf()).or(from_env);
+    let Some(path) = path else {
+        bail!("pass --signing-key or set INDEX_SIGNING_KEY_FILE");
+    };
+    let bytes = fs::read(&path).with_context(|| format!("reading signing key from {}", path.display()))?;
+    if bytes.len() != 32 {
+        bail!("{} is {} bytes; expected 32 raw key bytes", path.display(), bytes.len());
+    }
+    let mut raw = [0u8; 32];
+    raw.copy_from_slice(&bytes);
+    Ok(SigningKey::from_bytes(&raw))
+}

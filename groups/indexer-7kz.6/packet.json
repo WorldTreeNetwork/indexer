@@ -1,0 +1,92 @@
+{
+  "schema_version": "1.0",
+  "id": "pkt-add-ingest-crawler-act",
+  "node_id": "indexer-7kz.6",
+  "change_id": "add-ingest-crawler",
+  "capability": "ingest-crawler",
+  "role": "builder",
+  "requester": {
+    "id": "agt-grok-builder-ingest-crawler",
+    "kind": "model",
+    "harness": "grok",
+    "signing": {
+      "mode": "stand-in",
+      "stand_in_id": "agt-grok-builder-ingest-crawler"
+    }
+  },
+  "assignee": {
+    "id": "agt-grok-builder-ingest-crawler",
+    "kind": "model",
+    "harness": "grok",
+    "signing": {
+      "mode": "stand-in",
+      "stand_in_id": "agt-grok-builder-ingest-crawler"
+    }
+  },
+  "goal": "Act on change add-ingest-crawler: resumable Internet Archive scrape into index-server packs. Page order is checked and a replay is never spooled. total is ignored; fetch stops when cursor is absent. full refuses a base below --min-percent of the installed record count unless --allow-shrink. refresh upserts via oai_updatedate. Deletions appear only on the next full. No pack deletion.",
+  "anchors": [
+    {
+      "symbol": "openspec/changes/add-ingest-crawler/proposal.md",
+      "invariant": "ACTIVE BUILD, rigor change"
+    },
+    {
+      "symbol": "openspec/changes/add-ingest-crawler/design.md",
+      "invariant": "crawl state, page order, shrink guard, publish"
+    },
+    {
+      "symbol": "openspec/changes/add-ingest-crawler/specs/ingest-crawler/spec.md",
+      "invariant": "ADDED requirements ingest-crawler"
+    },
+    {
+      "symbol": "openspec/changes/add-ingest-crawler/tasks.md",
+      "invariant": "implementation checklist"
+    },
+    {
+      "symbol": "docs/spikes/ia-scrape-resume/finding.md",
+      "invariant": "scrape shape, end signal, cursor replay"
+    },
+    {
+      "symbol": "crates/index-server/src/store.rs",
+      "invariant": "Publisher is the only write path"
+    },
+    {
+      "symbol": "crates/index-format/src/lib.rs",
+      "invariant": "landed segment and manifest API"
+    }
+  ],
+  "acceptance": {
+    "kind": "command",
+    "command": "cargo test -p index-crawler && cargo clippy -p index-crawler --all-targets -- -D warnings"
+  },
+  "out_of_scope": [
+    {
+      "item": "Garbage collection of packs a rewrite no longer lists",
+      "tracked_as": "follow-up"
+    },
+    {
+      "item": "A live or large crawl of archive.org"
+    },
+    {
+      "item": "Editing crates/index-server or crates/index-format"
+    }
+  ],
+  "constraints": {
+    "permission": "write",
+    "paths": [
+      "crates/index-crawler",
+      "openspec/changes/add-ingest-crawler",
+      "docs/spikes/ia-scrape-resume",
+      "groups/indexer-7kz.6"
+    ],
+    "do_not": [
+      "push",
+      "fold",
+      "edit crates/index-format",
+      "edit crates/index-server",
+      "delete published packs",
+      "contact archive.org from tests"
+    ]
+  },
+  "load_class": "intention-critical",
+  "rigor": "change"
+}

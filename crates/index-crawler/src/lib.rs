@@ -1,0 +1,22 @@
+//! Resumable crawl of the Internet Archive scrape API into an
+//! [`index_server::store::Publisher`] data directory.
+//!
+//! `total` is never a progress, completeness, or termination signal. Fetching
+//! stops when a page has no `cursor`. A page whose identifiers rewind or
+//! repeat is discarded. `full` will not replace an installed index with a
+//! much smaller base unless the operator passes `--allow-shrink`.
+
+mod clock;
+pub mod options;
+mod publish;
+mod records;
+mod run;
+pub mod scrape;
+mod sort;
+mod state;
+
+pub use clock::{Clock, ManualClock, SystemClock};
+pub use options::{Mode, Options};
+pub use publish::lookup;
+pub use run::{run, Hooks, Report};
+pub use scrape::{ReqwestTransport, ScrapeRequest, ScrapeResponse, ScrapeTransport};
