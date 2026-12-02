@@ -15,12 +15,16 @@ use crate::state::{AppState, ReloadOutcome};
 
 /// Every HTTP route of the binary. A protocol lane adds one `.merge` line.
 pub fn router(state: AppState) -> Router {
+    // Mesh is merged after CORS so the layer does not cover `/mesh/v1` and
+    // the allow-list stays GET/HEAD/OPTIONS.
+    let mesh = crate::mesh::routes(state.mesh().enabled());
     Router::new()
         .merge(crate::http::routes())
         .merge(crate::torznab::routes())
         .merge(crate::tracker::routes())
         .merge(crate::index_torrent::routes())
         .layer(cors())
+        .merge(mesh)
         .with_state(state)
 }
 
@@ -122,6 +126,7 @@ pub async fn start(cfg: Config) -> Result<RunningServer> {
     spawn_reloader(&cfg, state.clone(), rx.clone(), &mut tasks);
     crate::tracker::spawn(&cfg, state.clone(), rx.clone(), &mut tasks).await?;
     crate::index_torrent::spawn(&cfg, state.clone(), http_addr, rx.clone(), &mut tasks);
+    crate::mesh::spawn(&cfg, state.clone(), rx.clone(), &mut tasks);
 
     Ok(RunningServer {
         http_addr,

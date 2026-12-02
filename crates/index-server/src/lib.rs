@@ -2,8 +2,10 @@
 //!
 //! This crate serves the `index-format` index over HTTP from memory-mapped
 //! segment packs and is the host later protocol lanes plug into (Torznab,
-//! BitTorrent tracker, index-as-torrent, mesh signalling). Contract:
-//! `openspec/changes/add-serve-http/`.
+//! BitTorrent tracker, index-as-torrent, mesh signalling). Mesh signalling
+//! is `GET /mesh/v1` and only relays handshake messages. Contract:
+//! `openspec/changes/add-serve-http/` and
+//! `openspec/changes/add-mesh-transport/`.
 //!
 //! Plug-in points:
 //! - HTTP routes: a module with `pub fn routes() -> Router<AppState>`, merged
@@ -18,6 +20,7 @@ pub mod cli;
 pub mod config;
 pub mod http;
 pub mod index_torrent;
+pub mod mesh;
 pub mod state;
 pub mod store;
 pub mod testing;

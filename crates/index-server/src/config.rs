@@ -28,6 +28,8 @@ pub struct Config {
     pub tracker: crate::tracker::TrackerConfig,
     /// Index-as-torrent settings (webseed URL, on/off).
     pub index_torrent: crate::index_torrent::IndexTorrentConfig,
+    /// Mesh signalling (`GET /mesh/v1`). The server only relays offers.
+    pub mesh: crate::mesh::MeshSignalConfig,
 }
 
 impl Config {
@@ -47,6 +49,7 @@ impl Config {
             torznab: Default::default(),
             tracker: Default::default(),
             index_torrent: Default::default(),
+            mesh: Default::default(),
         }
     }
 }

@@ -1,0 +1,2 @@
+# wasm-bindgen output. scripts/journey.sh regenerates it.
+demo/pkg/

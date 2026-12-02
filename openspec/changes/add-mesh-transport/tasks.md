@@ -1,19 +1,19 @@
 # Tasks
 
-- [ ] Crate `crates/mesh-transport`: lib `mesh_transport`, bin `mesh-peer`, feature `native-peer` off by default. `mesh-peer` requires it. The wasm32 build and `cargo build -p index-server` do not enable it
-- [ ] Sans-IO signalling hub and JSON messages, with the caps in the spec (connections, swarms, sessions, frame size, rate, idle)
-- [ ] Native WebRTC via str0m 0.26: ordered reliable channel, 1 MiB `max-message-size`, SCTP buffer above one message, socket buffers, `open_session` only after the channel is open with the negotiated capacity
-- [ ] wasm32 peer via `web-sys` `RTCPeerConnection`: an offering browser munges `a=max-message-size` to 1048576 before `setLocalDescription`; an answering browser applies the offer as received and munges its own answer before `setLocalDescription`; capacity is read from the remote description as received. `WebSocket` signalling, no str0m linked
-- [ ] Native QUIC via quinn, behind `native::quic`: one bidi stream, u32 length prefix checked before buffering, self-signed cert, fingerprint pin from signalling, ALPN `mesh/1`. At most one outbound dial per remote connection id, at most 4 new dials per second, abandon a silent dial after 3 seconds
-- [ ] Embed mesh-core: `poll_transmit` only when one message up to `send_limit` fits; transport failure calls `close_session`. `Unavailable` is Urgent only: one `GET /chunks/{root}` of at most `chunk_size` bytes, then `insert_chunk`. A failed fetch calls `want(root, Urgent)` again after 5 seconds, at most 8 times. On session close, re-want in-flight chunks that are still missing at Urgent. Glare: the lower connection id keeps its offer; the other sends `bye` for its own and answers. One mesh session per remote connection id. After both sides reconnect signalling, a duplicate session to one process is possible, bounded by `max_sessions`, and accepted
+- [x] Crate `crates/mesh-transport`: lib `mesh_transport`, bin `mesh-peer`, feature `native-peer` off by default. `mesh-peer` requires it. The wasm32 build and `cargo build -p index-server` do not enable it
+- [x] Sans-IO signalling hub and JSON messages, with the caps in the spec (connections, swarms, sessions, frame size, rate, idle)
+- [x] Native WebRTC via str0m 0.26: ordered reliable channel, 1 MiB `max-message-size`, SCTP buffer above one message, socket buffers, `open_session` only after the channel is open with the negotiated capacity
+- [x] wasm32 peer via `web-sys` `RTCPeerConnection`: an offering browser munges `a=max-message-size` to 1048576 before `setLocalDescription`; an answering browser applies the offer as received and munges its own answer before `setLocalDescription`; capacity is read from the remote description as received. `WebSocket` signalling, no str0m linked
+- [x] Native QUIC via quinn, behind `native::quic`: one bidi stream, u32 length prefix checked before buffering, self-signed cert, fingerprint pin from signalling, ALPN `mesh/1`. At most one outbound dial per remote connection id, at most 4 new dials per second, abandon a silent dial after 3 seconds
+- [x] Embed mesh-core: `poll_transmit` only when one message up to `send_limit` fits; transport failure calls `close_session`. `Unavailable` is Urgent only: one `GET /chunks/{root}` of at most `chunk_size` bytes, then `insert_chunk`. A failed fetch calls `want(root, Urgent)` again after 5 seconds, at most 8 times. On session close, re-want in-flight chunks that are still missing at Urgent. Glare: the lower connection id keeps its offer; the other sends `bye` for its own and answers. One mesh session per remote connection id. After both sides reconnect signalling, a duplicate session to one process is possible, bounded by `max_sessions`, and accepted
 - [ ] Demo page: connect, fetch, show counters and one `GET /v1/items/{identifier}` result
-- [ ] `index-server` WebSocket `GET /mesh/v1` calling the hub, config field and CLI flatten, route not covered by the read-only CORS layer, `--mesh-disable`, `--mesh-stun` default empty, `--mesh-per-ip` default 32. No forwarded-header trust
-- [ ] Tests: hub bounds and inject-rejection; an unknown transport name in `transports` or in an offer is ignored; WebRTC capacity and backpressure with a fake channel; QUIC length-prefix rejection; two native peers trade a chunk over the in-process hub
-- [ ] Journey test: `index-server` fixture, native peer, headless Chromium wasm peer; each serves the other a chunk the chunk route did not serve; a chunk nobody holds comes from `GET /chunks/{root}`
-- [ ] Acceptance covers a browser as the WebRTC answerer (native creates the offer). Random connection ids alone cover only one of the two WebRTC paths
-- [ ] Test: one-sided signalling reconnect. The session map is keyed by the remote connection id. When only A reconnects, B offers to A's new id, and A answers with `bye`. No second mesh session opens
-- [ ] `cargo test -p mesh-transport` and `cargo clippy -p mesh-transport --all-targets -- -D warnings` green; wasm32 lib builds with wasm-bindgen 0.2.130
-- [ ] Architecture review accept from an other-family reader (protocol blast)
+- [x] `index-server` WebSocket `GET /mesh/v1` calling the hub, config field and CLI flatten, route not covered by the read-only CORS layer, `--mesh-disable`, `--mesh-stun` default empty, `--mesh-per-ip` default 32. No forwarded-header trust
+- [x] Tests: hub bounds and inject-rejection; an unknown transport name in `transports` or in an offer is ignored; WebRTC capacity and backpressure with a fake channel; QUIC length-prefix rejection; two native peers trade a chunk over the in-process hub
+- [x] Journey test: `index-server` fixture, native peer, headless Chromium wasm peer; each serves the other a chunk the chunk route did not serve; a chunk nobody holds comes from `GET /chunks/{root}`
+- [x] Acceptance covers a browser as the WebRTC answerer (native creates the offer). Random connection ids alone cover only one of the two WebRTC paths
+- [x] Test: one-sided signalling reconnect. The session map is keyed by the remote connection id. When only A reconnects, B offers to A's new id, and A answers with `bye`. No second mesh session opens
+- [x] `cargo test -p mesh-transport` and `cargo clippy -p mesh-transport --all-targets -- -D warnings` green; wasm32 lib builds with wasm-bindgen 0.2.130
+- [x] Architecture review accept from an other-family reader (protocol blast)
 
 ## EYES
 

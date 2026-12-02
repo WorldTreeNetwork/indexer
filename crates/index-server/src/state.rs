@@ -238,6 +238,7 @@ struct Inner {
     torznab: crate::torznab::Runtime,
     tracker: crate::tracker::Runtime,
     index_torrent: crate::index_torrent::Runtime,
+    mesh: crate::mesh::Runtime,
 }
 
 /// Cheap-to-clone handle every protocol module shares.
@@ -262,6 +263,8 @@ impl AppState {
         let (signed, m) = store::read_manifest(data, &key)?;
         let snap = Snapshot::open(data, signed, m, None, lookup_cache_chunks)?;
         tracing::info!(sequence = snap.sequence(), manifest = %snap.id_hex(), segments = snap.manifest().segments.len(), "manifest adopted");
+        let mesh = crate::mesh::Runtime::new(cfg.mesh.clone());
+        mesh.note_manifest(*snap.id());
         Ok(AppState(Arc::new(Inner {
             data: data.to_path_buf(),
             key,
@@ -271,6 +274,7 @@ impl AppState {
             torznab: crate::torznab::Runtime::new(cfg.torznab.clone()),
             tracker: crate::tracker::Runtime::new(cfg.tracker.clone())?,
             index_torrent: crate::index_torrent::Runtime::new(cfg.index_torrent.clone()),
+            mesh,
         })))
     }
 
@@ -289,6 +293,10 @@ impl AppState {
 
     pub fn index_torrent(&self) -> &crate::index_torrent::Runtime {
         &self.0.index_torrent
+    }
+
+    pub fn mesh(&self) -> &crate::mesh::Runtime {
+        &self.0.mesh
     }
 
     /// Track `infohash` without an index lookup. Idempotent. Not persisted.
@@ -372,6 +380,8 @@ impl AppState {
                 tracing::info!(sequence, manifest = %snap.id_hex(), "manifest adopted");
                 // The gate keeps a publish of the previous snapshot from landing
                 // after this store. poke is notify_one, only on adopt.
+                // Mesh keeps the last eight adopted ids and does not drop members.
+                self.0.mesh.note_manifest(*snap.id());
                 let _gate = self.0.index_torrent.publish_gate();
                 self.0.current.store(Arc::new(snap));
                 self.0.index_torrent.poke();

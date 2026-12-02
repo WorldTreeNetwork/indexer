@@ -17,7 +17,8 @@ path = "src/main.rs"
 index-format = { path = "../index-format", features = ["fs"] }
 anyhow = "1"
 arc-swap = "1.7"
-axum = "0.8"
+axum = { version = "0.8", features = ["ws"] }
+mesh-transport = { path = "../mesh-transport", default-features = false }
 bytes = "1.9"
 clap = { version = "4.5", features = ["derive"] }
 memmap2 = "0.9"

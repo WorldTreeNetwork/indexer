@@ -1,0 +1,48 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>mesh</title>
+<style>
+  body { font: 16px/1.4 ui-sans-serif, system-ui, sans-serif; margin: 2rem; max-width: 40rem; }
+  button { margin-right: 0.5rem; }
+  #item { white-space: pre-wrap; }
+</style>
+<p>status <span id="status">…</span></p>
+<p>peers <span id="peers">0</span> · down <span id="down">0</span> · up <span id="up">0</span></p>
+<p>
+  <button id="fetch" type="button">fetch</button>
+  <button id="lookup" type="button">lookup</button>
+</p>
+<pre id="item"></pre>
+<script type="module">
+import init, { start } from "./pkg/mesh_transport.js";
+
+const q = new URLSearchParams(location.search);
+await init();
+const peer = start(JSON.stringify({
+  server: q.get("server") || "",
+  key: q.get("key") || "",
+  dial: q.get("dial") || "offer",
+  holdUrl: q.get("holdUrl") || "",
+  wantBg: (q.get("wantBg") || "").split(",").filter(Boolean),
+  wantUrgent: (q.get("wantUrgent") || "").split(",").filter(Boolean),
+  report: q.get("report") || "",
+  auto: q.get("auto") === "1",
+  identifier: q.get("identifier") || "item-000000",
+}));
+
+document.getElementById("fetch").onclick = () => peer.fetch();
+document.getElementById("lookup").onclick = async () => {
+  const id = q.get("identifier") || "item-000000";
+  const text = await peer.lookup(id);
+  const row = JSON.parse(text);
+  document.getElementById("item").textContent = row.title + "\n" + row.infohash;
+};
+
+setInterval(() => {
+  const s = JSON.parse(peer.stats_json());
+  document.getElementById("status").textContent = s.status;
+  document.getElementById("peers").textContent = s.peers;
+  document.getElementById("down").textContent = s.chunks_down;
+  document.getElementById("up").textContent = s.chunks_up;
+}, 500);
+</script>

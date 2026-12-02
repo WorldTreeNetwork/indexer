@@ -1,0 +1,104 @@
+[package]
+name = "mesh-transport"
+version = "0.1.0"
+description = "Mesh transport: signalling hub, WebRTC, QUIC, and the browser peer"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lib]
+name = "mesh_transport"
+crate-type = ["cdylib", "rlib"]
+
+[[bin]]
+name = "mesh-peer"
+path = "src/bin/mesh-peer.rs"
+required-features = ["native-peer"]
+
+[features]
+default = []
+native-peer = [
+    "dep:str0m",
+    "dep:quinn",
+    "dep:rustls",
+    "dep:rcgen",
+    "dep:tokio",
+    "dep:tokio-tungstenite",
+    "dep:reqwest",
+    "dep:sha2",
+    "dep:futures-util",
+    "dep:tracing",
+    "dep:tracing-subscriber",
+    "dep:clap",
+    "dep:anyhow",
+]
+
+[dependencies]
+mesh-core = { path = "../mesh-core" }
+index-format = { path = "../index-format" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+getrandom = "0.2"
+str0m = { version = "=0.26.0", optional = true, default-features = false, features = ["rust-crypto"] }
+quinn = { version = "0.11.12", optional = true, default-features = false, features = ["runtime-tokio", "rustls-ring"] }
+rustls = { version = "0.23", optional = true, default-features = false, features = ["ring", "std"] }
+rcgen = { version = "0.14.10", optional = true, default-features = false, features = ["ring"] }
+tokio = { version = "1.40", optional = true, features = ["rt-multi-thread", "macros", "net", "time", "sync", "io-util", "rt", "signal"] }
+tokio-tungstenite = { version = "0.30", optional = true, default-features = false, features = ["connect"] }
+reqwest = { version = "0.12", optional = true, default-features = false, features = ["rustls-tls", "stream"] }
+sha2 = { version = "0.10", optional = true, default-features = false }
+futures-util = { version = "0.3", optional = true, default-features = false, features = ["sink", "std"] }
+tracing = { version = "0.1", optional = true }
+tracing-subscriber = { version = "0.3", optional = true, features = ["env-filter", "fmt"] }
+clap = { version = "4.5", optional = true, features = ["derive"] }
+anyhow = { version = "1", optional = true }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen = "=0.2.130"
+wasm-bindgen-futures = "0.4"
+js-sys = "0.3"
+web-sys = { version = "0.3", features = [
+    "BinaryType",
+    "Blob",
+    "console",
+    "Crypto",
+    "Headers",
+    "Location",
+    "MessageEvent",
+    "Performance",
+    "Request",
+    "RequestInit",
+    "RequestMode",
+    "Response",
+    "RtcConfiguration",
+    "RtcDataChannel",
+    "RtcDataChannelEvent",
+    "RtcDataChannelInit",
+    "RtcDataChannelState",
+    "RtcDataChannelType",
+    "RtcIceCandidateInit",
+    "RtcIceGatheringState",
+    "RtcIceServer",
+    "RtcIceCandidate",
+    "RtcPeerConnection",
+    "RtcPeerConnectionIceEvent",
+    "RtcSdpType",
+    "RtcSessionDescription",
+    "RtcSessionDescriptionInit",
+    "Window",
+    "WebSocket",
+] }
+
+[dev-dependencies]
+index-server = { path = "../index-server" }
+tokio = { version = "1.40", features = ["rt-multi-thread", "macros", "net", "time", "sync", "io-util", "rt"] }
+tokio-tungstenite = { version = "0.30", default-features = false, features = ["connect"] }
+futures-util = { version = "0.3", default-features = false, features = ["sink"] }
+tempfile = "3"
+axum = { version = "0.8", features = ["ws"] }
+tower = { version = "0.5", features = ["util"] }
+http-body-util = "0.1"
+sha2 = { version = "0.10", default-features = false }
+tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }

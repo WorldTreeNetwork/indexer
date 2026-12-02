@@ -26,7 +26,8 @@ pub struct Cli {
 #[derive(Subcommand, Debug)]
 pub enum Cmd {
     /// Serve the data directory.
-    Serve(ServeArgs),
+    /// Boxed: the flattened operator args are much larger than the other commands.
+    Serve(Box<ServeArgs>),
     /// Write packs for a signed manifest from an FsStore chunk directory and install it.
     Import(ImportArgs),
     /// Write a small synthetic signed data directory (demo / smoke tests).
@@ -55,6 +56,8 @@ pub struct ServeArgs {
     pub tracker: crate::tracker::TrackerArgs,
     #[command(flatten)]
     pub index_torrent: crate::index_torrent::IndexTorrentArgs,
+    #[command(flatten)]
+    pub mesh: crate::mesh::MeshSignalArgs,
 }
 
 #[derive(Args, Debug)]
@@ -99,6 +102,7 @@ impl ServeArgs {
             torznab: self.torznab.to_config(),
             tracker: self.tracker.to_config(),
             index_torrent: self.index_torrent.to_config(),
+            mesh: self.mesh.to_config(),
             ..Config::new(&self.data, parse_key(&self.publisher_key)?)
         })
     }
