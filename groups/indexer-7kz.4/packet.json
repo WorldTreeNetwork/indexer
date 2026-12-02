@@ -1,0 +1,79 @@
+{
+  "schema_version": "1.0",
+  "id": "pkt-add-serve-tracker-act",
+  "node_id": "indexer-7kz.4",
+  "change_id": "add-serve-tracker",
+  "capability": "serve-tracker",
+  "role": "builder",
+  "requester": {
+    "id": "agt-grok-builder-serve-tracker",
+    "kind": "model",
+    "harness": "grok",
+    "signing": {
+      "mode": "stand-in",
+      "stand_in_id": "agt-grok-builder-serve-tracker"
+    }
+  },
+  "assignee": {
+    "id": "agt-grok-builder-serve-tracker",
+    "kind": "model",
+    "harness": "grok",
+    "signing": {
+      "mode": "stand-in",
+      "stand_in_id": "agt-grok-builder-serve-tracker"
+    }
+  },
+  "goal": "Implement accepted change add-serve-tracker: HTTP and UDP BitTorrent tracker for mirrored infohashes in crates/index-server, with bounded in-memory swarms, BEP 15 connection ids, and Torznab magnet fallback. Tests are cargo test -p index-server and clippy -p index-server.",
+  "anchors": [
+    {
+      "symbol": "openspec/changes/add-serve-tracker/proposal.md",
+      "invariant": "Why and scope"
+    },
+    {
+      "symbol": "openspec/changes/add-serve-tracker/specs/serve-tracker/spec.md",
+      "invariant": "ADDED requirements serve-tracker"
+    },
+    {
+      "symbol": "openspec/changes/add-serve-tracker/design.md",
+      "invariant": "protocol, membership cost, bounds"
+    },
+    {
+      "symbol": "crates/index-server/src/app.rs",
+      "invariant": "route merge and listener spawn"
+    },
+    {
+      "symbol": "crates/index-format/src/lib.rs",
+      "invariant": "do not edit; membership uses get_by_infohash"
+    }
+  ],
+  "acceptance": {
+    "kind": "command",
+    "command": "cargo test -p index-server && cargo clippy -p index-server --all-targets -- -D warnings"
+  },
+  "out_of_scope": [
+    {
+      "item": "index published as its own torrent",
+      "tracked_as": "indexer-7kz.2"
+    },
+    {
+      "item": "editing crates/index-format or Publisher's public API",
+      "tracked_as": "none"
+    }
+  ],
+  "constraints": {
+    "permission": "write",
+    "paths": [
+      "crates/index-server",
+      "openspec/changes/add-serve-tracker"
+    ],
+    "do_not": [
+      "push",
+      "fold",
+      "edit crates/index-format",
+      "change the public API of index_server::store::Publisher",
+      "bump wasm-bindgen"
+    ]
+  },
+  "load_class": "intention-critical",
+  "rigor": "change"
+}
