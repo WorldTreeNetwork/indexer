@@ -22,6 +22,8 @@ pub struct Config {
     pub reload_on_sighup: bool,
     /// Verified chunks the lookup `Index` keeps (each `chunk_size` bytes).
     pub lookup_cache_chunks: usize,
+    /// Torznab API settings (tracker list for magnets, bounds).
+    pub torznab: crate::torznab::TorznabConfig,
 }
 
 impl Config {
@@ -38,6 +40,7 @@ impl Config {
             reload_interval: Some(Duration::from_secs(Self::DEFAULT_RELOAD_SECS)),
             reload_on_sighup: true,
             lookup_cache_chunks: Self::DEFAULT_LOOKUP_CACHE_CHUNKS,
+            torznab: Default::default(),
         }
     }
 }

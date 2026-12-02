@@ -20,6 +20,7 @@ pub mod http;
 pub mod state;
 pub mod store;
 pub mod testing;
+pub mod torznab;
 
 pub use app::{router, start, RunningServer};
 pub use config::Config;

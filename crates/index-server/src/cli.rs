@@ -49,7 +49,9 @@ pub struct ServeArgs {
     /// Verified chunks kept by the lookup index cache.
     #[arg(long, default_value_t = Config::DEFAULT_LOOKUP_CACHE_CHUNKS)]
     pub lookup_cache_chunks: usize,
-    // Later lanes: #[command(flatten)] pub torznab: crate::torznab::Args,
+    #[command(flatten)]
+    pub torznab: crate::torznab::TorznabArgs,
+    // Later protocol lanes: one more #[command(flatten)] struct each.
 }
 
 #[derive(Args, Debug)]
@@ -91,6 +93,7 @@ impl ServeArgs {
             http_addr: self.http,
             reload_interval: (self.reload_secs > 0).then(|| Duration::from_secs(self.reload_secs)),
             lookup_cache_chunks: self.lookup_cache_chunks,
+            torznab: self.torznab.to_config(),
             ..Config::new(&self.data, parse_key(&self.publisher_key)?)
         })
     }

@@ -1,7 +1,9 @@
 //! Shared server state: the adopted manifest snapshot, swapped atomically.
 
+use std::cell::Cell;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
 use anyhow::{anyhow, Result};
@@ -30,6 +32,8 @@ pub struct Packs {
     by_seq: HashMap<u64, usize>,
     /// First occurrence of each root: (pack position, chunk index).
     by_root: HashMap<ChunkId, (u32, u32)>,
+    /// Chunk reads by the lookup `Index` (its cache misses).
+    source_reads: AtomicU64,
 }
 
 impl Packs {
@@ -56,6 +60,7 @@ impl Packs {
             packs,
             by_seq,
             by_root,
+            source_reads: AtomicU64::new(0),
         })
     }
 }
@@ -68,6 +73,8 @@ pub struct PackSource(Arc<Packs>);
 
 impl ChunkSource for PackSource {
     fn chunk(&self, id: &ChunkId) -> index_format::Result<Arc<[u8]>> {
+        take_budget()?;
+        self.0.source_reads.fetch_add(1, Ordering::Relaxed);
         let &(p, c) = self
             .0
             .by_root
@@ -128,6 +135,16 @@ impl Snapshot {
         let packs = Arc::new(Packs::open(data, &manifest, prev.map(|p| &*p.packs))?);
         let index = Index::open(manifest.clone(), PackSource(packs.clone()))
             .with_cache_capacity(lookup_cache_chunks);
+        // Pre-load segment directories before publication so later lookups and
+        // budgeted searches usually find them decoded. Cost per segment: the
+        // directory, the hash blocks covering prefix 0..0, and every record whose
+        // infohash shares that 8-byte prefix (materialized before the full 20-byte
+        // compare; normally none). The first error stops the probe, so later
+        // segments' directories stay lazy and their first load is charged to
+        // whichever request needs it (500 on the HTTP lookup API, error 900 on /api).
+        if let Err(e) = index.find_by_infohash(&[0u8; 20]) {
+            tracing::warn!(error = %e, "directory pre-load failed; remaining directories load lazily");
+        }
         let id = signed.id();
         Ok(Snapshot {
             signed: Bytes::from(signed.to_bytes()),
@@ -190,6 +207,11 @@ impl Snapshot {
             .map(|&i| self.packs.packs[i].clone())
     }
 
+    /// Chunk reads the lookup index has made from the packs (cache misses).
+    pub fn source_reads(&self) -> u64 {
+        self.packs.source_reads.load(Ordering::Relaxed)
+    }
+
     /// Distinct chunk roots served.
     pub fn chunk_count(&self) -> usize {
         self.packs.by_root.len()
@@ -213,6 +235,7 @@ struct Inner {
     lookup_cache_chunks: usize,
     current: ArcSwap<Snapshot>,
     reload_lock: Mutex<()>,
+    torznab: crate::torznab::Runtime,
 }
 
 /// Cheap-to-clone handle every protocol module shares.
@@ -222,6 +245,18 @@ pub struct AppState(Arc<Inner>);
 impl AppState {
     /// Load and verify `manifest.ixsm` and map every pack. Blocking.
     pub fn open(data: &Path, key: VerifyingKey, lookup_cache_chunks: usize) -> Result<AppState> {
+        let mut cfg = crate::Config::new(data, key);
+        cfg.lookup_cache_chunks = lookup_cache_chunks;
+        Self::from_config(&cfg)
+    }
+
+    /// Open with every setting from `cfg` (protocol settings included). Blocking.
+    pub fn from_config(cfg: &crate::Config) -> Result<AppState> {
+        let (data, key, lookup_cache_chunks) = (
+            cfg.data_dir.as_path(),
+            cfg.publisher_key,
+            cfg.lookup_cache_chunks,
+        );
         let (signed, m) = store::read_manifest(data, &key)?;
         let snap = Snapshot::open(data, signed, m, None, lookup_cache_chunks)?;
         tracing::info!(sequence = snap.sequence(), manifest = %snap.id_hex(), segments = snap.manifest().segments.len(), "manifest adopted");
@@ -231,12 +266,17 @@ impl AppState {
             lookup_cache_chunks,
             current: ArcSwap::from_pointee(snap),
             reload_lock: Mutex::new(()),
+            torznab: crate::torznab::Runtime::new(cfg.torznab.clone()),
         })))
     }
 
     /// The snapshot to serve this request from (lock-free).
     pub fn current(&self) -> Arc<Snapshot> {
         self.0.current.load_full()
+    }
+
+    pub fn torznab(&self) -> &crate::torznab::Runtime {
+        &self.0.torznab
     }
 
     pub fn data_dir(&self) -> &Path {
@@ -312,6 +352,55 @@ impl AppState {
             .await
             .unwrap_or_else(|e| ReloadOutcome::Refused(format!("reload task failed: {e}")))
     }
+}
+
+thread_local! {
+    /// Remaining chunk reads for the search running on this thread; `None` = unlimited.
+    static BUDGET: Cell<Option<u32>> = const { Cell::new(None) };
+    static EXHAUSTED: Cell<bool> = const { Cell::new(false) };
+}
+
+fn take_budget() -> index_format::Result<()> {
+    BUDGET.with(|b| match b.get() {
+        None => Ok(()),
+        Some(0) => {
+            EXHAUSTED.with(|e| e.set(true));
+            Err(index_format::Error::Io(
+                "search chunk budget exhausted".into(),
+            ))
+        }
+        Some(n) => {
+            b.set(Some(n - 1));
+            Ok(())
+        }
+    })
+}
+
+/// Restores the thread's budget state on drop, including on unwind, so a
+/// reused pool thread starts clean.
+struct BudgetGuard {
+    prev: Option<u32>,
+    prev_exhausted: bool,
+}
+
+impl Drop for BudgetGuard {
+    fn drop(&mut self) {
+        BUDGET.with(|b| b.set(self.prev));
+        EXHAUSTED.with(|e| e.set(self.prev_exhausted));
+    }
+}
+
+/// Run `f` (blocking, on this thread) allowing at most `chunks` reads from
+/// the packs by the lookup index (its cache misses; hits are not charged).
+/// Returns `f`'s result and whether the budget ran out.
+pub fn with_chunk_budget<R>(chunks: u32, f: impl FnOnce() -> R) -> (R, bool) {
+    let _guard = BudgetGuard {
+        prev: BUDGET.with(|b| b.replace(Some(chunks))),
+        prev_exhausted: EXHAUSTED.with(|e| e.replace(false)),
+    };
+    let r = f();
+    let exhausted = EXHAUSTED.with(|e| e.get());
+    (r, exhausted)
 }
 
 pub(crate) fn hex(b: &[u8]) -> String {

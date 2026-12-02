@@ -17,7 +17,8 @@ use crate::state::{AppState, ReloadOutcome};
 pub fn router(state: AppState) -> Router {
     Router::new()
         .merge(crate::http::routes())
-        // .merge(crate::torznab::routes())   <- later lanes
+        .merge(crate::torznab::routes())
+        // later protocol lanes: one more .merge line each
         .layer(cors())
         .with_state(state)
 }
@@ -92,11 +93,9 @@ async fn terminate() {
 /// Open the data directory, bind every listener, spawn every task.
 pub async fn start(cfg: Config) -> Result<RunningServer> {
     let c = cfg.clone();
-    let state = tokio::task::spawn_blocking(move || {
-        AppState::open(&c.data_dir, c.publisher_key, c.lookup_cache_chunks)
-    })
-    .await
-    .context("open task")??;
+    let state = tokio::task::spawn_blocking(move || AppState::from_config(&c))
+        .await
+        .context("open task")??;
     let (tx, rx) = watch::channel(false);
     let mut tasks = Tasks::new();
 
