@@ -14,3 +14,11 @@
 - [x] R4: One peer id keeps one IPv4 endpoint and one IPv6 endpoint; an announce replaces only its family; `stopped` removes both; one peer slot, one per-IP charge per endpoint.
 - [x] R5: One table mutex, not shards. Per-IP refusal does not evict and does not migrate. Zero caps refuse stores. Caps clamp to 0..=1_000_000.
 - [x] R6: Query cap 4096; bad `%` and repeated singletons are `invalid request`; HTTP scrape keys are sorted unique hashes; UDP scrape rejects a partial trailing hash and repeats slots in order; a scrape that cannot reserve writes nothing.
+
+## Advise round 2 send-back
+
+- [ ] R1 follow-up: Correct the membership cost envelope for eight-byte-prefix candidate allocations and old snapshots retained by cancelled/running lookups; pin verification with prefix collisions and reload/cancellation (reviews/2026-12-01-advise-2.md).
+- [ ] R3 follow-up: Reconcile snapshot publication, generation checks, and hot/apply-path linearization, including the swap-before-increment window and overlapping reload requests; pin controlled interleaving tests (reviews/2026-12-01-advise-2.md).
+- [ ] R4 follow-up: Reconcile endpoint versus whole-peer HTTP self-exclusion and expiry across design and delta; define the HTTP combined endpoint/numwant limit and test both families on the same peer (reviews/2026-12-01-advise-2.md).
+- [ ] R6 follow-up: Pin successful scrape allocation/eviction, expiry side effects on failed batches, and batch apply behavior when registration or generation changes; cover HTTP and UDP (reviews/2026-12-01-advise-2.md).
+- [ ] R7 new: Reconcile two endpoints per logical peer with the per-IP map cardinality and resident-memory bound; verify one peer with two distinct family addresses (reviews/2026-12-01-advise-2.md).
