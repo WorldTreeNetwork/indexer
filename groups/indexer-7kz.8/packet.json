@@ -1,0 +1,88 @@
+{
+  "schema_version": "1.0",
+  "id": "pkt-add-mesh-core-act",
+  "node_id": "indexer-7kz.8",
+  "change_id": "add-mesh-core",
+  "capability": "mesh-core",
+  "role": "builder",
+  "requester": {
+    "id": "agt-claude-builder-mesh-core",
+    "kind": "model",
+    "harness": "claude",
+    "signing": {
+      "mode": "stand-in",
+      "stand_in_id": "agt-claude-builder-mesh-core"
+    }
+  },
+  "assignee": {
+    "id": "agt-claude-builder-mesh-core",
+    "kind": "model",
+    "harness": "claude",
+    "signing": {
+      "mode": "stand-in",
+      "stand_in_id": "agt-claude-builder-mesh-core"
+    }
+  },
+  "goal": "Act on accepted change add-mesh-core (advise round 5 accept, reviews/2026-12-01-advise-r5.md): implement crates/mesh-core per design.md and the spec delta; same suite natively and on wasm32-unknown-unknown under wasm-bindgen-test-runner 0.2.130 (scripts/test-wasm.sh); two in-memory peers sync a segment and reject a corrupted chunk.",
+  "anchors": [
+    {
+      "symbol": "openspec/changes/add-mesh-core/proposal.md",
+      "invariant": "Why and scope"
+    },
+    {
+      "symbol": "openspec/changes/add-mesh-core/specs/mesh-core/spec.md",
+      "invariant": "ADDED requirements mesh-core"
+    },
+    {
+      "symbol": "crates/index-format/src/lib.rs",
+      "invariant": "landed upstream API"
+    },
+    {
+      "symbol": "openspec/changes/add-mesh-core/design.md",
+      "invariant": "ADR, wire, API, policies (open after blind take)"
+    },
+    {
+      "symbol": "openspec/changes/add-mesh-core/reviews/2026-12-01-advise.md",
+      "invariant": "round 1 send-back R1-R7"
+    },
+    {
+      "symbol": "openspec/changes/add-mesh-core/steer.md",
+      "invariant": "DECISIONS 3, 4, 6"
+    },
+    {
+      "symbol": "openspec/changes/add-mesh-core/reviews/2026-12-01-advise-r3.md",
+      "invariant": "round 3 send-back B1 (tripwire), B2"
+    },
+    {
+      "symbol": "openspec/changes/add-mesh-core/reviews/2026-12-01-advise-r4.md",
+      "invariant": "round 4 send-back C1, C2"
+    }
+  ],
+  "acceptance": {
+    "kind": "command",
+    "command": "cargo test -p mesh-core && crates/mesh-core/scripts/test-wasm.sh && cargo clippy -p mesh-core --all-targets"
+  },
+  "out_of_scope": [
+    {
+      "item": "Transports (WebRTC, QUIC, HTTP fallback)",
+      "tracked_as": "indexer-7kz.9"
+    }
+  ],
+  "constraints": {
+    "permission": "write",
+    "paths": [
+      "crates/mesh-core",
+      "openspec/changes/add-mesh-core",
+      "docs/spikes/mesh-core",
+      "Cargo.lock"
+    ],
+    "do_not": [
+      "push",
+      "fold",
+      "edit crates/index-format",
+      "revert Cargo.lock lines from other lanes"
+    ]
+  },
+  "load_class": "intention-critical",
+  "rigor": "architecture"
+}

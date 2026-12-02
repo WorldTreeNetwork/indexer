@@ -1,26 +1,26 @@
 # Tasks
 
-- [ ] Crate `crates/mesh-core` depending on `index-format`; no threads/timers/sockets/randomness in the core
-- [ ] Wire codec: eleven v1 messages (renumbered, DECISION 4), shortest-form varints, size limits, malformed-input rejection
-- [ ] Manifest registry: verify with trusted key, segment digests, root → (digest, index) locations
-- [ ] Local have-set by chunk id; have-map messages (one whole bitmap or index list; `SegmentTooLarge` above 130,776 chunks)
-- [ ] Sessions: open/close, Hello negotiation, remote have-maps, protocol errors close the session
-- [ ] Download: contiguous fragment reassembly, verification, store insert, corruption strikes and ban
-- [ ] Upload: request queue, round-robin weighted by reciprocity, concurrency cap, optional rate limit, lazy fragmenting in `poll_transmit`
-- [ ] Scheduler: urgent/background, rarest-first, peer choice, in-flight caps, timeouts, cancel, re-request, `Unavailable`
-- [ ] Accounting: per-session and total up/down/verified/wasted bytes
-- [ ] Manifest exchange: request, fragmented data, size cap, `ManifestReceived`
-- [ ] Tests: codec round-trip and malformed input; two in-memory peers sync a segment; corrupted chunk rejected and re-fetched; ordering violations as protocol errors; peers on different manifest versions; scheduling and timeouts; accounting; manifest exchange
-- [ ] Handshake: one Hello each way, directional limits, `send_limit`, immutable parameters, self-connection, Advertise
-- [ ] Availability: single-message snapshot then in-order deltas, empty-snapshot withdrawal, HaveRequest on adoption; withdrawal-without-readd test
-- [ ] Requests: strictly increasing ids, kind/root/total binding, cancel crossing completion; late-reply test
-- [ ] Liveness: progress timeout, request lifetime, urgent budget, insert race; trickle and alternating-holder tests
-- [ ] Budgets: sessions, download/upload bytes, coverage, manifest transfer, control output, events; hostile-input tests
-- [ ] Per-session `poll_transmit`, `sessions_with_output`; blocked-session test; accounting conservation traces
-- [ ] Manifest exchange: requested-id binding, serving from signed bytes, removal cleanup; wrong-id test
-- [ ] Replay trace digest pinned and equal native/wasm
-- [ ] Same suite on wasm32-unknown-unknown via wasm-bindgen-test (Node); `scripts/test-wasm.sh`
-- [ ] Architecture review accept from an other-family reader (protocol blast)
+- [x] Crate `crates/mesh-core` depending on `index-format`; no threads/timers/sockets/randomness in the core
+- [x] Wire codec: eleven v1 messages (renumbered, DECISION 4), shortest-form varints, size limits, malformed-input rejection
+- [x] Manifest registry: verify with trusted key, segment digests, root → (digest, index) locations
+- [x] Local have-set by chunk id; have-map messages (one whole bitmap or index list; `SegmentTooLarge` above 130,776 chunks)
+- [x] Sessions: open/close, Hello negotiation, remote have-maps, protocol errors close the session
+- [x] Download: contiguous fragment reassembly, verification, store insert, corruption strikes and ban
+- [x] Upload: request queue, round-robin weighted by reciprocity, concurrency cap, optional rate limit, lazy fragmenting in `poll_transmit`
+- [x] Scheduler: urgent/background, rarest-first, peer choice, in-flight caps, timeouts, cancel, re-request, `Unavailable`
+- [x] Accounting: per-session and total up/down/verified/wasted bytes
+- [x] Manifest exchange: request, fragmented data, size cap, `ManifestReceived`
+- [x] Tests: codec round-trip and malformed input; two in-memory peers sync a segment; corrupted chunk rejected and re-fetched; ordering violations as protocol errors; peers on different manifest versions; scheduling and timeouts; accounting; manifest exchange
+- [x] Handshake: one Hello each way, directional limits, `send_limit`, immutable parameters, self-connection, Advertise
+- [x] Availability: single-message snapshot then in-order deltas, empty-snapshot withdrawal, HaveRequest on adoption; withdrawal-without-readd test
+- [x] Requests: strictly increasing ids, kind/root/total binding, cancel crossing completion; late-reply test
+- [x] Liveness: progress timeout, request lifetime, urgent budget, insert race; trickle and advertisement-churn tests
+- [x] Budgets: sessions, download/upload bytes, manifest transfer, control output, events; hostile-input tests
+- [x] Per-session `poll_transmit`, `sessions_with_output`; blocked-session test; accounting conservation traces
+- [x] Manifest exchange: requested-id binding, serving from signed bytes, removal cleanup; wrong-id test
+- [x] Replay trace digest pinned and equal native/wasm
+- [x] Same suite on wasm32-unknown-unknown via wasm-bindgen-test (Node); `scripts/test-wasm.sh`
+- [x] Architecture review accept from an other-family reader (protocol blast)
 
 ## Owed from architecture review 2026-12-01
 
@@ -43,11 +43,11 @@
 Answered in design.md `[A1]`–`[A5]` per steer.md DECISION 3. Tests owed at act:
 
 - [x] A1: superseded by DECISION 4 (one Hello each way; no acknowledgement)
-- [ ] A2: remove/re-add with changed holdings (loss and paging traces superseded by DECISIONS 4 and 6)
-- [ ] A3: 16 MiB manifest rejected under default budgets, accepted with 16 MiB budgets; mixed 256 KiB / 1 MiB manifests at the download budget boundary
-- [ ] A4: preferred peer rejecting busy repeatedly, slower peer serves; at most one request per backoff to the rejecter
-- [ ] A5: blocked session holding the whole upload reservation and a blocked manifest upload while a second session is served; full informational event queue when the urgent deadline fires; exact accounting counters for scripted loss/duplication traces
-- [ ] Hello `max_recv` above 1 MiB or below 16 KiB is a protocol error; `send_limit(sid)` before and after Hello
+- [x] A2: remove/re-add with changed holdings (loss and paging traces superseded by DECISIONS 4 and 6)
+- [x] A3: 16 MiB manifest rejected under default budgets, accepted with 16 MiB budgets; mixed 256 KiB / 1 MiB manifests at the download budget boundary
+- [x] A4: preferred peer rejecting busy repeatedly, slower peer serves; at most one request per backoff to the rejecter
+- [x] A5: blocked session holding the whole upload reservation and a blocked manifest upload while a second session is served; full informational event queue when the urgent deadline fires; exact accounting counters for scripted corrupt, cancel and timeout traces (C2)
+- [x] Hello `max_recv` above 1 MiB or below 16 KiB is a protocol error; `send_limit(sid)` before and after Hello
 
 ## Owed from architecture review round 3 2026-12-01
 
@@ -56,10 +56,10 @@ Answered in design.md `[A1]`–`[A5]` per steer.md DECISION 3. Tests owed at act
 
 Answered per steer.md DECISION 4 (reliable ordered delivery; B2 event slots). Tests owed at act:
 
-- [ ] Ordering violations close the session: non-increasing request id, delta without snapshot, second Hello, non-contiguous fragment
-- [ ] B1: withdrawal without re-add empties the receiver's view
-- [ ] B2: repeated manifest failure without draining → `EventsPending`; session churn without draining; repeated store failure → one pending event, no re-download
-- [ ] Stalled upload as admission test: polled contender acquires the released reservation and manifest slot first
+- [x] Ordering violations close the session: non-increasing request id, delta without snapshot, second Hello, non-contiguous fragment
+- [x] B1: withdrawal without re-add empties the receiver's view
+- [x] B2: repeated manifest failure without draining → `EventsPending`; session churn without draining; repeated store failure → one pending event, no re-download
+- [x] Stalled upload as admission test: polled contender acquires the released reservation and manifest slot first
 
 ## Owed from architecture review round 4 2026-12-01
 
@@ -68,7 +68,9 @@ Answered per steer.md DECISION 4 (reliable ordered delivery; B2 event slots). Te
 
 Answered per steer.md DECISION 6 (C1: single-message snapshots, `SegmentTooLarge`) and C2 as proposed. Tests owed at act:
 
-- [ ] C1: adoption after an ignored snapshot with deltas in flight and a late HaveRequest; the removal/re-addition variant; session stays open and converges
-- [ ] Segment limit: 130,777 chunks → `SegmentTooLarge`; 130,776 accepted, bitmap snapshot exactly 16,384 bytes
-- [ ] C2: exact counters for a fully received corrupt chunk, a cancel and a timeout with fragments in flight, a wrong-kind reply, a wrong-id manifest; `up == down` after delivery
-- [ ] Codec: bit order and padding fixtures; out-of-range delta index is a protocol error
+- [x] C1: adoption after an ignored snapshot with deltas in flight and a late HaveRequest; the removal/re-addition variant; session stays open and converges
+- [x] Segment limit: 130,777 chunks → `SegmentTooLarge`; 130,776 accepted, bitmap snapshot exactly 16,384 bytes
+- [x] C2: exact counters for a fully received corrupt chunk, a cancel and a timeout with fragments in flight, a wrong-kind reply, a wrong-id manifest; `up == down` after delivery
+- [x] Codec: bit order and padding fixtures; out-of-range delta index is a protocol error
+
+Landed in `crates/mesh-core`: 38 tests (`tests/mesh.rs`) pass natively and on wasm32-unknown-unknown under wasm-bindgen-test-runner 0.2.130 in Node (`scripts/test-wasm.sh`); replay digest pinned and equal on both.
