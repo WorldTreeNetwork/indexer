@@ -18,6 +18,7 @@ Rust workspace, `members = ["crates/*"]`, toolchain pinned to 1.95.0 with
 | Crate | Role | Living spec |
 |---|---|---|
 | `crates/index-format` | Wasm-safe index format: segments, chunks, signed manifest, sparse lookups, torrent layout. No filesystem, network, threads or randomness in default features. | `openspec/specs/index-format/spec.md` |
+| `crates/index-server` | The one server binary (axum 0.8 + tokio). Owns the data directory (`<data>/manifest.ixsm` installed last by atomic rename, `<data>/segments/s{seq:020}.seg` packs, `<data>/.publish.lock` held by every publisher through `store::Publisher`), serves `/manifest`, `/chunks/{root}`, `/v1/items`, `/v1/infohash`, `/healthz`, and hot-swaps manifests. Each protocol plugs in as a `routes()` module merged in `app::router` or a listener spawned in `app::start`. | `openspec/specs/serve-http/spec.md` |
 
 ## ADR-001: index format
 
@@ -90,3 +91,14 @@ length. (d) serde/postcard: format would hinge on a crate's encoding.
 segment with external-sort scratch in the core: needs filesystem or GBs of
 RAM in the builder; bounded segments get the same lookups with a few more
 directory reads.
+
+## Data directory: one enforced publisher
+
+Folded 2026-12-02 from `add-serve-http` (no ADR; detail in
+`openspec/changes/archive/2026-12-02-add-serve-http/design.md`).
+Orchestrator DECISION 2: concurrent manifest publication is prevented by an
+exclusive lock on `<data>/.publish.lock`, not by a documented single-writer
+rule. The only supported writer is `index_server::store::Publisher`; install
+refuses a manifest that is not newer and packs that are missing or the wrong
+length. Old packs are never garbage-collected yet (follow-up `indexer-4m3`).
+Undo: drop the lock in a later change; no data-format impact.
