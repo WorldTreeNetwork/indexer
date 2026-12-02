@@ -21,6 +21,7 @@ Rust workspace, `members = ["crates/*"]`, toolchain pinned to 1.95.0 with
 | `crates/index-server` | The one server binary (axum 0.8 + tokio). Owns the data directory (`<data>/manifest.ixsm` installed last by atomic rename, `<data>/segments/s{seq:020}.seg` packs, `<data>/.publish.lock` held by every publisher through `store::Publisher`), serves `/manifest`, `/chunks/{root}`, `/v1/items`, `/v1/infohash`, `/healthz`, and hot-swaps manifests. Each protocol plugs in as a `routes()` module merged in `app::router` or a listener spawned in `app::start`. | `openspec/specs/serve-http/spec.md` |
 | `crates/index-server` (`torznab`) | `GET /api` Torznab (caps, search and its typed variants), magnets from configured trackers, bounded pack reads per search. | `openspec/specs/serve-torznab/spec.md` |
 | `crates/mesh-core` | Sans-IO mesh protocol state machine (wire v1, types 0x01 to 0x0B), wasm-safe, tested natively and on wasm32 under Node. | `openspec/specs/mesh-core/spec.md` |
+| `crates/index-server` (`tracker`) | HTTP `/announce` and `/scrape` on the HTTP listener, UDP tracker on `--tracker-udp`; membership in the index checked off the hot path; up to 16 extra registered infohashes. | `openspec/specs/serve-tracker/spec.md` |
 
 ## ADR-001: index format
 
@@ -178,7 +179,7 @@ version).
 
 **Consequences.**
 
-- Mesh-transport is a thin adapter; its obligations are listed below.
+- Mesh-transport is a thin adapter; its obligations are listed in the archived design.md (section after this ADR).
 - Whole-chunk verification identifies a corrupt sender exactly, because one
   chunk comes from one request to one session.
 - A sparse browser's availability costs a few hundred bytes; a full peer's
@@ -200,3 +201,13 @@ version).
   machinery dead weight (DECISION 4).
 - (e) A `rand` or clock dependency: breaks determinism and wasm portability.
 - (f) Async storage traits: forces an executor into the core.
+
+## Tracker peer model
+
+Folded 2026-12-02 from `add-serve-tracker` (no ADR; recorded in that
+change's `steer.md`). Orchestrator DECISION 7: a peer entry is one endpoint
+(announce source IP plus announced port); `ip=` and `ipv6=` are ignored;
+entries expire individually; a response omits every entry carrying the
+announcer's peer_id; scrape is read-only (no swarm creation, no membership
+lookup, no mutation); the generation is the loaded snapshot's sequence, with
+no side counter. Undo: a later change adding BEP 7 dual-address announces.
