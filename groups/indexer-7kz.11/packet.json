@@ -1,0 +1,83 @@
+{
+  "schema_version": "1.0",
+  "id": "pkt-indexer-7kz.11-load-followup",
+  "node_id": "indexer-7kz.11",
+  "capability": "load-harness",
+  "role": "builder",
+  "requester": {
+    "id": "agt-grok-builder-load-harness",
+    "kind": "model",
+    "harness": "grok",
+    "signing": {
+      "mode": "stand-in",
+      "stand_in_id": "agt-grok-builder-load-harness"
+    }
+  },
+  "assignee": {
+    "id": "agt-grok-builder-load-harness",
+    "kind": "model",
+    "harness": "grok",
+    "signing": {
+      "mode": "stand-in",
+      "stand_in_id": "agt-grok-builder-load-harness"
+    }
+  },
+  "goal": "Explain the counting-run abuse-udp-bad miss with the server's reply, repeat the default load run, and add a no-pass/fail capacity sweep. Leave the committed thresholds and the first counting result unchanged.",
+  "anchors": [
+    {
+      "symbol": "crates/index-load/src/abuse.rs",
+      "invariant": "udp-bad must say which probe failed and the server reply; RSS bounds stay 64 MiB and 128 MiB"
+    },
+    {
+      "symbol": "docs/load/thresholds.md",
+      "invariant": "Committed bars and sentences stay byte-for-byte; a miss is not tuned away"
+    },
+    {
+      "symbol": "docs/load/result.json",
+      "invariant": "The first counting run stays the historical record, including abuse-udp-bad"
+    },
+    {
+      "symbol": "crates/index-server/src/tracker/membership.rs",
+      "invariant": "Cold announces take a membership token at 32 per second; an empty bucket returns retry later and does not change the table"
+    }
+  ],
+  "acceptance": {
+    "kind": "command",
+    "command": "cargo test -p index-load && cargo clippy -p index-load --all-targets -- -D warnings"
+  },
+  "out_of_scope": [
+    {
+      "item": "Editing the server, the format, the crawler, or mesh crates"
+    },
+    {
+      "item": "Changing a committed threshold or rewriting the first counting result"
+    },
+    {
+      "item": "The 129,357,278-record index and the 20,000,000-record setting"
+    }
+  ],
+  "constraints": {
+    "permission": "write",
+    "paths": [
+      "crates/index-load",
+      "docs/load",
+      "groups/indexer-7kz.11"
+    ],
+    "do_not": [
+      "push",
+      "fold",
+      "edit crates/index-server",
+      "edit crates/index-format",
+      "edit crates/index-crawler",
+      "edit crates/mesh-core",
+      "edit crates/mesh-transport",
+      "edit Cargo.lock",
+      "contact anything beyond loopback",
+      "loosen a threshold after the counting run",
+      "overwrite docs/load/result.json or docs/load/report.md",
+      "build the 129357278-record index"
+    ]
+  },
+  "load_class": "intention-critical",
+  "rigor": "brief"
+}

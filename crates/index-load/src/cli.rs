@@ -47,4 +47,10 @@ pub struct Args {
     pub abuse_udp: usize,
     #[arg(long, default_value_t = plan::ABUSE_HOLD_SECS)]
     pub abuse_hold_secs: u64,
+    /// Capacity sweep. No pass/fail. Writes sweep.json and sweep.md, not the counting report.
+    #[arg(long)]
+    pub sweep: bool,
+    /// Seconds each sweep step is scheduled for.
+    #[arg(long, default_value_t = 4)]
+    pub sweep_window_secs: u64,
 }

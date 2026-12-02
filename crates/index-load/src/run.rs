@@ -31,7 +31,16 @@ pub fn execute(args: &Args) -> Result<u8> {
     if same_path(&args.data, &args.out_dir) {
         bail!("data and out-dir must be different directories");
     }
+    if args.sweep && args.sweep_window_secs == 0 {
+        bail!("sweep window must be at least 1 second");
+    }
     procinfo::require_pin_room()?;
+    if !args.sweep && args.out_dir.join("result.json").exists() {
+        bail!(
+            "refusing to overwrite {} (the counting result stays; pass a new --out-dir)",
+            args.out_dir.join("result.json").display()
+        );
+    }
 
     let catalog = Arc::new(generate::build(args)?);
     let mut server = Server::spawn(&args.server, &args.data, &catalog, args.http, args.udp)?;
@@ -45,6 +54,19 @@ pub fn execute(args: &Args) -> Result<u8> {
         .enable_all()
         .build()
         .context("starting the generator runtime")?;
+    if args.sweep {
+        let sweep = rt.block_on(crate::sweep::run(
+            args,
+            Arc::clone(&catalog),
+            pid,
+            &log_path,
+        ));
+        let died = server.exited();
+        server.shutdown();
+        let code = crate::sweep::write(args, &catalog, &sweep, died)?;
+        eprintln!("index-load: sweep written (exit {code})");
+        return Ok(code);
+    }
     let mut output = rt.block_on(measure(args, Arc::clone(&catalog), pid, &log_path));
     let died = server.exited();
     server.shutdown();
@@ -215,7 +237,7 @@ fn stop(msg: String) -> RunOutput {
     }
 }
 
-async fn wait_ready(ctx: &Ctx, seq: u64, pid: u32, log_path: &Path) -> Result<()> {
+pub(crate) async fn wait_ready(ctx: &Ctx, seq: u64, pid: u32, log_path: &Path) -> Result<()> {
     // `/healthz` answers 200 with the sequence in its body. The sequence header
     // is on `/manifest`, which is what a reload watches.
     let deadline = tokio::time::Instant::now() + Duration::from_secs(20);
@@ -289,7 +311,15 @@ async fn drive_one(
     let gen_before =
         procinfo::sample(self_pid).context("sampling the generator before the scenario")?;
     let started = Instant::now();
-    let driven = drive::drive(ctx, scenario.id, scenario.offered_rps, window_secs, reload).await?;
+    let driven = drive::drive(
+        ctx,
+        scenario.id,
+        scenario.offered_rps,
+        window_secs,
+        reload,
+        None,
+    )
+    .await?;
     let wall = started.elapsed();
     let server_after = procinfo::sample(pid).context("sampling the server after the scenario")?;
     let gen_after =
@@ -354,6 +384,38 @@ impl Drop for RssWatch {
             let _ = handle.join();
         }
     }
+}
+
+pub(crate) struct TimedDrive {
+    pub driven: DriveOut,
+    pub server_cores: f64,
+    pub generator_cores: f64,
+}
+
+pub(crate) async fn time_drive(
+    ctx: &Ctx,
+    id: &str,
+    offered: u64,
+    window_secs: u64,
+    pid: u32,
+    reload: Option<ReloadSpec>,
+    issue_limit: Option<Duration>,
+) -> Result<TimedDrive> {
+    let clk = procinfo::clock_ticks();
+    let self_pid = process::id();
+    let server_before = procinfo::sample(pid).context("sampling the server before the step")?;
+    let gen_before =
+        procinfo::sample(self_pid).context("sampling the generator before the step")?;
+    let started = Instant::now();
+    let driven = drive::drive(ctx, id, offered, window_secs, reload, issue_limit).await?;
+    let wall = started.elapsed();
+    let server_after = procinfo::sample(pid).context("sampling the server after the step")?;
+    let gen_after = procinfo::sample(self_pid).context("sampling the generator after the step")?;
+    Ok(TimedDrive {
+        driven,
+        server_cores: cores_between(&server_before, &server_after, wall, clk),
+        generator_cores: cores_between(&gen_before, &gen_after, wall, clk),
+    })
 }
 
 pub(crate) fn judge(
@@ -507,6 +569,7 @@ mod tests {
             samples,
             notes: Vec::new(),
             reload,
+            truncated: false,
         }
     }
 

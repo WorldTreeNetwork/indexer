@@ -14,6 +14,7 @@ mod report;
 mod run;
 mod server;
 mod stats;
+mod sweep;
 
 pub use cli::Args;
 pub use run::execute;

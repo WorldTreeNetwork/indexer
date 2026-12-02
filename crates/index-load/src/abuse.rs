@@ -90,13 +90,25 @@ where
     };
     let body_result = tokio::task::spawn_blocking(body).await;
     let after = procinfo::sample(pid).ok();
-    let good = drive::probe_item(ctx, 0).await && (!udp_probe || drive::probe_udp(ctx, 0).await);
+    let item = drive::probe_item(ctx, 0).await;
+    let udp = if udp_probe {
+        Some(drive::probe_udp(ctx, 0).await)
+    } else {
+        None
+    };
+    let good = item.ok && udp.as_ref().is_none_or(|probe| probe.ok);
+    let probe_note = if good {
+        None
+    } else {
+        Some(probe_detail(&item, udp.as_ref()))
+    };
     finish(
         id,
         bound,
         before,
         after,
         good,
+        probe_note,
         body_result.ok().and_then(|r| r.err()),
     )
 }
@@ -108,33 +120,61 @@ async fn flood_case(ctx: &Ctx, pid: u32, n: usize) -> Case {
     };
     let flood = drive::flood_unknown(ctx, n as u64).await;
     let after = procinfo::sample(pid).ok();
-    let good = drive::probe_item(ctx, 0).await;
+    let item = drive::probe_item(ctx, 0).await;
+    let probe_note = if item.ok {
+        None
+    } else {
+        Some(format!("item probe failed: {}", item.detail))
+    };
     finish(
         "flood",
         plan::ABUSE_RSS_CONN_KIB,
         before,
         after,
-        good,
+        item.ok,
+        probe_note,
         flood.err(),
     )
 }
 
 async fn udp_case(ctx: &Ctx, pid: u32, dest: SocketAddr, n: usize) -> Case {
+    // Hash 0 is cold after the mixed reload, and the unknown-hash flood just
+    // emptied the 32/s membership bucket. Admitting it first, tolerating
+    // `retry later` for one refill, makes the post-packet announce a hot-path
+    // request. The bad packets themselves are what the case is about.
+    let admitted = drive::admit_udp(ctx, 0).await;
     let before = match procinfo::sample(pid) {
         Ok(s) => s,
         Err(err) => return fail("udp-bad", plan::ABUSE_RSS_SMALL_KIB, &err.to_string()),
     };
     let sent = drive::bad_connection_ids(dest, n).await;
     let after = procinfo::sample(pid).ok();
-    let good = drive::probe_item(ctx, 0).await && drive::probe_udp(ctx, 0).await;
+    let item = drive::probe_item(ctx, 0).await;
+    let udp = drive::probe_udp(ctx, 0).await;
+    let good = admitted.is_ok() && item.ok && udp.ok;
+    let admit = match admitted {
+        Ok(detail) => detail,
+        Err(detail) => format!("FAILED {detail}"),
+    };
     finish(
         "udp-bad",
         plan::ABUSE_RSS_SMALL_KIB,
         before,
         after,
         good,
+        Some(format!(
+            "admit: {admit}; item: {}; udp: {}",
+            item.detail, udp.detail
+        )),
         sent.err(),
     )
+}
+
+fn probe_detail(item: &drive::ProbeReply, udp: Option<&drive::ProbeReply>) -> String {
+    match udp {
+        Some(udp) => format!("item: {}; udp: {}", item.detail, udp.detail),
+        None => format!("item probe failed: {}", item.detail),
+    }
 }
 
 fn finish(
@@ -143,6 +183,7 @@ fn finish(
     before: Sample,
     after: Option<Sample>,
     good: bool,
+    probe_note: Option<String>,
     err: Option<anyhow::Error>,
 ) -> Case {
     let Some(after) = after else {
@@ -156,7 +197,9 @@ fn finish(
     if let Some(err) = &err {
         notes.push(format!("setup: {err}"));
     }
-    if !good {
+    if let Some(note) = probe_note {
+        notes.push(note);
+    } else if !good {
         notes.push("good request failed afterwards".into());
     }
     if growth > bound {

@@ -58,6 +58,14 @@ pub struct DriveOut {
     pub samples: Vec<Sample>,
     pub notes: Vec<String>,
     pub reload: Option<ReloadMark>,
+    /// True when issuing stopped at the overrun deadline with slots left.
+    pub truncated: bool,
+}
+
+/// What one probe saw. `detail` is the status line or the server's reply.
+pub struct ProbeReply {
+    pub ok: bool,
+    pub detail: String,
 }
 
 #[derive(Clone)]
@@ -155,6 +163,7 @@ pub async fn drive(
     offered: u64,
     window_secs: u64,
     reload: Option<ReloadSpec>,
+    issue_limit: Option<Duration>,
 ) -> Result<DriveOut> {
     let n = offered
         .checked_mul(window_secs)
@@ -173,12 +182,15 @@ pub async fn drive(
         let ctx = ctx.clone();
         let next = Arc::clone(&next);
         let id = id.to_string();
-        tasks.spawn(async move { worker(ctx, id, n, offered, t0, next).await });
+        let limit = issue_limit;
+        tasks.spawn(async move { worker(ctx, id, n, offered, t0, next, limit).await });
     }
     let mut samples = Vec::new();
     let mut notes = Vec::new();
+    let mut truncated = false;
     while let Some(joined) = tasks.join_next().await {
-        let (local, local_notes) = joined.context("load worker panicked")?;
+        let (local, local_notes, local_truncated) = joined.context("load worker panicked")?;
+        truncated |= local_truncated;
         samples.extend(local);
         for note in local_notes {
             if notes.len() >= 5 {
@@ -197,6 +209,7 @@ pub async fn drive(
         samples,
         notes,
         reload,
+        truncated,
     })
 }
 
@@ -207,12 +220,24 @@ async fn worker(
     offered: u64,
     t0: Instant,
     next: Arc<AtomicU64>,
-) -> (Vec<Sample>, Vec<String>) {
+    issue_limit: Option<Duration>,
+) -> (Vec<Sample>, Vec<String>, bool) {
     let mut samples = Vec::new();
     let mut notes = Vec::new();
+    let mut truncated = false;
     loop {
         let i = next.fetch_add(1, Ordering::Relaxed);
         if i >= n {
+            break;
+        }
+        // A sweep step that has already fallen behind must not issue the
+        // rest of the backlog. Each of those slots would otherwise sit in a
+        // 5 s timeout. Counting runs pass no limit and issue every slot.
+        if issue_limit.is_some_and(|limit| t0.elapsed() > limit) {
+            truncated = true;
+            if notes.len() < 5 {
+                notes.push("stopped issuing after the overrun deadline".into());
+            }
             break;
         }
         let due = t0 + Duration::from_secs_f64(i as f64 / offered as f64);
@@ -244,7 +269,7 @@ async fn worker(
             outcome,
         });
     }
-    (samples, notes)
+    (samples, notes, truncated)
 }
 
 fn micros(t0: Instant, t: Instant) -> u64 {
@@ -300,21 +325,61 @@ pub async fn announce_http(ctx: &Ctx, hash: &[u8; 20], started: bool) -> (Outcom
     }
 }
 
-pub async fn probe_item(ctx: &Ctx, index: u64) -> bool {
+pub async fn probe_item(ctx: &Ctx, index: u64) -> ProbeReply {
     let id = catalog::identifier(index);
     let url = format!("{}/v1/items/{id}", ctx.base);
     match ctx.http.get(url).send().await {
         Ok(resp) => {
             let status = resp.status().as_u16();
             let body = resp.bytes().await.unwrap_or_default();
-            status == 200 && body.windows(id.len()).any(|w| w == id.as_bytes())
+            let ok = status == 200 && body.windows(id.len()).any(|w| w == id.as_bytes());
+            let snippet: String = String::from_utf8_lossy(&body).chars().take(60).collect();
+            ProbeReply {
+                ok,
+                detail: format!("status {status} body {snippet:?}"),
+            }
         }
-        Err(_) => false,
+        Err(err) => ProbeReply {
+            ok: false,
+            detail: format!("transport: {err}"),
+        },
     }
 }
 
-pub async fn probe_udp(ctx: &Ctx, index: u64) -> bool {
-    udp_announce(ctx, &catalog::infohash(index), 0).await.0 == Outcome::Ok
+pub async fn probe_udp(ctx: &Ctx, index: u64) -> ProbeReply {
+    let (outcome, note) = udp_announce(ctx, &catalog::infohash(index), 0).await;
+    ProbeReply {
+        ok: outcome == Outcome::Ok,
+        detail: describe_udp(outcome, note),
+    }
+}
+
+/// Admit `index` on the UDP hot path. `retry later` is the membership bucket
+/// refilling, so it is retried for one refill. Any other reply fails at once.
+pub async fn admit_udp(ctx: &Ctx, index: u64) -> Result<String, String> {
+    let hash = catalog::infohash(index);
+    let deadline = tokio::time::Instant::now() + Duration::from_millis(2_500);
+    let mut tries = 0u32;
+    loop {
+        tries += 1;
+        let (outcome, note) = udp_announce(ctx, &hash, 0).await;
+        let detail = describe_udp(outcome, note);
+        if outcome == Outcome::Ok {
+            return Ok(format!("{detail} on try {tries}"));
+        }
+        if outcome != Outcome::RetryLater || tokio::time::Instant::now() >= deadline {
+            return Err(format!("{detail} on try {tries}"));
+        }
+        tokio::time::sleep(Duration::from_millis(200)).await;
+    }
+}
+
+pub fn describe_udp(outcome: Outcome, note: Option<String>) -> String {
+    note.unwrap_or_else(|| match outcome {
+        Outcome::Ok => "action 1".into(),
+        Outcome::RetryLater => "retry later".into(),
+        Outcome::Err => "udp error".into(),
+    })
 }
 
 async fn issue(ctx: &Ctx, kind: Kind, slot: u64) -> (Outcome, Option<String>) {
@@ -534,13 +599,33 @@ async fn udp_announce(ctx: &Ctx, hash: &[u8; 20], event: u32) -> (Outcome, Optio
         Ok(buf) => buf,
         Err(err) => return (Outcome::Err, Some(format!("udp announce: {err}"))),
     };
-    match udp_action(&reply) {
+    classify_udp_reply(&reply)
+}
+
+/// Action 3 keeps the server's text, including `retry later` and
+/// `Connection ID missmatch`.
+pub fn classify_udp_reply(reply: &[u8]) -> (Outcome, Option<String>) {
+    match udp_action(reply) {
         Some(1) => (Outcome::Ok, None),
-        Some(3) if reply.windows(11).any(|w| w == b"retry later") => {
-            (Outcome::RetryLater, Some("udp retry later".into()))
+        Some(3) => {
+            let msg: String = String::from_utf8_lossy(&reply[8..])
+                .chars()
+                .take(80)
+                .collect();
+            if msg.contains("retry later") {
+                (Outcome::RetryLater, Some(format!("action 3: {msg}")))
+            } else {
+                (Outcome::Err, Some(format!("action 3: {msg}")))
+            }
         }
-        Some(action) => (Outcome::Err, Some(format!("udp action {action}"))),
-        None => (Outcome::Err, Some("udp short reply".into())),
+        Some(action) => (
+            Outcome::Err,
+            Some(format!("action {action} ({} bytes)", reply.len())),
+        ),
+        None => (
+            Outcome::Err,
+            Some(format!("short reply ({} bytes)", reply.len())),
+        ),
     }
 }
 
@@ -713,6 +798,36 @@ mod tests {
         assert_eq!(&packet[..8], &MAGIC.to_be_bytes());
         assert_eq!(&packet[8..12], &0u32.to_be_bytes());
         assert_eq!(&packet[12..16], &7u32.to_be_bytes());
+    }
+
+    #[test]
+    fn udp_reply_keeps_the_server_text() {
+        let peers = {
+            let mut v = vec![0, 0, 0, 1, 0, 0, 0, 9];
+            v.extend_from_slice(&[0; 12]);
+            v
+        };
+        assert_eq!(classify_udp_reply(&peers).0, Outcome::Ok);
+        let later = error_reply("retry later");
+        assert_eq!(
+            classify_udp_reply(&later),
+            (Outcome::RetryLater, Some("action 3: retry later".into()))
+        );
+        let mismatch = error_reply("Connection ID missmatch");
+        assert_eq!(
+            classify_udp_reply(&mismatch),
+            (
+                Outcome::Err,
+                Some("action 3: Connection ID missmatch".into())
+            )
+        );
+        assert!(classify_udp_reply(&[0, 0, 0]).1.unwrap().contains("short"));
+    }
+
+    fn error_reply(msg: &str) -> Vec<u8> {
+        let mut v = vec![0, 0, 0, 3, 0, 0, 0, 1];
+        v.extend_from_slice(msg.as_bytes());
+        v
     }
 
     #[test]
