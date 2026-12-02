@@ -83,6 +83,13 @@ pub(crate) struct Gates {
     source_cap: usize,
     sources: HashMap<SourceKey, Bucket>,
     overflow: Bucket,
+    /// `u64::MAX` means no sweep has run. The next full-map insert of a new
+    /// key may walk the map, and then not again for 1000 ms.
+    last_reclaim_ms: u64,
+    #[cfg(test)]
+    reclaim_sweeps: u64,
+    #[cfg(test)]
+    reclaim_visits: usize,
 }
 
 impl Gates {
@@ -107,6 +114,11 @@ impl Gates {
             source_cap,
             sources: HashMap::new(),
             overflow: Bucket::new(per_source),
+            last_reclaim_ms: u64::MAX,
+            #[cfg(test)]
+            reclaim_sweeps: 0,
+            #[cfg(test)]
+            reclaim_visits: 0,
         }
     }
 
@@ -125,6 +137,12 @@ impl Gates {
             return None;
         }
         let key = SourceKey::from_ip(source);
+        // A remembered key keeps its deficit. A new key at a full map reclaims
+        // idle entries before overflow is chosen, so the answer is not the
+        // pre-sweep length.
+        if !self.sources.contains_key(&key) && self.sources.len() >= self.source_cap {
+            self.reclaim_if_due(now_ms);
+        }
         if !self.source_available(&key, now_ms) {
             return None;
         }
@@ -166,6 +184,28 @@ impl Gates {
         }
         self.overflow.try_take(1, now)
     }
+
+    /// At most one walk of at most `source_cap` entries per 1000 ms. Only a
+    /// new key that finds the map already at the cap reaches here. Entries
+    /// with no deficit (`available == capacity`) match a fresh bucket, so
+    /// dropping them does not change this admission. The timestamp is stored
+    /// even when every entry still holds a deficit, and the walk takes no
+    /// token and no permit.
+    fn reclaim_if_due(&mut self, now: u64) {
+        let due =
+            self.last_reclaim_ms == u64::MAX || now.saturating_sub(self.last_reclaim_ms) >= 1000;
+        if !due {
+            return;
+        }
+        debug_assert!(self.sources.len() <= self.source_cap);
+        #[cfg(test)]
+        {
+            self.reclaim_sweeps = self.reclaim_sweeps.saturating_add(1);
+            self.reclaim_visits = self.reclaim_visits.saturating_add(self.sources.len());
+        }
+        self.sources.retain(|_, bucket| bucket.has_deficit(now));
+        self.last_reclaim_ms = now;
+    }
 }
 
 struct Bucket {
@@ -184,6 +224,13 @@ impl Bucket {
             tokens: capacity,
             last_refill_ms: u64::MAX,
         }
+    }
+
+    /// A window that has elapsed is full, same as a bucket that has not started.
+    /// The stored `tokens` stay stale until the next take, so the deficit is
+    /// this comparison, not the raw field.
+    fn has_deficit(&self, now: u64) -> bool {
+        self.available(now) < self.capacity
     }
 
     fn available(&self, now: u64) -> u32 {
@@ -312,7 +359,7 @@ mod tests {
     }
 
     #[test]
-    fn overflow_stays_shared_across_a_refill() {
+    fn overflow_is_shared_while_remembered_sources_hold_a_deficit() {
         let now = 5_000_000u64;
         let mut gates = Gates::new(100, 20, 1, 16, 1);
         let remembered = ip4(1);
@@ -322,11 +369,164 @@ mod tests {
         assert!(gates.try_lookup(now, overflow_c).is_some());
         assert!(gates.try_lookup(now, overflow_d).is_none());
         assert_eq!(gates.sources.len(), 1);
-        let later = now + 1000;
-        assert!(gates.try_lookup(later, overflow_c).is_some());
-        assert!(gates.try_lookup(later, overflow_d).is_none());
-        assert!(gates.try_lookup(later, remembered).is_some());
+        // Still inside the window. The deficit entry stays, so C and D share
+        // one empty overflow bucket and the remembered source is not refilled.
+        let inside = now + 999;
+        assert!(gates.try_lookup(inside, remembered).is_none());
+        assert!(gates.try_lookup(inside, overflow_c).is_none());
+        assert!(gates.try_lookup(inside, overflow_d).is_none());
         assert_eq!(gates.sources.len(), 1);
+        assert!(gates.sources.contains_key(&SourceKey::from_ip(remembered)));
+    }
+
+    #[test]
+    fn a_refilled_cap_gives_each_new_source_its_own_bucket() {
+        let now = 5_000_000u64;
+        let mut gates = Gates::new(100, 100, 4, 32, 2);
+        assert!(gates.try_lookup(now, ip4(1)).is_some());
+        assert!(gates.try_lookup(now, ip4(2)).is_some());
+        assert_eq!(gates.sources.len(), 2);
+        let later = now + 1000;
+        for n in 0..4 {
+            assert!(
+                gates.try_lookup(later, ip4(3)).is_some(),
+                "C take {n} is its own bucket"
+            );
+            assert!(gates.sources.len() <= 2);
+        }
+        assert!(
+            gates.try_lookup(later, ip4(3)).is_none(),
+            "C is over its own rate"
+        );
+        assert!(
+            gates.try_lookup(later, ip4(4)).is_some(),
+            "D is not starved by C's flood"
+        );
+        assert!(gates.sources.contains_key(&SourceKey::from_ip(ip4(3))));
+        assert!(gates.sources.contains_key(&SourceKey::from_ip(ip4(4))));
+        assert!(!gates.sources.contains_key(&SourceKey::from_ip(ip4(1))));
+        assert_eq!(gates.sources.len(), 2);
+    }
+
+    #[test]
+    fn eviction_inside_one_window_does_not_grant_a_new_burst() {
+        let t0 = 5_000_000u64;
+        let mut gates = Gates::new(100, 100, 4, 16, 1);
+        assert!(gates.try_lookup(t0, ip4(1)).is_some());
+        // 100 ms later A still holds a partial deficit (3 of 4). A sweep that
+        // evicted A would mint a fresh 4, so a fourth further take would pass.
+        assert!(gates.try_lookup(t0 + 100, ip4(2)).is_some());
+        assert_eq!(gates.sources.len(), 1);
+        assert!(gates.sources.contains_key(&SourceKey::from_ip(ip4(1))));
+        assert!(gates.try_lookup(t0 + 100, ip4(1)).is_some());
+        assert!(gates.try_lookup(t0 + 100, ip4(1)).is_some());
+        assert!(gates.try_lookup(t0 + 100, ip4(1)).is_some());
+        assert!(
+            gates.try_lookup(t0 + 100, ip4(1)).is_none(),
+            "eviction would have restored a full bucket"
+        );
+        // The anchor stayed at t0, so the next refill is t0+1000, not t0+1100.
+        assert!(gates.try_lookup(t0 + 1000, ip4(1)).is_some());
+    }
+
+    #[test]
+    fn an_empty_source_is_not_refilled_by_a_sweep() {
+        let now = 5_000_000u64;
+        let mut gates = Gates::new(100, 100, 1, 16, 1);
+        assert!(gates.try_lookup(now, ip4(1)).is_some());
+        assert!(gates.try_lookup(now, ip4(2)).is_some());
+        assert!(
+            gates.try_lookup(now, ip4(1)).is_none(),
+            "a swept empty bucket would grant a fresh token"
+        );
+        assert_eq!(gates.sources.len(), 1);
+        assert!(gates.sources.contains_key(&SourceKey::from_ip(ip4(1))));
+    }
+
+    #[test]
+    fn source_map_never_exceeds_the_cap() {
+        let now = 5_000_000u64;
+        let cap = 3usize;
+        let mut gates = Gates::new(100, 200, 1, 64, cap);
+        for i in 1..=30u8 {
+            let _ = gates.try_lookup(now, ip4(i));
+            assert!(gates.sources.len() <= cap);
+        }
+        assert_eq!(gates.sources.len(), cap);
+        let later = now + 1000;
+        for i in 1..=60u8 {
+            let _ = gates.try_lookup(later, ip4(i));
+            assert!(gates.sources.len() <= cap);
+        }
+        assert_eq!(gates.sources.len(), cap);
+    }
+
+    #[test]
+    fn reclaim_sweeps_at_most_once_per_window() {
+        let now = 5_000_000u64;
+        let cap = 2usize;
+        let mut gates = Gates::new(100, 100, 1, 64, cap);
+        assert!(gates.try_lookup(now, ip4(1)).is_some());
+        assert!(gates.try_lookup(now, ip4(2)).is_some());
+        assert_eq!(gates.reclaim_sweeps, 0, "a map under the cap is not walked");
+
+        let global_after_fill = gates.membership.available(now);
+        assert!(gates.try_lookup(now, ip4(3)).is_some());
+        assert_eq!(gates.reclaim_sweeps, 1);
+        assert_eq!(gates.reclaim_visits, cap);
+        assert!(gates.reclaim_visits <= cap);
+
+        // A sweep that freed nothing still records its timestamp.
+        assert!(gates.try_lookup(now, ip4(4)).is_none());
+        assert_eq!(gates.reclaim_sweeps, 1);
+        assert_eq!(gates.reclaim_visits, cap);
+        assert_eq!(
+            gates.membership.available(now),
+            global_after_fill - 1,
+            "the refused announce and the sweep spent no global token"
+        );
+
+        assert!(gates.try_lookup(now + 999, ip4(5)).is_none());
+        assert_eq!(gates.reclaim_sweeps, 1);
+        assert_eq!(gates.reclaim_visits, cap);
+
+        let before = gates.reclaim_visits;
+        assert!(gates.try_lookup(now + 1000, ip4(5)).is_some());
+        assert_eq!(gates.reclaim_sweeps, 2);
+        assert!(gates.reclaim_visits - before <= cap);
+        assert_eq!(gates.reclaim_visits - before, cap);
+        assert!(gates.sources.contains_key(&SourceKey::from_ip(ip4(5))));
+        assert!(gates.sources.len() <= cap);
+    }
+
+    #[test]
+    fn a_source_that_refills_after_a_sweep_waits_until_the_next_sweep() {
+        let t0 = 5_000_000u64;
+        let mut gates = Gates::new(100, 100, 1, 16, 2);
+        assert!(gates.try_lookup(t0, ip4(1)).is_some());
+        assert!(gates.try_lookup(t0, ip4(2)).is_some());
+        // First sweep is in the middle of the window. Both still hold a deficit.
+        assert!(gates.try_lookup(t0 + 100, ip4(3)).is_some());
+        assert_eq!(gates.reclaim_sweeps, 1);
+        assert_eq!(gates.sources.len(), 2);
+        let visits = gates.reclaim_visits;
+
+        // Their windows elapse at t0+1000, but the next sweep is not due until
+        // t0+1100. The new source does not take their slots.
+        assert!(gates.try_lookup(t0 + 1000, ip4(4)).is_none());
+        assert_eq!(gates.reclaim_sweeps, 1);
+        assert_eq!(gates.reclaim_visits, visits);
+        assert_eq!(gates.sources.len(), 2);
+        let kept = gates.sources.get(&SourceKey::from_ip(ip4(1))).unwrap();
+        assert!(!kept.has_deficit(t0 + 1000));
+        assert!(!gates.sources.contains_key(&SourceKey::from_ip(ip4(4))));
+
+        assert!(gates.try_lookup(t0 + 1100, ip4(5)).is_some());
+        assert_eq!(gates.reclaim_sweeps, 2);
+        assert!(gates.reclaim_visits - visits <= 2);
+        assert!(gates.sources.contains_key(&SourceKey::from_ip(ip4(5))));
+        assert!(!gates.sources.contains_key(&SourceKey::from_ip(ip4(1))));
+        assert!(gates.sources.len() <= 2);
     }
 
     #[test]

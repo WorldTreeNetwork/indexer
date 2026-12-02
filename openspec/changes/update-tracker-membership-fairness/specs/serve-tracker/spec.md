@@ -47,27 +47,49 @@ bucket is empty, its further announces SHALL NOT take permits. After a
 permit returns, a source that still has a per-source token and a global
 token SHALL be admitted.
 
-A remembered source SHALL stay remembered for the process lifetime. A
-slot SHALL NOT expire and SHALL NOT be reclaimed, including when the
-source goes idle. Ordinary turnover can fill the cap without a flood.
-Once the cap is full, source isolation SHALL end for every source that
-was not remembered: those sources share the overflow bucket for the
-rest of the process. One busy overflow source SHALL be able to empty
-that bucket and make another overflow source's cold announce `retry
-later` across later refill windows, even while the global bucket and a
-remembered source's bucket still have tokens. A remembered source SHALL
-keep drawing its own bucket through those windows. Every client that
-arrives on one socket SHALL share that socket's bucket. That includes
-every client behind one HTTP proxy, including when `trust_forwarded_for`
-stores a different peer address for each of them. Two addresses in one
-IPv6 /64 share a bucket the same way. The promise that one address's
-flood does not refuse another's first mirrored announce applies only
-when the two sockets have distinct membership keys, separate buckets,
-the global bucket and the announce bucket both still have tokens, and
-an in-flight permit is free after the flood's admitted lookups have
-finished. It does not apply to two sockets that share a /64, an
-overflow bucket, or a proxy socket, and it does not apply while every
-permit is held.
+A remembered source holds a deficit when `available(now)` is below the
+bucket capacity. That is the count the next take would spend. Once a
+refill window has elapsed, `available` returns capacity, the same count
+a new bucket returns, and the stored token field is stale until that
+take. A source in that state holds no deficit. Removing it and letting
+the same source return inserts a new bucket that also grants one burst
+of `capacity` on the next take, so the admission decision does not
+change. The next refill of a re-inserted bucket is not earlier than the
+refill the kept bucket would have used. A source that still holds a
+deficit SHALL NOT be removed. Replacing that entry with a new bucket
+would grant `capacity` tokens inside the same window instead of the
+tokens still left.
+
+When the map is at the cap and the source is not remembered, the
+tracker SHALL drop every remembered source that holds no deficit before
+it uses the overflow bucket. That sweep SHALL run at most once per
+refill window, 1000 ms from the previous sweep, and SHALL visit at most
+`membership_source_cap` entries. An announce in the rest of that window
+SHALL NOT walk the map. The sweep does not take a per-source token, a
+global token, or a permit. The number of remembered sources SHALL NOT
+exceed the cap. After the sweep, overflow SHALL be used only when the
+map is still at the cap, which means every remaining source held a
+deficit at that sweep. At the default that is 4096 sources that each
+spent a token inside one refill window. A source whose window elapses
+after the sweep keeps its slot until the next sweep, at most one window
+later. Ordinary turnover SHALL be reclaimed on that sweep. It SHALL NOT
+leave every later source on the overflow bucket until the process exits.
+
+Inside the window where every remembered source holds a deficit, one
+overflow source SHALL be able to empty the shared overflow bucket and
+make another overflow source's cold announce `retry later`, while a
+source that was kept because it still holds a deficit draws its own
+bucket. Every client that arrives on one socket SHALL share that
+socket's bucket. That includes every client behind one HTTP proxy,
+including when `trust_forwarded_for` stores a different peer address
+for each of them. Two addresses in one IPv6 /64 share a bucket the same
+way. The promise that one address's flood does not refuse another's
+first mirrored announce applies only when the two sockets have distinct
+membership keys, separate buckets, the global bucket and the announce
+bucket both still have tokens, and an in-flight permit is free after
+the flood's admitted lookups have finished. It does not apply to two
+sockets that share a /64, an overflow bucket, or a proxy socket, and it
+does not apply while every permit is held.
 
 A dropped HTTP request SHALL NOT abort a lookup that already holds a
 permit, and SHALL NOT let in-flight lookups exceed that cap. A lookup
@@ -124,11 +146,30 @@ it stores SHALL be unchanged by the per-source bucket.
 - AND neither that source's bucket nor the global bucket loses a token
 - AND after the permit is released, with both budgets still holding tokens, that announce is admitted
 
-#### Scenario: overflow stays shared and a remembered source does not
-- GIVEN the source cap is full, two further addresses share the overflow bucket, and one remembered address has its own bucket
-- WHEN one overflow address empties the overflow bucket, a refill window passes, and it empties that bucket again
-- THEN the other overflow address is `retry later` in both windows
-- AND the remembered address is not `retry later` in either window
+#### Scenario: overflow is shared only while remembered sources hold a deficit
+- GIVEN the source cap is full of sources that hold a deficit, and two further addresses are not remembered
+- WHEN those two announce inside that same refill window
+- THEN they share the overflow bucket, so emptying it refuses the other
+- AND a remembered source that still holds tokens is not `retry later`
+
+#### Scenario: a refilled cap gives a new source its own bucket
+- GIVEN the source cap is full and a refill window has passed, so every remembered source holds no deficit
+- WHEN two new addresses each announce a cold infohash, and one of them then announces more unknown infohashes than its per-source rate
+- THEN each new address is remembered with its own bucket
+- AND the second address's first announce is not `retry later` because of the first address's flood
+- AND the number of remembered sources does not exceed the cap
+
+#### Scenario: eviction inside one window does not grant a new burst
+- GIVEN a remembered source has spent part of its bucket and the refill window has not elapsed
+- WHEN the map is at the cap and other new sources arrive
+- THEN that source is not removed
+- AND a further announce from it inside the window cannot take more tokens than it had left
+
+#### Scenario: reclaim sweeps at most once per window
+- GIVEN the map is at the cap
+- WHEN several new sources arrive inside one refill window, and more arrive only after that window
+- THEN the map is walked at most once in the first window, visiting at most `membership_source_cap` entries
+- AND it is walked again only after the window, again visiting at most the cap
 
 #### Scenario: a forwarded header does not mint a bucket
 - GIVEN trust-forwarded-for is on and two announces come from the same socket
@@ -142,7 +183,7 @@ it stores SHALL be unchanged by the per-source bucket.
 - THEN the first two share a bucket and the third does not
 
 #### Scenario: the source map stops at the cap
-- GIVEN `membership_source_cap` is 2
+- GIVEN `membership_source_cap` is 2 and the refill window has not elapsed
 - WHEN four distinct IPv4 addresses each announce an unknown infohash
 - THEN at most two sources are remembered
 - AND the third and fourth share one bucket, so emptying it refuses both

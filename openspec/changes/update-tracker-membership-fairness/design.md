@@ -74,28 +74,66 @@ distributed flood of many addresses can spend the new 256/s instead of
 core even when every lookup is a miss of the measured cost.
 
 ## Memory
+DECISION 8 requires reclaim. The review question was whether this
+rule is correct and whether the sweep is bounded, not whether to reclaim.
+astra-arch-review accepted it in reviews/2026-12-02-advise-r3.md.
+
 Remembered sources live in one map, capped by `membership_source_cap`
-(default 4096). A key seen while the map is full uses one overflow
-bucket at the same per-source rate and is not inserted. The map length
-never exceeds the cap. There is no LRU. Evicting the oldest key and
-handing the new key a full bucket would let a rotating set of addresses
-take a fresh burst on every request and empty the global window. The
-first `membership_source_cap` distinct keys stay for the process
-lifetime. A slot does not expire and is not reclaimed when the source
-goes idle. Ordinary turnover, not only an attack, can fill the cap.
-After that, source isolation ends for everyone who was not remembered:
-they share the overflow bucket until the process exits. One busy
-overflow source can empty that bucket and starve every other overflow
-source across later refill windows, even while the global bucket and a
-remembered source still have tokens. A rotator past the cap does not
-multiply and does not reset a remembered source.
+(default 4096). The map length never exceeds the cap. There is no LRU
+and no "oldest key" eviction. A bucket is removed only when it holds no
+deficit.
+
+`Bucket::available(now)` returns `capacity` when `last_refill_ms` is
+`u64::MAX` or `now - last_refill_ms >= 1000`. Otherwise it returns the
+stored `tokens`. A new bucket is the first case. A map entry is inserted
+only after a successful take, so it starts inside a window with
+`tokens = capacity - 1`. It holds a deficit while `available(now) < capacity`.
+After the window, `available` returns `capacity` even though `tokens`
+still shows the old deficit until the next `try_take`. That next take
+sets `tokens = capacity` and then subtracts. A new bucket's first take
+does the same subtraction from `capacity`. The kept bucket then aligns
+`last_refill_ms` down to the window boundary (`last + steps * 1000`).
+A new bucket anchors `last_refill_ms` to `now`, so its next refill is
+at `now + 1000`, which is not earlier than the kept bucket's next
+boundary. Removing a no-deficit entry therefore does not grant more
+tokens on this take and does not bring the next refill forward.
+
+Removing an entry that still holds a deficit would. The fresh bucket
+would grant `capacity` where the kept one would grant the remaining
+`tokens`. Those entries stay.
+
+When a new key arrives and `sources.len() >= cap` (the length never
+exceeds the cap, so this is the full map):
+
+1. If no sweep has run, or `now - last_reclaim_ms >= 1000`, walk the
+   map once, drop every entry with `available(now) == capacity`, and set
+   `last_reclaim_ms = now`. The walk visits at most `cap` entries.
+2. Otherwise do not walk the map.
+3. If `len < cap` after that, insert a new bucket for this key.
+4. Otherwise this key uses the one overflow bucket and is not inserted.
+
+The sweep does not take a token or a permit. It runs before the
+source-availability check, so a refusal does not depend on a stale
+"map full" answer, and it does not spend a global token when the
+source is still refused. One cold announce pays for at most one such
+walk, and only when the previous walk is at least one refill window
+old. Every other announce at the cap in that window is a map lookup
+plus the overflow bucket.
+
+After the sweep, overflow means every remaining entry held a deficit at
+that instant. At the default that is 4096 sources that each spent a
+token inside one window: a distributed flood, not ordinary turnover.
+A source that refills after the sweep keeps its slot until the next
+sweep, which is at most one window later. Idle sources do not stick
+until process exit.
 
 Payload per entry is the key (an IPv4 address, or 8 bytes of IPv6
 prefix) plus a bucket (`u32` capacity, `u32` tokens, `u64` last refill),
 at most 64 bytes. Default payload, including the overflow bucket, is
 `(4096 + 1) * 64 = 262208` bytes. Hash-map allocator slack is extra and
 does not grow with the number of addresses beyond the cap. The tested
-bound is the length cap plus that payload ceiling.
+bound is the length cap plus that payload ceiling. The sweep timestamp
+is one `u64` on the gate, not an entry.
 
 ## What a distributed flood can still do
 Many distinct IPv4 addresses, or many IPv6 /64s, can each spend the
@@ -105,13 +143,16 @@ infohash from an address that still has its own tokens. Filling the
 4096 remembered slots does not raise that global ceiling. One host with
 one /64 cannot do this by changing its interface identifier.
 
-Once the map is full, the damage changes shape. New sockets no longer
-get a private bucket. They share the per-source rate (default 32 cold
-lookups per second) for the rest of the process, and one of them can
-spend that allowance so the others are `retry later` while global
-tokens remain. Those slots are
-not handed back. A remembered source is still isolated from that
-overflow bucket.
+Overflow is the path only after a reclaim sweep still finds the map at
+the cap. That is every remembered source holding a deficit in one
+window. Those new sockets then share the per-source rate (default 32
+cold lookups per second) until the next sweep. One of them can spend
+that allowance so the others are `retry later` while global tokens
+remain. A source kept because it still holds a deficit is still
+isolated from that overflow bucket. When the window passes, the next
+new source reclaims the idle entries and gets its own bucket. Filling
+4096 slots is not a permanent state an attacker reaches once with a
+/52 and then keeps.
 
 One source can still occupy all 8 in-flight permits for the duration
 of those lookups. That refusal does not spend the waiting source's

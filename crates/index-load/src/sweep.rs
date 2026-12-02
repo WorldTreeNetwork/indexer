@@ -235,7 +235,7 @@ async fn reload_once(ctx: &Ctx, args: &Args, pid: u32, expect_seq: u64, log_path
     match run::time_drive(ctx, "mixed", 40, 2, pid, Some(spec), None).await {
         Ok(timed) => match timed.driven.reload {
             Some(mark) => format!(
-                "Before the mixed steps, a 2 s mixed window at 40/s installed the successor and sent SIGHUP. Sequence {} -> {} (adopted {}). Later mixed steps do not reload, so announces stay cold until the 32/s membership bucket admits them.",
+                "Before the mixed steps, a 2 s mixed window at 40/s installed the successor and sent SIGHUP. Sequence {} -> {} (adopted {}). Later mixed steps do not reload, so announces stay cold until this socket's membership bucket admits them (per-source 32/s; the shared membership rate is 256/s).",
                 mark.before_seq,
                 mark.after_seq,
                 mark.adopted_us
@@ -333,7 +333,7 @@ fn cause(id: &str, step: &Step, held: Option<&Step>) -> String {
         step.errors > 0 && step.retry_later.saturating_mul(100) >= step.errors.saturating_mul(80);
     if retry_dominated && step.server_cores < 4.0 {
         return match id {
-            "mixed" => "membership bucket (32/s) after the reload left announces cold".into(),
+            "mixed" => "membership bucket (per-source 32/s; shared membership rate 256/s) after the reload left announces cold".into(),
             "http-announce" | "udp-announce" => "announce token bucket (8192/s)".into(),
             _ => "a token bucket returned retry later".into(),
         };

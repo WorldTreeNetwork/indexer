@@ -139,9 +139,10 @@ async fn flood_case(ctx: &Ctx, pid: u32, n: usize) -> Case {
 
 async fn udp_case(ctx: &Ctx, pid: u32, dest: SocketAddr, n: usize) -> Case {
     // Hash 0 is cold after the mixed reload, and the unknown-hash flood just
-    // emptied the 32/s membership bucket. Admitting it first, tolerating
-    // `retry later` for one refill, makes the post-packet announce a hot-path
-    // request. The bad packets themselves are what the case is about.
+    // emptied this socket's membership bucket. One source is 32/s; the shared
+    // membership rate is 256/s. Admitting it first, tolerating `retry later`
+    // for one refill, makes the post-packet announce a hot-path request. The
+    // bad packets themselves are what the case is about.
     let admitted = drive::admit_udp(ctx, 0).await;
     let before = match procinfo::sample(pid) {
         Ok(s) => s,

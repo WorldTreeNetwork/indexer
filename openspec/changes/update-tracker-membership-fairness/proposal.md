@@ -37,6 +37,10 @@ infohash is cold. Already-admitted swarms are unaffected.
   second, at most 4096 remembered sources plus one overflow bucket.
   All three stay `TrackerConfig` fields. In-flight stays 8, one global
   semaphore, no queue.
+- DECISION 8 (orchestrator, bead `indexer-7kz`): a remembered source
+  that holds no deficit is reclaimed. Overflow is only for a window in
+  which every remembered source holds a deficit. Reclaim is required.
+  The rule and its bound are in the delta spec and `design.md`.
 - The negative cache, admitted swarms, scrape, and extra-registered
   hashes are unchanged.
 

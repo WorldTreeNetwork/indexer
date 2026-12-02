@@ -25,7 +25,7 @@
       "stand_in_id": "agt-grok-builder-tracker-fairness"
     }
   },
-  "goal": "Implement update-tracker-membership-fairness. A cold membership lookup takes a per-source token, a global token, and an in-flight permit together, or takes none. The source is the socket address (IPv4-mapped folded to IPv4). IPv6 is one bucket per /64. X-Forwarded-For and the UDP IP field do not select the bucket. Defaults: membership_per_sec 256, membership_per_source_per_sec 8, membership_source_cap 4096, inflight stays 8. The source map never exceeds the cap; further sources share one overflow bucket for the process lifetime. HTTP and UDP tests: a flood from one socket does not make another socket's first mirrored announce retry later, with the preconditions in the spec. Unit tests cover /64, the cap, overflow across two refill windows, the byte ceiling, and a held permit that refuses without spending tokens.",
+  "goal": "Implement update-tracker-membership-fairness, including DECISION 8 reclaim. A cold membership lookup takes a per-source token, a global token, and an in-flight permit together, or takes none. The source is the socket address (IPv4-mapped folded to IPv4). IPv6 is one bucket per /64. Defaults: membership_per_sec 256, membership_per_source_per_sec 32, membership_source_cap 4096, inflight 8. When the map is at the cap, drop sources whose refill window has elapsed (available == capacity) at most once per 1000 ms, visiting at most the cap, before overflow. Do not drop a source that still holds a deficit. The map never exceeds the cap. Comment-only fixes in index-load. Do not change plan.rs why strings or thresholds.md.",
   "anchors": [
     {
       "symbol": "openspec/changes/update-tracker-membership-fairness/specs/serve-tracker/spec.md",
@@ -53,7 +53,7 @@
       "tracked_as": "indexer-z7x"
     },
     {
-      "item": "Mesh files and docs/load/thresholds.md"
+      "item": "Mesh files, docs/load/thresholds.md, and index-load behaviour"
     },
     {
       "item": "Folding or pushing"
@@ -65,13 +65,14 @@
       "crates/index-server/src/tracker",
       "crates/index-server/tests/tracker.rs",
       "openspec/changes/update-tracker-membership-fairness",
-      "groups/indexer-7kz.12"
+      "groups/indexer-7kz.12",
+      "crates/index-load"
     ],
     "do_not": [
       "push",
       "fold",
       "edit crates/index-format",
-      "edit crates/index-load",
+      "change index-load behaviour",
       "edit src/mesh.rs",
       "edit docs/load/thresholds.md"
     ]

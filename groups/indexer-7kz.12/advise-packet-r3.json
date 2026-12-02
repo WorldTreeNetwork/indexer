@@ -1,0 +1,62 @@
+{
+  "schema_version": "1.0",
+  "id": "pkt-update-tracker-membership-fairness-advise-r3",
+  "node_id": "indexer-7kz.12-advise-r3",
+  "change_id": "update-tracker-membership-fairness",
+  "capability": "serve-tracker",
+  "role": "reader",
+  "surface": "packet-only",
+  "requester": {
+    "id": "agt-grok-builder-tracker-fairness",
+    "kind": "model",
+    "harness": "grok",
+    "family": "grok",
+    "signing": {
+      "mode": "stand-in",
+      "stand_in_id": "agt-grok-builder-tracker-fairness"
+    }
+  },
+  "assignee": {
+    "id": "agt-astra-arch-review",
+    "kind": "model",
+    "harness": "codex",
+    "family": "astra",
+    "interface": "gpt-6-astra",
+    "effort": "medium",
+    "signing": {
+      "mode": "stand-in",
+      "stand_in_id": "agt-astra-arch-review"
+    }
+  },
+  "goal": "Fresh advise of the DECISION 8 revision of update-tracker-membership-fairness. You are a new session (route id astra-arch-review). Write openspec/changes/update-tracker-membership-fairness/reviews/2026-12-02-advise-r3.md. Do not edit the earlier reviews. Do not implement, do not fold, do not flip the banner.\n\nThe orchestrator required reclaim. Do not send the change back for having reclaim, and do not prefer the old process-lifetime map. The question is whether the reclaim rule is correct and the sweep is bounded.\n\nRule to judge: a remembered source holds no deficit when Bucket::available(now) == capacity. That is true once now - last_refill_ms >= 1000, and available then returns capacity even if the stored tokens field is still the old deficit. A new bucket also returns capacity. The next take of either spends one token from that full count. A kept bucket aligns last_refill down to the window boundary; a re-inserted bucket anchors last_refill to now, so its next refill is not earlier. A source with available(now) < capacity still holds a deficit and must not be removed, because a new bucket would grant capacity instead of the tokens left. When the map is at the cap and the key is new, one sweep drops every no-deficit entry, at most once per 1000 ms, visiting at most membership_source_cap entries. Other announces in that window do not walk the map. After the sweep, overflow is used only if the map is still at the cap. A source that refills after the sweep keeps its slot until the next sweep, at most one window later.\n\nBLIND PASS first. Why is proposal.md. There is no living spec. The predecessor requirement is openspec/changes/add-serve-tracker/specs/serve-tracker/spec.md, requirement \"Membership stays off the hot path\". Cited code is the landed bucket, which does not reclaim yet: crates/index-server/src/tracker/membership.rs Bucket::available and Bucket::try_take (commit 36a871ba2187c6e6cdd865e82be633e95f43d618). Confirm from that code whether a window that has elapsed is indistinguishable from Bucket::new for the current take. No LEARNINGS line names this change.\n\nThen open the delta spec, design.md Memory, and tasks.md. Write the 10-line take in the new review before that comparison. Steelman against the take.\n\nVerdict banners, after the title, exactly:\n> **ADVISE:** accept\nor\n> **ADVISE:** send-back\n> **READER:** astra-arch-review\n> **SPAWN:** the absolute path of the directory that contains this prompt\nNotes in the body. On send-back, add owed checkboxes to tasks.md for the hole in the rule or the bound. Do not write accept-with-nits. Unchecked implementation boxes already on tasks.md are the work after accept. They are not a reason to send the contract back. The checked boxes from rounds 1 and 2 are historical.",
+  "anchors": [
+    {
+      "symbol": "crates/index-server/src/tracker/membership.rs",
+      "invariant": "available returns capacity once the refill window has elapsed"
+    },
+    {
+      "symbol": "openspec/changes/update-tracker-membership-fairness/specs/serve-tracker/spec.md",
+      "invariant": "no-deficit entries are reclaimed at most once per window"
+    }
+  ],
+  "acceptance": {
+    "kind": "none"
+  },
+  "constraints": {
+    "permission": "write",
+    "paths": [
+      "openspec/changes/update-tracker-membership-fairness/reviews",
+      "openspec/changes/update-tracker-membership-fairness/tasks.md"
+    ],
+    "do_not": [
+      "implement",
+      "fold",
+      "push",
+      "deploy",
+      "flip the banner"
+    ]
+  },
+  "load_class": "structure-clear",
+  "rigor": "change",
+  "density": "lean"
+}
