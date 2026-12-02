@@ -60,3 +60,8 @@ Answered per steer.md DECISION 4 (reliable ordered delivery; B2 event slots). Te
 - [ ] B1: withdrawal without re-add empties the receiver's view
 - [ ] B2: repeated manifest failure without draining → `EventsPending`; session churn without draining; repeated store failure → one pending event, no re-download
 - [ ] Stalled upload as admission test: polled contender acquires the released reservation and manifest slot first
+
+## Owed from architecture review round 4 2026-12-01
+
+- [ ] C1: Define availability acquisition while HaveRequest is outstanding so adoption after an ignored first snapshot page tolerates the in-flight tail without closing an honest session; pin acquisition completion and strict-contiguity boundaries, and test adoption plus removal/re-addition between pages under reliable ordered delivery (reviews/2026-12-01-advise-r4.md).
+- [ ] C2: Reconcile down/wasted counter definitions with the conservation equation for chunk and manifest payloads; align design and delta, and add exact-counter traces for corrupt completion and partial cancellation/timeout (reviews/2026-12-01-advise-r4.md).
