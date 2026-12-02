@@ -24,6 +24,8 @@ pub struct Config {
     pub lookup_cache_chunks: usize,
     /// Torznab API settings (tracker list for magnets, bounds).
     pub torznab: crate::torznab::TorznabConfig,
+    /// BitTorrent tracker settings (UDP bind, announce URLs, caps).
+    pub tracker: crate::tracker::TrackerConfig,
 }
 
 impl Config {
@@ -41,6 +43,7 @@ impl Config {
             reload_on_sighup: true,
             lookup_cache_chunks: Self::DEFAULT_LOOKUP_CACHE_CHUNKS,
             torznab: Default::default(),
+            tracker: Default::default(),
         }
     }
 }

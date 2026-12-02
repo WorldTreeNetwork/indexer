@@ -18,7 +18,7 @@ pub fn router(state: AppState) -> Router {
     Router::new()
         .merge(crate::http::routes())
         .merge(crate::torznab::routes())
-        // later protocol lanes: one more .merge line each
+        .merge(crate::tracker::routes())
         .layer(cors())
         .with_state(state)
 }
@@ -107,16 +107,19 @@ pub async fn start(cfg: Config) -> Result<RunningServer> {
     let app = router(state.clone());
     let mut stop = rx.clone();
     tasks.spawn(async move {
-        axum::serve(listener, app)
-            .with_graceful_shutdown(async move {
-                let _ = stop.wait_for(|s| *s).await;
-            })
-            .await?;
+        axum::serve(
+            listener,
+            app.into_make_service_with_connect_info::<SocketAddr>(),
+        )
+        .with_graceful_shutdown(async move {
+            let _ = stop.wait_for(|s| *s).await;
+        })
+        .await?;
         Ok(())
     });
 
     spawn_reloader(&cfg, state.clone(), rx.clone(), &mut tasks);
-    // Later lanes: e.g. crate::tracker::spawn(&cfg, state.clone(), rx.clone(), &mut tasks)?;
+    crate::tracker::spawn(&cfg, state.clone(), rx.clone(), &mut tasks).await?;
 
     Ok(RunningServer {
         http_addr,

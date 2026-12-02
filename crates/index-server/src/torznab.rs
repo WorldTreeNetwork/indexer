@@ -456,9 +456,18 @@ async fn search(st: AppState, p: HashMap<String, String>) -> Response {
     // One snapshot for records and pubDate alike.
     let snap = st.current();
     let pub_date = rfc2822(snap.manifest().created_unix);
-    let trackers = &rt.cfg.trackers;
+    // Non-empty Torznab trackers win. Otherwise the tracker announce URLs.
+    // Neither list is invented from the bind address.
+    let trackers = {
+        let explicit = st.torznab().cfg.trackers.clone();
+        if explicit.is_empty() {
+            st.tracker().cfg.announce_urls.clone()
+        } else {
+            explicit
+        }
+    };
     let window = rt.cfg.max_window;
-    let empty = |total: usize| xml(feed_xml(&[], offset, total, &pub_date, trackers), RSS);
+    let empty = |total: usize| xml(feed_xml(&[], offset, total, &pub_date, &trackers), RSS);
     if tokens == 0 || limit == 0 {
         return empty(0);
     }
@@ -529,7 +538,7 @@ async fn search(st: AppState, p: HashMap<String, String>) -> Response {
     } else {
         &[][..]
     };
-    let r = xml(feed_xml(page, offset, total, &pub_date, trackers), RSS);
+    let r = xml(feed_xml(page, offset, total, &pub_date, &trackers), RSS);
     if complete {
         r
     } else {

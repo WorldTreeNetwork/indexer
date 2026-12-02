@@ -21,7 +21,9 @@ pub mod state;
 pub mod store;
 pub mod testing;
 pub mod torznab;
+pub mod tracker;
 
 pub use app::{router, start, RunningServer};
 pub use config::Config;
 pub use state::{AppState, ChunkHandle, ReloadOutcome, Snapshot};
+pub use tracker::ExtraCapFull;

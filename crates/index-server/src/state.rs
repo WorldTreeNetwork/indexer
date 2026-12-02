@@ -236,6 +236,7 @@ struct Inner {
     current: ArcSwap<Snapshot>,
     reload_lock: Mutex<()>,
     torznab: crate::torznab::Runtime,
+    tracker: crate::tracker::Runtime,
 }
 
 /// Cheap-to-clone handle every protocol module shares.
@@ -267,6 +268,7 @@ impl AppState {
             current: ArcSwap::from_pointee(snap),
             reload_lock: Mutex::new(()),
             torznab: crate::torznab::Runtime::new(cfg.torznab.clone()),
+            tracker: crate::tracker::Runtime::new(cfg.tracker.clone())?,
         })))
     }
 
@@ -277,6 +279,30 @@ impl AppState {
 
     pub fn torznab(&self) -> &crate::torznab::Runtime {
         &self.0.torznab
+    }
+
+    pub fn tracker(&self) -> &crate::tracker::Runtime {
+        &self.0.tracker
+    }
+
+    /// Track `infohash` without an index lookup. Idempotent. Not persisted.
+    /// Survives reload. Fails when `max_extra` is full and the hash is new.
+    pub fn register_tracked_infohash(
+        &self,
+        infohash: [u8; 20],
+    ) -> Result<(), crate::tracker::ExtraCapFull> {
+        self.0.tracker.register(infohash)
+    }
+
+    /// Drop an extra registration. The swarm, if any, is stale until the next
+    /// announce re-checks it against the published snapshot.
+    pub fn unregister_tracked_infohash(&self, infohash: &[u8; 20]) {
+        self.0.tracker.unregister(infohash);
+    }
+
+    /// Bound UDP address, once the listener has started. `None` before bind.
+    pub fn tracker_udp_addr(&self) -> Option<std::net::SocketAddr> {
+        self.0.tracker.udp_addr()
     }
 
     pub fn data_dir(&self) -> &Path {

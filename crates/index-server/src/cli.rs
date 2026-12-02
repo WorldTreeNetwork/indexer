@@ -51,7 +51,8 @@ pub struct ServeArgs {
     pub lookup_cache_chunks: usize,
     #[command(flatten)]
     pub torznab: crate::torznab::TorznabArgs,
-    // Later protocol lanes: one more #[command(flatten)] struct each.
+    #[command(flatten)]
+    pub tracker: crate::tracker::TrackerArgs,
 }
 
 #[derive(Args, Debug)]
@@ -94,6 +95,7 @@ impl ServeArgs {
             reload_interval: (self.reload_secs > 0).then(|| Duration::from_secs(self.reload_secs)),
             lookup_cache_chunks: self.lookup_cache_chunks,
             torznab: self.torznab.to_config(),
+            tracker: self.tracker.to_config(),
             ..Config::new(&self.data, parse_key(&self.publisher_key)?)
         })
     }
