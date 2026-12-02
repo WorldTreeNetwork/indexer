@@ -1,22 +1,22 @@
 # Tasks
 
 - [ ] Crate `crates/mesh-core` depending on `index-format`; no threads/timers/sockets/randomness in the core
-- [ ] Wire codec: eleven v1 messages, shortest-form varints, size limits, malformed-input rejection
+- [ ] Wire codec: eleven v1 messages (renumbered, DECISION 4), shortest-form varints, size limits, malformed-input rejection
 - [ ] Manifest registry: verify with trusted key, segment digests, root → (digest, index) locations
 - [ ] Local have-set by chunk id; have-map messages (bitmap or index list, paged under the message limit)
 - [ ] Sessions: open/close, Hello negotiation, remote have-maps, protocol errors close the session
-- [ ] Download: fragment reassembly (out of order, duplicates), verification, store insert, corruption strikes and ban
+- [ ] Download: contiguous fragment reassembly, verification, store insert, corruption strikes and ban
 - [ ] Upload: request queue, round-robin weighted by reciprocity, concurrency cap, optional rate limit, lazy fragmenting in `poll_transmit`
 - [ ] Scheduler: urgent/background, rarest-first, peer choice, in-flight caps, timeouts, cancel, re-request, `Unavailable`
 - [ ] Accounting: per-session and total up/down/verified/wasted bytes
 - [ ] Manifest exchange: request, fragmented data, size cap, `ManifestReceived`
-- [ ] Tests: codec round-trip and malformed input; two in-memory peers sync a segment; corrupted chunk rejected and re-fetched; reorder/duplicate/loss tolerance; peers on different manifest versions; scheduling and timeouts; accounting; manifest exchange
-- [ ] Handshake: directional limits, Hello retry/ack, immutable parameters, self-connection; asymmetric-Hello trace test
-- [ ] Availability: versions, snapshots, base deltas, summaries, HaveSync with backoff, unknown-digest memory; convergence tests
-- [ ] Requests: session-lifetime ids, anti-replay window, cancel-first, kind/root/total binding; late-reply and duplicate tests
+- [ ] Tests: codec round-trip and malformed input; two in-memory peers sync a segment; corrupted chunk rejected and re-fetched; ordering violations as protocol errors; peers on different manifest versions; scheduling and timeouts; accounting; manifest exchange
+- [ ] Handshake: one Hello each way, directional limits, `send_limit`, immutable parameters, self-connection, Advertise
+- [ ] Availability: snapshot then in-order deltas, empty-snapshot withdrawal, HaveRequest on adoption, mutation while paging; withdrawal-without-readd test
+- [ ] Requests: strictly increasing ids, kind/root/total binding, cancel crossing completion; late-reply test
 - [ ] Liveness: progress timeout, request lifetime, urgent budget, insert race; trickle and alternating-holder tests
 - [ ] Budgets: sessions, download/upload bytes, coverage, manifest transfer, control output, events; hostile-input tests
-- [ ] Per-session `poll_transmit`, `sessions_with_output`; blocked-session test; accounting under loss/duplication
+- [ ] Per-session `poll_transmit`, `sessions_with_output`; blocked-session test; accounting with cancel in flight
 - [ ] Manifest exchange: requested-id binding, serving from signed bytes, removal cleanup; wrong-id test
 - [ ] Replay trace digest pinned and equal native/wasm
 - [ ] Same suite on wasm32-unknown-unknown via wasm-bindgen-test (Node); `scripts/test-wasm.sh`
@@ -42,8 +42,8 @@
 
 Answered in design.md `[A1]`–`[A5]` per steer.md DECISION 3. Tests owed at act:
 
-- [ ] A1: lost final acknowledgement → both sides stop sending Hello
-- [ ] A2: remove/re-add with changed holdings and delayed pre-removal messages; lost middle page; mutation between page polls
+- [x] A1: superseded by DECISION 4 (one Hello each way; no acknowledgement)
+- [ ] A2: remove/re-add with changed holdings; mutation between page polls (loss traces superseded by DECISION 4)
 - [ ] A3: 16 MiB manifest rejected under default budgets, accepted with 16 MiB budgets; mixed 256 KiB / 1 MiB manifests at the download budget boundary
 - [ ] A4: preferred peer rejecting busy repeatedly, slower peer serves; at most one request per backoff to the rejecter
 - [ ] A5: blocked session holding the whole upload reservation and a blocked manifest upload while a second session is served; full informational event queue when the urgent deadline fires; exact accounting counters for scripted loss/duplication traces
@@ -51,5 +51,12 @@ Answered in design.md `[A1]`–`[A5]` per steer.md DECISION 3. Tests owed at act
 
 ## Owed from architecture review round 3 2026-12-01
 
-- [ ] B1 (A2; rooted in loss, not requiring duplication/reordering): Resolve the lost-withdrawal convergence gap. Per DECISION 3, return to the orchestrator for the reliable-ordered-delivery contract switch; reconcile withdrawal semantics and tests, preserving non-loss invariants (reviews/2026-12-01-advise-r3.md).
-- [ ] B2 (A5; not rooted in loss, duplication or reordering): Bound retained critical events with explicit reservation/admission or coalescing rules, including undrained ManifestFailed, session churn and repeated store failures; account for retained state and add no-drain tests while preserving observable fallback and terminal outcomes (reviews/2026-12-01-advise-r3.md).
+- [x] B1 (A2; rooted in loss, not requiring duplication/reordering): Resolve the lost-withdrawal convergence gap. Per DECISION 3, return to the orchestrator for the reliable-ordered-delivery contract switch; reconcile withdrawal semantics and tests, preserving non-loss invariants (reviews/2026-12-01-advise-r3.md).
+- [x] B2 (A5; not rooted in loss, duplication or reordering): Bound retained critical events with explicit reservation/admission or coalescing rules, including undrained ManifestFailed, session churn and repeated store failures; account for retained state and add no-drain tests while preserving observable fallback and terminal outcomes (reviews/2026-12-01-advise-r3.md).
+
+Answered per steer.md DECISION 4 (reliable ordered delivery; B2 event slots). Tests owed at act:
+
+- [ ] Ordering violations close the session: non-increasing request id, delta without snapshot, second Hello, non-contiguous page/fragment
+- [ ] B1: withdrawal without re-add empties the receiver's view
+- [ ] B2: repeated manifest failure without draining → `EventsPending`; session churn without draining; repeated store failure → one pending event, no re-download
+- [ ] Stalled upload as admission test: polled contender acquires the released reservation and manifest slot first

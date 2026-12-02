@@ -36,3 +36,34 @@ answers must not depend on it.
 To undo: the loss-tolerant sections can be removed in a later change if the
 reliable-delivery contract is adopted; wire types 0x02–0x05 would then shrink to
 one snapshot + delta pair.
+
+## DECISION 4 (orchestrator) — 2026-12-01 — advise round 3 (B1, B2)
+
+Raised by `reviews/2026-12-01-advise-r3.md`. B1 (lost withdrawal never
+converges) is rooted in loss, so the DECISION 3 tripwire fired.
+
+**Options:** (a) keep patching loss tolerance · (b) require reliable, ordered,
+whole-message delivery per session.
+
+**Chose (b).** Both transports in this campaign provide it (WebRTC data channel
+default mode, QUIC stream), and three review rounds of defects came from the
+alternative. Reconciled as: one Hello each way, immutable parameters; one
+snapshot per digest then in-order deltas, withdrawal as a single empty
+snapshot; HaveSummary, HaveSync, versions and base checks removed; request ids
+strictly increasing per session in place of the replay window. Kept:
+request-kind and root binding, terminal cleanup, whole-chunk verification,
+timeouts, urgent HTTP fallback, budgets, A3–A5. Non-loss rules from the removed
+sections are carried over; the convergence claim is qualified by adapter
+polling. The transport obligation is a spec requirement on the embedder
+(WebRTC `ordered: true`, no `maxRetransmits`/`maxPacketLifeTime`; QUIC one
+bidirectional stream per session, u32 length prefix, no datagrams). Ordering
+violations are protocol errors and tested. Wire types renumbered without
+holes, still v1.
+
+**B2:** as the builder proposed — critical events occupy reserved slots
+(manifest slot, session slot, per-chunk want entry with coalescing, `max_wants`);
+refusals name the cause (`EventsPending`) under one documented rule, "drain
+events before retrying"; fixed term in the memory formula; three never-drained
+tests plus the stalled-upload admission test.
+
+**Cost to undo:** high once mesh-transport is built on it.

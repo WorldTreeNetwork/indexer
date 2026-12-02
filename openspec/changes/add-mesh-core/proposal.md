@@ -20,16 +20,19 @@ chunks (DECISION 1), so peers on different manifest versions must still trade.
 - Wire protocol v1: eleven message types, one mesh message per transport
   message; each side declares the largest message it accepts (16 KiB to
   1 MiB) and senders stay under the peer's limit (16 KiB before its Hello).
-  Tolerates loss, duplication and reordering. Chunks travel as 1 KiB-aligned
-  fragments and are verified whole against the manifest (length, BEP 52 root,
-  SHA-1) before they are stored. Mesh-transport frames messages (one data
-  channel message, or a u32 length prefix on QUIC).
+  Requires reliable, ordered delivery per session (DECISION 4): a WebRTC
+  data channel in its default ordered reliable mode, or one QUIC stream with
+  a u32 length prefix; ordering violations are protocol errors. Chunks travel
+  as contiguous fragments and are verified whole against the manifest
+  (length, BEP 52 root, SHA-1) before they are stored.
 - Availability keyed by segment digest (SHA-256 of a segment's chunk roots),
-  versioned per digest, exchanged as snapshots (bitmap pages or index lists),
-  deltas from a base version and periodic summaries that trigger resync, so
-  views converge after loss and a full 75k-chunk map is ~9 KB while a sparse
-  peer's is tiny; segments shared across manifest versions are
+  sent per session as one snapshot (bitmap pages or index list) then in-order
+  deltas, withdrawn by an empty snapshot; a full 75k-chunk map is ~9 KB while
+  a sparse peer's is tiny; segments shared across manifest versions are
   traded by peers on different versions. The local store is keyed by chunk id.
+- Critical events (fallback, session close, manifest outcome, store failure)
+  are never dropped and are bounded by reserved slots; "drain events before
+  retrying".
 - Request scheduling (urgent then rarest-first background, per-peer and total
   in-flight caps, timeouts, re-request, "unavailable" fallback signal for the
   HTTP seed of last resort) and up/down byte accounting per session.
