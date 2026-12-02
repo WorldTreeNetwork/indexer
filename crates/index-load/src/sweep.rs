@@ -292,7 +292,8 @@ pub fn saturate(id: &str, steps: &[Step]) -> String {
             failed_or_last.generator_cores
         );
     }
-    let why = cause(id, failed_or_last);
+    let held_step = steps.iter().rev().find(|step| step.held);
+    let why = cause(id, failed_or_last, held_step);
     let over = if failed_or_last.truncated {
         ", issuing stopped at the overrun deadline"
     } else {
@@ -324,20 +325,9 @@ pub fn saturate(id: &str, steps: &[Step]) -> String {
     }
 }
 
-fn cause(id: &str, step: &Step) -> String {
+fn cause(id: &str, step: &Step, held: Option<&Step>) -> String {
     if step.server_cores >= 6.5 {
         return cpu_cause(id, step.server_cores);
-    }
-    if step.generator_limited
-        || (step.generator_cores >= 3.5
-            && step.server_cores < 4.0
-            && step.p99_us > 0
-            && step.queue_p50_us > step.p99_us / 2)
-    {
-        return format!(
-            "the generator's 4 pinned cores were the limit (generator {:.2} cores, server {:.2})",
-            step.generator_cores, step.server_cores
-        );
     }
     let retry_dominated =
         step.errors > 0 && step.retry_later.saturating_mul(100) >= step.errors.saturating_mul(80);
@@ -347,6 +337,15 @@ fn cause(id: &str, step: &Step) -> String {
             "http-announce" | "udp-announce" => "announce token bucket (8192/s)".into(),
             _ => "a token bucket returned retry later".into(),
         };
+    }
+    if generator_was_the_limit(step, held) {
+        let gen = held
+            .map(|held| held.generator_cores.max(step.generator_cores))
+            .unwrap_or(step.generator_cores);
+        return format!(
+            "the generator's 4 pinned cores were the limit (generator {gen:.2} cores, server {:.2})",
+            step.server_cores
+        );
     }
     if id == "torznab-rare" && step.errors > 0 && step.server_cores < 4.0 {
         return "Torznab search queue (concurrency defaults to available parallelism, and the queue is 4× that)".into();
@@ -361,6 +360,23 @@ fn cause(id: &str, step: &Step) -> String {
         "p99 or errors crossed the sweep line at {:.2} server cores",
         step.server_cores
     )
+}
+
+/// Server under half its cores, generator near its 4, and the tail is queue time.
+/// A 2 ms slack covers a queue median that lands a few hundred microseconds
+/// under half of p99, which is still the generator rather than the server.
+fn generator_was_the_limit(step: &Step, held: Option<&Step>) -> bool {
+    if step.server_cores >= 4.0 || step.p99_us == 0 {
+        return false;
+    }
+    let gen = held
+        .map(|held| held.generator_cores.max(step.generator_cores))
+        .unwrap_or(step.generator_cores);
+    if gen < 3.5 {
+        return false;
+    }
+    step.generator_limited
+        || step.queue_p50_us.saturating_mul(2).saturating_add(2_000) >= step.p99_us
 }
 
 fn cpu_cause(id: &str, cores: f64) -> String {
@@ -661,6 +677,17 @@ mod tests {
     fn generator_cores_are_named_when_the_server_is_idle() {
         let held = step(true, 0.4, 3.8, 0, 0, 20_000, 0);
         let failed = step(false, 0.5, 3.9, 0, 0, 1_200_000, 900_000);
+        let text = saturate("chunk-whole", &[held, failed]);
+        assert!(text.contains("generator's 4"), "{text}");
+    }
+
+    #[test]
+    fn chunk_fetch_names_the_generator_when_queue_is_half_the_tail() {
+        let mut held = step(true, 1.61, 3.80, 0, 0, 2_604, 0);
+        held.offered = 10_240;
+        let mut failed = step(false, 3.66, 3.45, 0, 0, 1_507_599, 753_565);
+        failed.offered = 20_480;
+        failed.generator_limited = false;
         let text = saturate("chunk-whole", &[held, failed]);
         assert!(text.contains("generator's 4"), "{text}");
     }
