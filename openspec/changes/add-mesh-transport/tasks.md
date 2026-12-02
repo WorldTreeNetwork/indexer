@@ -57,4 +57,4 @@ Detail in `reviews/2026-12-02-advise-r2.md`. S1 to S6 are answered. Contract edi
 Detail in `reviews/2026-12-02-advise-r3.md`. S7 (main claim), S8, S9, S10 and the unknown-transport sentence are answered. One sentence is owed. Contract edit only; no product code. The round 3 accept box above stays open until S11 is read.
 
 - [x] S11 One-sided reconnect: the session map is keyed by the remote connection id. When only A reconnects, B has no entry for A's new id and offers; A still holds the session under B's unchanged id and answers with `bye`. One `bye`, no second session. Spec, design Dialing, and the test task say this
-- [ ] Architecture review round 4 accept after S11
+- [x] Architecture review round 4 accept after S11

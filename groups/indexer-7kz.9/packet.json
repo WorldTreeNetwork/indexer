@@ -48,8 +48,8 @@
       "tracked_as": "landed indexer-7kz.8 and indexer-7kz.1"
     },
     {
-      "item": "Signalling inside crates/index-server while serve-tracker holds that lease",
-      "tracked_as": "indexer-7kz.4"
+      "item": "Editing crates/index-server beyond the mesh signalling plug-in",
+      "tracked_as": "serve-tracker and serve-index-torrent released their leases"
     },
     {
       "item": "TURN relay, accounts, multi-node clustering, search UI, content mirroring",
@@ -63,6 +63,7 @@
       "groups/indexer-7kz.9",
       "openspec/changes/add-mesh-transport",
       "crates/mesh-transport",
+      "crates/index-server",
       "Cargo.lock"
     ],
     "do_not": [
@@ -70,7 +71,7 @@
       "fold",
       "edit crates/mesh-core",
       "edit crates/index-format",
-      "edit crates/index-server until this packet's paths include it and the lease is held",
+      "edit crates/index-server beyond the mesh signalling plug-in",
       "revert Cargo.lock lines from other lanes",
       "bump wasm-bindgen off 0.2.130"
     ]
