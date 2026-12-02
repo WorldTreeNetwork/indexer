@@ -8,4 +8,12 @@
 - [ ] CLI: `serve`, `import`
 - [ ] `testing::Fixture`: small signed data dir (base + optional delta) built with `index_format`
 - [ ] Integration test over real HTTP on an ephemeral port covering every spec scenario
+- [ ] Store tests: writer exclusivity and no-clobber commit, import refusing a mismatched leftover pack while the prior manifest stays installed
+- [ ] Reload tests: overlapping reloads monotonic, skipped generation adopted, changed chunk size and conflicting descriptor refused, body held across a swap, repeated roots and `chunk_at`, lookup corruption is 500
 - [ ] `cargo test -p index-server`, `cargo clippy -p index-server -- -D warnings` green
+
+## Advise round 1 amendments (amended in design.md and the spec delta; round 2 owed)
+
+- [x] R1: Pin serialized or compare-and-swap reload publication and add a deterministic concurrent-reload scenario proving sequence monotonicity and preservation of the current snapshot on refusal (reviews/2026-12-01-advise.md).
+- [x] R2: Bind pack reuse/verification to chunk size and exact candidate length; define same-seq descriptor collision and skipped-generation policies; add changed-size, conflicting-descriptor and skipped-generation scenarios (reviews/2026-12-01-advise.md).
+- [x] R3: Pin writer exclusivity/collision handling and published-pack no-clobber behavior; define invalid existing-pack refusal, align corruption testing with immutable mmap ownership, and test failed import preserves the prior manifest (reviews/2026-12-01-advise.md).

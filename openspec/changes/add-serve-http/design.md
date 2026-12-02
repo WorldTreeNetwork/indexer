@@ -24,24 +24,46 @@ segments plus deltas. Load-harness will set a requests/second and p99 bar.
   Linux's default `vm.max_map_count` (65,530), and one mapping per segment is
   ~40 mappings in total. `FsStore` stays a fine build-time store; `import`
   converts it.
-- Writers create `segments/.s{seq}.seg.tmp`, fsync, rename. The manifest is
+- **Writers are exclusive and never clobber.** A writer creates
+  `segments/.s{seq:020}.seg.tmp` with create-new semantics, so a second writer
+  for the same seq fails at once; a tmp left by a crashed writer must be
+  removed by the operator (the error names it). Commit publishes by
+  `hard_link(tmp, final)` then removes the tmp: a hard link fails if the final
+  name exists, so a published pack is never replaced. The manifest is
   installed last, by writing `.manifest.ixsm.tmp` and renaming over
   `manifest.ixsm`, so a reader never sees a manifest whose packs are absent.
-- A pack is immutable once renamed. A seq names the same segment for the
-  life of a lineage (publisher invariant, index-format design); the server
-  still checks every chunk against the manifest before serving it.
+- **A published pack is immutable.** Nothing in this crate writes, truncates
+  or replaces it. External in-place writes or truncation of a live pack are
+  unsupported: a truncation can fault the process (SIGBUS) and a rewrite of a
+  chunk already verified is not re-detected. Corruption that is on disk
+  before a chunk is first verified is detected and refused (500).
+- **Existing packs at import.** For each segment of the candidate manifest:
+  if the installed manifest lists the same seq with an identical descriptor
+  and chunk size, the pack is kept without reading it; if a pack file exists
+  for any other reason (leftover of a failed import, another lineage), import
+  hashes all of its chunks against the candidate descriptor and refuses with
+  an error on any length or hash mismatch, leaving the pack and the installed
+  manifest untouched; otherwise the pack is written. Any import error leaves
+  the previously installed manifest in place and servable.
+- A seq names the same segment for the life of a lineage (publisher
+  invariant, index-format design); the server still checks every chunk
+  against the manifest before serving it.
 - Old packs are not deleted (out of scope). Deleting a mapped file is safe on
   Unix; responses in flight keep their mapping alive.
 
 ## Library API (`index_server`)
 
-- `store::PackWriter` — a `ChunkSink` for one segment: `PackWriter::create(data_dir, seq)`,
-  pass `&mut writer` to `SegmentBuilder::new`, then `writer.commit(&desc)`
-  (checks chunk count and seq, fsyncs, renames). Drop without commit removes
-  the tmp file.
-- `store::import(data_dir, &SignedManifest, &impl ChunkSource) -> Result<ImportReport>` —
-  writes every pack the manifest lists that is not already present with the
-  right length, verifying each chunk as it copies, then installs the manifest.
+- `store::PackWriter` — a `ChunkSink` for one segment: `PackWriter::create(data_dir, seq)`
+  (exclusive, fails if a writer or tmp exists), pass `&mut writer` to
+  `SegmentBuilder::new`, then `writer.commit(&desc)` (checks seq and the exact
+  chunk refs written, fsyncs, publishes without clobbering). Drop without
+  commit removes its own tmp file.
+- `store::import(data_dir, &SignedManifest, &VerifyingKey, &impl ChunkSource) -> Result<ImportReport>` —
+  verifies the manifest with the trusted key (the trust boundary: descriptors
+  come only from a verified manifest), refuses one that is not newer than an
+  installed manifest from the same key (re-installing the same id is a
+  no-op), handles existing packs as above, writes the rest verifying each
+  chunk as it copies, then installs the manifest.
 - `store::install_manifest(data_dir, &SignedManifest)` — the atomic rename alone.
 - `AppState` — cheap `Clone`; `state.current() -> Arc<Snapshot>`;
   `state.reload() -> Result<ReloadOutcome>` (`Adopted{sequence}`, `Unchanged`, `Refused(reason)`).
@@ -77,9 +99,11 @@ segments plus deltas. Load-harness will set a requests/second and p99 bar.
   pool (`spawn_blocking`): they decode, may fault, and on a cache miss the
   `index-format` `Index` copies the chunk out of the mmap into an `Arc<[u8]>`
   and re-hashes it (`VerifyingSource` is not optional in the landed API).
-  The Index cache holds `--lookup-cache-chunks` verified chunks (default 256,
-  64 MiB at 256 KiB). This is the one place a lookup allocates a chunk-sized
-  buffer; it is bounded by the cache, not per request on a hit. Follow-up
+  The Index cache retains at most `--lookup-cache-chunks` verified chunks
+  (default 256, 64 MiB at 256 KiB). That bounds retained entries, not total
+  lookup memory: lookups in flight, and an old snapshot still held by a
+  request during a swap, hold further chunk copies. Load-harness owns the
+  capacity thresholds. A lookup that hits a corrupt chunk is 500, never 404. Follow-up
   for index-format, not this change: a way to supply pre-verified chunks.
 - **Manifest.** Served from a `Bytes` held by the snapshot (no copy).
 - **Snapshot access.** `arc_swap::ArcSwap<Snapshot>`; a request loads it once
@@ -88,16 +112,40 @@ segments plus deltas. Load-harness will set a requests/second and p99 bar.
 
 ## Manifest swap (DECISION 1)
 
-Reload runs on an interval (`--reload-secs`, default 30, 0 = off) and on
-SIGHUP. It reads `manifest.ixsm`; if its id equals the current id, nothing
-happens. Otherwise it verifies the signature with the trusted key, refuses a
-manifest whose `sequence` is not greater (`is_newer_than`), and opens packs:
-a segment whose `(seq, chunks)` equals one in the current snapshot reuses that
-`Arc<Pack>` (mapping and verification bytes); others are mapped fresh and
-their lengths checked. Any missing or short pack refuses the manifest and the
-old one keeps serving. A new `Index` is opened over the new pack set (no I/O
-at open; directories reload lazily). Startup requires a valid manifest and
-all packs, else the process exits non-zero.
+Reload runs on an interval (`--reload-secs`, default 30, 0 = off), on SIGHUP,
+and through `AppState::reload`. **Reloads are serialized**: one mutex is held
+from reading `manifest.ixsm` through publishing the new snapshot, and the
+freshness check compares against the snapshot actually published at that
+moment, so the served sequence never decreases however reloads overlap.
+
+Adoption policy, all checked under that mutex:
+
+1. `manifest.ixsm` parses and verifies with the configured publisher key
+   (the key is fixed for the process).
+2. Same id as the served manifest → `Unchanged`.
+3. `sequence` must be greater than the served one (`is_newer_than`). Skipped
+   generations are accepted: polling can miss intermediate manifests, so the
+   parent link is not required to be the served manifest and
+   `check_successor` is not applied. Signature + strictly greater sequence
+   within a pinned chunk size is the trust rule; compaction semantics are the
+   publisher's responsibility (index-format design).
+4. `chunk_size` must equal the served one. A different chunk size is a new
+   lineage and needs a restart.
+5. A segment whose seq the served manifest also lists must have an identical
+   descriptor (same chunk refs, stream and directory offsets); a conflicting
+   descriptor for an existing seq is refused (publisher invariant violated).
+6. Packs: a segment equal to a served one reuses that `Arc<Pack>` (mapping
+   and verification bytes; reuse identity is seq + chunk size + chunk refs,
+   and the mapping length equals `chunks × chunk_size`); any other segment is
+   mapped fresh and its file length must equal `chunks × chunk_size`. A
+   missing or wrong-length pack refuses the manifest.
+
+On any refusal the current snapshot keeps serving untouched and the reason is
+logged and returned (`ReloadOutcome::Refused`). On success a new `Index` is
+opened over the new pack set (no I/O at open; directories reload lazily) and
+the snapshot pointer is replaced. Responses already in flight keep the old
+snapshot and its mappings alive until they finish. Startup requires a valid
+manifest and all packs, else the process exits non-zero.
 
 ## HTTP routes
 

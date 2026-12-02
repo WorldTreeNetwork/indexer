@@ -4,14 +4,29 @@
 The server SHALL read its index from a data directory holding `manifest.ixsm`
 (a signed manifest) and, for each segment the manifest lists, a pack file
 `segments/s{seq:020}.seg` of exactly `chunks × chunk_size` bytes whose chunk
-`i` is bytes `[i·chunk_size, (i+1)·chunk_size)`. The `import` operation SHALL
-write every missing pack from a chunk source, verifying each chunk, and SHALL
-install the manifest last by atomic rename.
+`i` is bytes `[i·chunk_size, (i+1)·chunk_size)`. A published pack SHALL NOT
+be replaced or rewritten by the server or its writers: a pack writer SHALL be
+exclusive per seq and SHALL refuse to publish over an existing pack. The
+`import` operation SHALL accept only a manifest that verifies with the trusted
+key and is newer than the installed one, SHALL write every missing pack from a
+chunk source verifying each chunk, SHALL refuse an existing pack that does not
+match the manifest, and SHALL install the manifest last by atomic rename. A
+failed import SHALL leave the previously installed manifest in place.
 
 #### Scenario: import then serve
 - GIVEN a signed manifest and its chunks in an `FsStore`
 - WHEN `import` runs into an empty data directory and the server starts on it
 - THEN every chunk the manifest lists is served with its exact bytes
+
+#### Scenario: concurrent writers for one seq
+- GIVEN a pack writer open for seq s
+- WHEN a second writer is created for seq s, or a writer commits where a pack for s already exists
+- THEN it fails and the existing pack is unchanged
+
+#### Scenario: failed import keeps the prior manifest
+- GIVEN an installed manifest and a leftover pack whose bytes do not match the next manifest
+- WHEN that next manifest is imported
+- THEN import fails, the pack is unchanged, and the installed manifest is still the prior one
 
 #### Scenario: missing pack refuses startup
 - GIVEN a data directory whose manifest lists a segment with no pack
@@ -60,9 +75,14 @@ memory mapping without copying them into a per-request buffer.
 - THEN the status is 404
 
 #### Scenario: corrupt chunk
-- GIVEN a pack whose bytes for one chunk were altered after startup
-- WHEN a client first fetches that chunk
-- THEN the status is 500 and no chunk bytes are returned
+- GIVEN a pack whose bytes for one chunk were corrupted on disk before the server mapped it
+- WHEN a client first fetches that chunk, and when a lookup needs it
+- THEN both responses are 500 and no chunk bytes are returned
+
+#### Scenario: repeated chunk occurrences
+- GIVEN two segments containing a chunk with the same root
+- WHEN a client fetches that root, and the server resolves each occurrence by torrent position
+- THEN the root is served once by address and each position resolves to its own segment's bytes
 
 #### Scenario: browser preflight
 - WHEN a client sends `OPTIONS /chunks/{root}` with `Access-Control-Request-Headers: range`
@@ -91,9 +111,14 @@ deleted record SHALL be 404.
 
 ### Requirement: Manifest hot swap
 The server SHALL adopt a newer validly signed manifest from the data directory
-without restarting, SHALL refuse a manifest that is not newer or whose packs
-are incomplete while continuing to serve the current one, and SHALL reuse the
-mapping and verification state of every segment unchanged between the two.
+without restarting, and SHALL serialize reloads so the served sequence never
+decreases. It SHALL accept skipped generations (any greater sequence from the
+trusted key) and SHALL refuse, while continuing to serve the current manifest,
+a manifest that is not newer, has a different chunk size, gives an existing
+seq a different descriptor, or whose packs are missing or of the wrong length.
+It SHALL reuse the mapping and verification state of every segment whose seq,
+chunk size and chunk refs are unchanged. A response in flight SHALL keep the
+bytes it started with across a swap.
 
 #### Scenario: append a delta
 - GIVEN a running server on manifest sequence n
@@ -103,3 +128,26 @@ mapping and verification state of every segment unchanged between the two.
 #### Scenario: stale manifest refused
 - WHEN an older manifest is installed and the server reloads
 - THEN the server keeps serving the newer one
+
+#### Scenario: overlapping reloads
+- GIVEN reloads running concurrently while manifests n+1 then n+2 are installed
+- WHEN they all finish
+- THEN every observed served sequence is non-decreasing and the final one is n+2
+
+#### Scenario: skipped generation
+- GIVEN a server on sequence n
+- WHEN sequence n+2 is installed without the server ever seeing n+1, and it reloads
+- THEN it adopts n+2
+
+#### Scenario: changed chunk size refused
+- WHEN a validly signed newer manifest with a different chunk size is installed and the server reloads
+- THEN the reload is refused and the current manifest keeps serving
+
+#### Scenario: conflicting descriptor refused
+- WHEN a validly signed newer manifest lists an existing seq with different chunk refs and the server reloads
+- THEN the reload is refused and the current manifest keeps serving
+
+#### Scenario: body survives a swap
+- GIVEN a chunk body obtained before a swap that drops its segment
+- WHEN the swap completes
+- THEN the body still holds the original bytes
