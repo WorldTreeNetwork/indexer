@@ -7,8 +7,9 @@ is in the served index, or registered with
 dictionary. Compact mode (the `compact` parameter absent or `1`) SHALL
 return `peers` as 6-byte IPv4 entries and `peers6` as 18-byte IPv6
 entries. `compact=0` SHALL return a list of dictionaries with `ip`,
-`peer id` and `port` for both families. The list SHALL omit the
-announcing `peer_id` and SHALL contain at most 50 peers. Counts SHALL
+`peer id` and `port` for both families. The list SHALL omit the announcing endpoint and SHALL contain at most
+50 peers. One `peer_id` SHALL keep at most one IPv4 endpoint and one
+IPv6 endpoint; an announce SHALL replace only its own family's endpoint. Counts SHALL
 include the announcer. The stored address SHALL be the request's source
 address and the announced listen port. The `ip` parameter SHALL be
 ignored. `info_hash` and `peer_id` SHALL be raw 20-byte values.
@@ -16,7 +17,12 @@ ignored. `info_hash` and `peer_id` SHALL be raw 20-byte values.
 #### Scenario: two HTTP peers see each other
 - GIVEN a mirrored infohash and two clients with different peer ids
 - WHEN each announces that infohash over HTTP
-- THEN each response's compact peer list contains the other's address and listen port, and not its own peer id
+- THEN each response's compact peer list contains the other's address and listen port, and not its own announcing endpoint
+
+#### Scenario: one peer id keeps both families
+- GIVEN one peer id announces a mirrored infohash from IPv4 and from IPv6
+- WHEN a third client announces over IPv4
+- THEN the IPv4 list contains the first client's IPv4 endpoint and the IPv6 list contains its IPv6 endpoint
 
 #### Scenario: unmirrored infohash is refused
 - GIVEN an infohash that is not in the index and not registered
@@ -63,9 +69,11 @@ infohashes that are mirrored or have a live swarm, each with `complete`,
 scrape SHALL return one 12-byte slot per requested hash, in order, with
 zeros for an unmirrored hash, and SHALL NOT create a swarm for it. A
 request with zero hashes or more than 74 SHALL be `invalid request`.
-`downloaded` SHALL count distinct peers that sent a `completed` event
-since process start and MAY reset on restart. A seeder that never sent
-`completed` SHALL NOT increment it.
+`downloaded` SHALL be a saturating `u32` on the swarm, incremented once
+per accepted `completed` event. It SHALL increment again if that peer
+completes after `stopped`, expiry, or eviction. Evicting the swarm
+SHALL drop the counter. A seeder that never sent `completed` SHALL NOT
+increment it. It MAY reset on restart.
 
 #### Scenario: counts follow the swarm
 - GIVEN one seeder (`left` 0) and one leecher have announced a mirrored infohash
@@ -95,16 +103,38 @@ insert. No client input SHALL grow tracker memory past those caps.
 - WHEN a new peer id announces
 - THEN the peer with the oldest announce is gone and the new peer is stored
 
+#### Scenario: completed counts again after eviction
+- GIVEN a peer sent `completed` and was then evicted
+- WHEN that peer id sends `completed` again
+- THEN `downloaded` is 2
+
+#### Scenario: a full address is refused without eviction
+- GIVEN an address is already at the per-address cap
+- WHEN a new peer announces from that address
+- THEN the response is `retry later` and no existing peer was evicted
+
+#### Scenario: repeated and oversized queries are rejected
+- WHEN an announce repeats `port`, or contains a bare `%`, or the query string is longer than 4096 bytes
+- THEN the response is `invalid request` and no peer is stored
+
 ### Requirement: Membership stays off the hot path
 The tracker SHALL NOT call the index on an announce or scrape for a swarm
-already validated at the current manifest generation, for an
-extra-registered infohash, or for an infohash in the negative cache for
-that generation. A cold check SHALL run only when a membership token is
-available (default 32 per second) and SHALL otherwise return `retry later`
-without caching and without writing a peer. Adopting a manifest SHALL
-clear the negative cache and SHALL leave swarms in place until the next
-announce or scrape re-checks them. A swarm whose infohash has left the
-index and is not extra-registered SHALL then be dropped and refused.
+already validated at the sampled generation, for an extra-registered
+infohash, or for an infohash in the negative cache for that generation.
+A cold check SHALL run only when both a rate token (default 32 per
+second) and an in-flight permit (default 8, no queue) are held, and
+SHALL otherwise return `retry later` without caching and without writing
+a peer. A dropped HTTP request SHALL NOT abort a lookup that already
+holds a permit, and SHALL NOT let in-flight lookups exceed that cap.
+A scrape SHALL reserve every cold token and one permit before any lookup,
+SHALL run those lookups sequentially, and SHALL write no cache and no
+swarm if the reservation fails or any lookup returns an error. A lookup
+result SHALL be applied only when the generation is still the one sampled
+with the snapshot. Adopting a manifest SHALL store the snapshot, then
+increment the generation, then clear the negative cache, and SHALL leave
+swarms in place until the next announce or scrape re-checks them. A swarm
+whose infohash has left the index and is not extra-registered SHALL then
+be dropped and refused.
 
 #### Scenario: a tombstone refuses the next announce
 - GIVEN a swarm for an infohash that a reload tombstones
@@ -115,6 +145,16 @@ index and is not extra-registered SHALL then be dropped and refused.
 - GIVEN an infohash was refused and then a reload adds it
 - WHEN a client announces it
 - THEN the announce succeeds
+
+#### Scenario: a late lookup does not stamp the new generation
+- GIVEN a membership lookup is paused before it is applied
+- WHEN a reload adopts a new manifest and the lookup then finishes
+- THEN its result is not cached and the announce is `retry later`
+
+#### Scenario: a second cold lookup waits for no queue
+- GIVEN the in-flight permit count is 1 and one lookup is still inside the index
+- WHEN another unknown infohash is announced
+- THEN that announce is `retry later` and does not start a second lookup
 
 ### Requirement: Extra tracked infohashes
 `AppState::register_tracked_infohash([u8; 20]) -> Result<(), ExtraCapFull>`
