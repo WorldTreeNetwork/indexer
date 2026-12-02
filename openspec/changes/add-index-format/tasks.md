@@ -13,6 +13,9 @@
 - [ ] Golden multi-chunk fixture (16 KiB chunks: padding, oversized term, tombstone, directory across a boundary), offsets recovered independently, chunk ids pinned
 - [ ] Malformed-input tests: overlong/overflow varints, non-canonical envelope, trailing bytes, bad chunk size, bad chunk count, unknown codec, wrong-length chunk, wrong key, altered body
 - [ ] Lookup-semantics tests: changed hash/title, delete+reinsert, duplicate infohash, equal prefix across blocks, shadowed first result with limit, long/multibyte/empty queries, compaction equivalence
+- [ ] Builder streaming tests: chunk emitted before `finish`; sink failure leaves no descriptor
+- [ ] Compaction-range tests: mid-list run rejected, suffix run keeps tombstones and answers, full compaction drops tombstones (seqs [1,2,3] example)
+- [ ] `rust-toolchain.toml` pin; golden test asserts `char::UNICODE_VERSION`
 - [ ] Lineage tests: `check_successor` (append, rewrite, wrong parent, sequence, chunk size, publisher), `missing_chunks` dedup and reuse
 - [ ] Sparse-source test: fetch-on-miss retry, error propagation, fetched-chunk count
 - [ ] `torrent_layout` with order and v1 hash test
@@ -31,5 +34,5 @@
 
 ## Owed amendments — advise round 2, 2026-12-01
 
-- [ ] R2-A: Make the public SegmentBuilder sink available during incremental construction, reconcile build/compaction streaming and failure semantics, and add before-finish emission and sink-error tests (reviews/2026-12-01-advise-r2.md).
-- [ ] R2-B: Reconcile contiguous-run compaction with strictly ascending, non-reused segment sequences; pin placement, sequence allocation/renumbering or restricted ranges, historical-validation ownership and torrent-path implications; add consecutive-sequence partial-compaction coverage with newer overlapping updates/deletions (reviews/2026-12-01-advise-r2.md).
+- [x] R2-A: Make the public SegmentBuilder sink available during incremental construction, reconcile build/compaction streaming and failure semantics, and add before-finish emission and sink-error tests (reviews/2026-12-01-advise-r2.md).
+- [x] R2-B: Reconcile contiguous-run compaction with strictly ascending, non-reused segment sequences; pin placement, sequence allocation/renumbering or restricted ranges, historical-validation ownership and torrent-path implications; add consecutive-sequence partial-compaction coverage with newer overlapping updates/deletions (reviews/2026-12-01-advise-r2.md).

@@ -14,9 +14,12 @@ collections. A tombstone SHALL carry only an identifier.
 A segment SHALL hold at most `max_entries` entries strictly ascending by
 identifier bytes, an infohash prefix index, a title term index and a
 directory, encoded as one byte stream with physical offsets. A segment SHALL
-NOT change after it is built. The builder SHALL stream record chunks to a sink
-as they fill, SHALL reject unsorted or duplicate identifiers and oversized
-records, and SHALL cut a new segment every `max_entries` entries.
+NOT change after it is built. The builder SHALL hold its sink from
+construction and hand each completed chunk to it during `push`, SHALL reject
+unsorted or duplicate identifiers and oversized records, and SHALL cut a new
+segment every `max_entries` entries. After any input or sink error the builder
+SHALL yield no segment descriptor; chunks already emitted MAY remain in the
+sink.
 
 #### Scenario: identical input builds identical segments
 - GIVEN the same entries, chunk size and entry cap
@@ -27,6 +30,16 @@ records, and SHALL cut a new segment every `max_entries` entries.
 - GIVEN entries whose identifiers are not strictly ascending
 - WHEN they are pushed to the builder
 - THEN the builder returns an error and emits no segment descriptor
+
+#### Scenario: chunks are emitted before finish
+- GIVEN a builder whose pushed records exceed one chunk
+- WHEN the pushes return and `finish` has not been called
+- THEN the sink has already received at least one chunk
+
+#### Scenario: sink failure
+- GIVEN a sink that fails on its second chunk
+- WHEN records are pushed past that point
+- THEN the sink's error is returned, later calls fail, and `finish` yields no descriptor
 
 #### Scenario: golden multi-chunk layout
 - GIVEN entries at 16 KiB chunks that need internal padding, a term whose postings exceed one chunk, a tombstone, and a directory crossing a chunk boundary
@@ -81,8 +94,12 @@ manifest that names its parent by id, with a greater sequence, the same
 publisher and the same chunk size. Readers SHALL resolve the newest segment
 first, and an entry SHALL be hidden when a newer segment holds its identifier.
 The manifest SHALL report the distinct chunks absent from any older manifest.
-Compaction of a contiguous run of segments SHALL produce bounded segments and
-SHALL drop tombstones only when the run starts at the oldest segment.
+Compaction SHALL accept only a run of segments ending at the newest segment,
+SHALL append bounded replacement segments with seqs above every existing seq,
+SHALL drop tombstones only when the run starts at the oldest segment, and
+SHALL reject any other range with a typed error. Segment seqs SHALL be
+strictly ascending within a manifest; never reusing a seq is the publisher's
+invariant.
 Freshness (refusing a manifest not newer than the retained one) is the
 caller's responsibility, supported by a sequence comparison.
 
@@ -100,6 +117,12 @@ caller's responsibility, supported by a sequence comparison.
 - GIVEN a base and two deltas
 - WHEN all segments are compacted
 - THEN identifier, infohash and title answers are unchanged and the result holds no tombstones
+
+#### Scenario: suffix-only compaction
+- GIVEN segments with seqs 1, 2, 3 where seq 3 updates A's title and tombstones B, which seq 1 holds
+- WHEN compaction of seq 2 alone is requested
+- THEN it fails with a compaction-range error
+- AND compaction of seqs 2–3 yields segments [1, 4] that keep B's tombstone and give unchanged answers
 
 #### Scenario: delta fetch is small
 - GIVEN a parent manifest and a child that appends one delta segment

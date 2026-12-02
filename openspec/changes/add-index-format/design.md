@@ -1,7 +1,9 @@
 # Design: add-index-format
 
 Amended 2026-12-01 after advise round 1 (`reviews/2026-12-01-advise.md`,
-R1–R6). Section tags `[R#]` mark the answers.
+R1–R6) and round 2 (`reviews/2026-12-01-advise-r2.md`, R2-A, R2-B, notes).
+Section tags `[R#]` mark the answers. R2-B follows orchestrator DECISION 1 in
+`steer.md`.
 
 ## ADR: index format (proposed ADR-001, folds into ARCHITECTURE.md)
 
@@ -34,9 +36,12 @@ raw. Updates arrive as crawls that touch a small fraction of items.
    pinned torrent order (every chunk is a whole piece; no pad files).
 5. **Deltas** are new segments appended to the manifest: upserts (full
    records) and tombstones (identifier only). Newest segment wins per
-   identifier. **Compaction** merges a contiguous run of segments into a new
-   run of bounded base segments; tombstones are dropped only when the run
-   starts at the oldest segment `[R5]`.
+   identifier. **Compaction** merges a **newest-suffix run** of segments (a
+   run that ends at the newest segment; the whole list is the full case) into
+   new bounded segments appended with fresh seqs above the current maximum.
+   Tombstones are dropped only when the run starts at the oldest segment
+   (full compaction). Any other range is rejected with
+   `Error::CompactionRange` `[R2-B, steer.md DECISION 1]`.
 6. The manifest is **Ed25519-signed** (strict verification) over a canonical
    binary body with a domain-separation prefix. Verifiers pass the trusted
    publisher key; the key in the body must equal it. Every varint is
@@ -54,7 +59,10 @@ segment (~31 base segments at 129M with the default cap, plus deltas); each
 visit is a cached directory plus one or a few chunks. No block compression yet:
 the codec byte is reserved (`0 = raw`); a reader SHALL reject an unknown codec,
 so adding a codec is an extension that old readers refuse loudly, not a silent
-compatibility promise `[R2]`.
+compatibility promise `[R2]`. Space held by superseded base entries is
+reclaimed only by full compaction, and a full compaction re-cuts the base
+segments, so most chunk ids change and replicas re-fetch most of the index.
+Mid-list or leveled compaction is a later change, not this one.
 
 **Rejected.** (a) SHA-1-addressed chunks: weak, and v2 clients would not share
 hashes. (b) One merkle tree over the whole index: a delta would change every
@@ -67,7 +75,8 @@ directory reads.
 
 ## Capacity and memory `[R1]`
 
-Estimates, to be measured (see Unverified hypotheses):
+**Unmeasured estimates** (see Measurements owed). The spike's 8–16 GB covers
+record payload only; the table is the whole index:
 
 | Part | Per record | At 129M |
 |---|---|---|
@@ -79,14 +88,25 @@ Estimates, to be measured (see Unverified hypotheses):
 
 Peak memory:
 
-- **Build** of one segment: entries are streamed in sorted order and record
-  chunks are emitted to a `ChunkSink` as they fill. Held in memory: infohash
-  entries (12 B/entry) and the term map (term → ordinal list, ~4 B per
-  posting plus term strings). Budget at the default cap: ≤ 512 MiB. The
-  scale fixture measures it.
+- **Build** of one segment `[R2-A]`: the builder owns a `&mut ChunkSink`
+  from construction (`SegmentBuilder::new(cfg, seq, &mut sink)`); each
+  `push` appends to the current record block and hands every completed chunk
+  to the sink before returning. Record bytes are never retained beyond the
+  chunk being filled. Held in memory: infohash entries (12 B/entry) and the
+  term map (term → ordinal list, ~4 B per posting plus term strings).
+  Target budget at the default cap: ≤ 512 MiB, unmeasured; the scale fixture
+  measures a full configured segment including term-map, string and allocator
+  overhead. If it misses, the default cap drops; the format does not change.
+- **Failure** `[R2-A]`: a sink error is returned unchanged from the `push` or
+  `finish` that hit it; so is an input error (unsorted, duplicate, oversized
+  record). The builder is then dead: later calls return an error and it yields
+  no `SegmentDesc`. Chunks already handed to the sink stay there; they are
+  content-addressed and unreferenced until a manifest names them, so no
+  rollback is needed.
 - **Compaction**: a k-way merge of per-segment sorted cursors (one chunk
-  buffered per input) feeding the segment builder, which cuts a new segment
-  every `max_entries`. Peak = build budget + one chunk per input segment.
+  buffered per input) feeding the same streaming builder, which cuts a new
+  segment every `max_entries`. Peak = build budget + one chunk per input
+  segment.
 - **Reader**: one parsed directory per segment (fences only: ~one fence per
   chunk, ~40 B each; ~2–4 MB per 4M-entry segment) plus whatever chunk cache
   the caller's source keeps.
@@ -223,7 +243,13 @@ neither is ever reported as "not found".
   `get_by_infohash(h)` is the first of those.
 - **Title**: tokenize = Unicode lowercase (`char::to_lowercase`), split into
   maximal runs of `char::is_alphanumeric` characters, truncate each token to
-  at most 64 bytes on a char boundary, deduplicate. No Unicode normalization
+  at most 64 bytes on a char boundary, deduplicate. The character tables are
+  those of the Rust `core` library of the pinned toolchain (`rust-toolchain.toml`
+  pins it); the golden test asserts `char::UNICODE_VERSION` equals the version
+  recorded with the fixture. A toolchain bump that changes the
+  Unicode version is a tokenizer change: the golden fixture includes non-ASCII
+  titles so the change is caught, and indexes built before it are rebuilt by a
+  full compaction. No Unicode normalization
   (NFC/NFKC) is applied; ingest may normalize titles before building.
   Writer and reader use the same function. A query with no tokens returns no
   results. Results: visible live records whose token set contains every query
@@ -234,14 +260,33 @@ neither is ever reported as "not found".
 ## Lineage `[R5]`
 
 - Segment list order is authoritative (oldest first); `seq` is strictly
-  ascending in that order and never reused within a lineage.
+  ascending in that order. Readers enforce that within one manifest and
+  check a child against its parent with `check_successor`. "Never reused
+  within a lineage" is a **publisher-side writer invariant**: the publisher
+  allocates every new seq above the maximum it has ever issued. A reader
+  holding only the parent cannot prove historical non-reuse and does not try.
+- **Compaction ranges** `[R2-B, steer.md DECISION 1]`: `compact` accepts only
+  a run `k..n` ending at the newest segment. The child's segment list is the
+  parent's `0..k` unchanged followed by the replacement segments, with seqs
+  `first_seq, first_seq+1, …` where `first_seq` > every seq in the parent.
+  Tombstones are kept unless `k = 0`. A run that does not end at the newest
+  segment returns `Error::CompactionRange`. Retained segments keep their seqs,
+  so their torrent paths `s{seq}/c{index}` do not change. Example: segments
+  seq `[1, 2, 3]`, where 3 tombstones B and updates A's title. Compacting
+  `1..2` (seq 2 only) is rejected: a replacement appended as seq 4 would sit
+  above 3 and resurrect B. Compacting `1..3` (seqs 2, 3) yields `[1, 4]`, B's
+  tombstone kept because seq 1 still holds B, and answers unchanged.
+  Compacting `0..3` yields `[4]` (or `[4, 5, …]` when over the cap) with no
+  tombstones.
 - A child manifest has `parent = id(parent)`, `sequence > parent.sequence`,
   the same publisher and the same `chunk_size`. A different chunk size starts
   a new lineage (no parent).
 - `Manifest::check_successor(parent, parent_id) -> Transition` validates
   those and classifies: `Append` (parent's segments are a prefix of the
-  child's) or `Rewrite` (anything else, e.g. compaction). The adopter must
-  hold the full chunk set after adoption; correctness of a rewrite is the
+  child's) or `Rewrite` (anything else, e.g. compaction). A complete replica
+  (server, seeding peer) holds every chunk the child lists after adopting it;
+  a sparse reader (browser) adopts the manifest alone and fetches chunks on
+  demand, so the full chunk set is never a precondition for querying; correctness of a rewrite is the
   publisher's signature, not a structural proof.
 - **Freshness is the caller's job.** The crate does not know the current head.
   A client retains its last adopted manifest and refuses any manifest whose
@@ -260,8 +305,11 @@ neither is ever reported as "not found".
   byte order equals manifest order). Each file is `chunk_size` bytes with
   pieces root = chunk root; the v1 piece list is the chunk SHA-1s in that
   order. Repeated chunks are repeated files. The signed manifest MAY be added
-  as the last file, path `~manifest.ixsm` (`~` sorts after `s`); being last,
-  it is the only short v1 piece and needs no pad. Building the `.torrent` and
+  as the last file, path `~manifest.ixsm` (`~` sorts after `s`). It may span
+  several pieces (~3.8 MB of chunk refs at 19 GB / 256 KiB); being last, only
+  its final piece may be short, so no pad file is needed. The torrent
+  publisher hashes all of its v1 pieces, computes its own v2 pieces root and,
+  when it is larger than one piece, supplies its piece layer. Building the `.torrent` and
   binding its infohash to the manifest is `serve-index-torrent`'s job.
 - **Sparse reads**: `ChunkSource::chunk(&ChunkId) -> Result<Arc<[u8]>>`.
   A sparse store returns `MissingChunk(id)`; the caller fetches that chunk,
@@ -278,15 +326,18 @@ ChunkId([u8;32]); ChunkRef { root: ChunkId, sha1: [u8;20] }; chunk_root(&[u8]) -
 trait ChunkSink { fn put(&mut self, r: ChunkRef, bytes: Vec<u8>) -> Result<()> }
 trait ChunkSource { fn chunk(&self, id: &ChunkId) -> Result<Arc<[u8]>> }
 MemStore (sink + source), FsStore (feature "fs"), VerifyingSource<S>
-SegmentBuilder::new(BuildConfig { chunk_size, max_entries }, seq)
-    .push(Entry) -> Result<()> ; .finish(&mut impl ChunkSink) -> Result<Option<SegmentDesc>>
+SegmentBuilder::new(BuildConfig { chunk_size, max_entries }, seq, &mut impl ChunkSink)
+    .push(Entry) -> Result<()>       // emits completed chunks to the sink
+    .finish() -> Result<Option<SegmentDesc>>   // None for zero entries; no desc after any error
 build_segments(cfg, first_seq, sorted entries, sink) -> Result<Vec<SegmentDesc>>  // cuts every max_entries
 Manifest { publisher, sequence, parent, created_unix, chunk_size, segments: Vec<SegmentDesc> }
 Manifest::sign(&SigningKey) -> SignedManifest; SignedManifest::{to_bytes, from_bytes, verify(&VerifyingKey), id}
 Manifest::{missing_chunks, check_successor, is_newer_than}; torrent_layout(&Manifest)
 Index::open(Manifest, source) -> Index
 Index::{get(id), find_by_infohash(&h), get_by_infohash(&h), search_title(q, limit)}
-compact(&Index, range, cfg, first_seq, sink) -> Vec<SegmentDesc>
+compact(&Index, range: Range<usize>, cfg, first_seq, sink) -> Result<Vec<SegmentDesc>>
+    // Error::CompactionRange unless range is non-empty and range.end == segment count;
+    // Error::CompactionRange if first_seq <= max seq in the index
 tokenize(&str) -> Vec<String>
 ```
 

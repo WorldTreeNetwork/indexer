@@ -22,8 +22,10 @@ rebuilds. Torznab needs text search, so the format must carry a title index.
   one byte stream and cut into fixed-size chunks. The full index is a run of
   base segments with disjoint identifier ranges; builds stream and never hold
   the whole index in memory. Deltas are newer segments that carry upserts and
-  tombstones; readers resolve newest-first. Compaction merges a run of
-  segments into new bounded segments.
+  tombstones; readers resolve newest-first. Compaction merges a newest-suffix
+  run of segments into new bounded segments appended with fresh seqs
+  (`steer.md` DECISION 1); only a full compaction drops tombstones and
+  reclaims superseded space.
 - Chunk: exactly `chunk_size` bytes (a power of two, 16 KiB–16 MiB, default
   256 KiB), equal to the torrent piece length. Address = BEP 52 SHA-256 merkle
   root of the chunk; the manifest also records its SHA-1 (the v1 piece hash).
