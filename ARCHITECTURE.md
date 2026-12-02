@@ -19,6 +19,7 @@ Rust workspace, `members = ["crates/*"]`, toolchain pinned to 1.95.0 with
 |---|---|---|
 | `crates/index-format` | Wasm-safe index format: segments, chunks, signed manifest, sparse lookups, torrent layout. No filesystem, network, threads or randomness in default features. | `openspec/specs/index-format/spec.md` |
 | `crates/index-server` | The one server binary (axum 0.8 + tokio). Owns the data directory (`<data>/manifest.ixsm` installed last by atomic rename, `<data>/segments/s{seq:020}.seg` packs, `<data>/.publish.lock` held by every publisher through `store::Publisher`), serves `/manifest`, `/chunks/{root}`, `/v1/items`, `/v1/infohash`, `/healthz`, and hot-swaps manifests. Each protocol plugs in as a `routes()` module merged in `app::router` or a listener spawned in `app::start`. | `openspec/specs/serve-http/spec.md` |
+| `crates/index-server` (`torznab`) | `GET /api` Torznab (caps, search and its typed variants), magnets from configured trackers, bounded pack reads per search. | `openspec/specs/serve-torznab/spec.md` |
 
 ## ADR-001: index format
 
@@ -102,3 +103,11 @@ rule. The only supported writer is `index_server::store::Publisher`; install
 refuses a manifest that is not newer and packs that are missing or the wrong
 length. Old packs are never garbage-collected yet (follow-up `indexer-4m3`).
 Undo: drop the lock in a later change; no data-format impact.
+
+## Torznab search bound
+
+Folded 2026-12-02 from `add-serve-torznab` (no ADR). Orchestrator DECISION 5:
+the spec states the narrower guarantee honestly (a per-search pack-read
+budget, with residual cache-hit work disclosed) instead of changing
+index-format now. A tight bound is follow-up `indexer-pb1`
+(`search_title_bounded`); an empty-query latest feed is `indexer-jqr`.
