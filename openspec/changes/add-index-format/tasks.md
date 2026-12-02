@@ -28,3 +28,8 @@
 - [x] R4: Pin determinism scope and block formation, duplicate identifiers, record counts, physical stream offsets/padding and oversized-entry behavior; add a multi-chunk golden fixture task.
 - [x] R5: Specify lineage/sequence/adoption responsibilities and unique missing-chunk set semantics for reuse, duplicates, compaction, non-parent inputs and chunk-size changes; reconcile the delta-fetch scenario.
 - [x] R6: Pin torrent occurrence/file ordering and metadata alignment handoff, plus sparse browser missing-chunk/error/retry and wide-offset contracts; add hybrid and sparse-source validation tasks.
+
+## Owed amendments — advise round 2, 2026-12-01
+
+- [ ] R2-A: Make the public SegmentBuilder sink available during incremental construction, reconcile build/compaction streaming and failure semantics, and add before-finish emission and sink-error tests (reviews/2026-12-01-advise-r2.md).
+- [ ] R2-B: Reconcile contiguous-run compaction with strictly ascending, non-reused segment sequences; pin placement, sequence allocation/renumbering or restricted ranges, historical-validation ownership and torrent-path implications; add consecutive-sequence partial-compaction coverage with newer overlapping updates/deletions (reviews/2026-12-01-advise-r2.md).
