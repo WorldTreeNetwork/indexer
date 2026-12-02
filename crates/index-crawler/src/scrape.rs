@@ -1,17 +1,56 @@
-//! Scrape HTTP client, page parsing, and identifier-order checks.
+//! Scrape HTTP client, page parsing, identifier order, and query membership.
 //!
-//! `total` is accepted as part of the JSON shape when present and is never
-//! read for a decision.
+//! Each request's `fields` list carries a token of the query, the page
+//! index, and the attempt. The scrape service can replay a body when that
+//! string and `count` are reused, and it ignores `q` and `cursor` for that
+//! lookup. `total` is accepted as part of the JSON shape when present and
+//! is never read for a decision.
 
 use anyhow::{bail, Context, Result};
 use serde_json::Value;
 
-use crate::records::hex_val;
+use crate::records::{hex_val, parse_timestamp, unix_to_date};
 
 pub const CACHE_CONTROL: &str = "no-cache";
 pub const PRAGMA: &str = "no-cache";
-const FIELDS: &str =
-    "identifier,btih,title,item_size,mediatype,collection,oai_updatedate,publicdate,addeddate";
+
+const FIELD_NAMES: &[&str] = &[
+    "identifier",
+    "btih",
+    "title",
+    "item_size",
+    "mediatype",
+    "collection",
+    "oai_updatedate",
+    "publicdate",
+    "addeddate",
+];
+
+/// Canonical fields plus a token of `query`, `page`, and `attempt`.
+///
+/// The same inputs always produce the same string, so a resumed attempt 0
+/// repeats it. A later rejection attempt does not.
+pub fn fields_header(query: &str, page: u32, attempt: u32) -> String {
+    let mut hash = 0xcbf2_9ce4_8422_2325u64;
+    hash = mix(hash, query.as_bytes());
+    hash = mix(hash, &page.to_le_bytes());
+    hash = mix(hash, &attempt.to_le_bytes());
+    let mut out = FIELD_NAMES.join(",");
+    out.push_str(&format!(",c{hash:016x}"));
+    out
+}
+
+fn mix(hash: u64, bytes: &[u8]) -> u64 {
+    fnv(fnv(hash, &(bytes.len() as u64).to_le_bytes()), bytes)
+}
+
+fn fnv(mut hash: u64, bytes: &[u8]) -> u64 {
+    for &byte in bytes {
+        hash ^= u64::from(byte);
+        hash = hash.wrapping_mul(0x100_0000_01b3);
+    }
+    hash
+}
 
 /// What the crawl asks the transport to send.
 pub struct ScrapeRequest<'a> {
@@ -72,9 +111,9 @@ impl ScrapeTransport for ReqwestTransport {
     }
 }
 
-pub fn scrape_url(base: &str, query: &str, page_size: u32, cursor: Option<&str>) -> String {
+pub fn scrape_url(base: &str, query: &str, page_size: u32, cursor: Option<&str>, fields: &str) -> String {
     let count = page_size.to_string();
-    let mut pairs = vec![("fields", FIELDS), ("q", query), ("count", count.as_str())];
+    let mut pairs = vec![("fields", fields), ("q", query), ("count", count.as_str())];
     if let Some(cursor) = cursor {
         pairs.push(("cursor", cursor));
     }
@@ -280,6 +319,200 @@ pub fn query_param(url: &str, key: &str) -> Option<String> {
     None
 }
 
+/// Reject a page whose items contradict a checkable clause of `query`.
+///
+/// An empty item list is not a contradiction. `*:*` has no checkable clause.
+/// A date clause matches when any parsed value of that field falls on a UTC
+/// day inside the inclusive range, even if the list also contains earlier days.
+pub fn check_page(items: &[Value], query: &str) -> Result<()> {
+    if items.is_empty() {
+        return Ok(());
+    }
+    let checks = plan_query(query);
+    for item in items {
+        if let Some(clause) = failing_clause(item, &checks) {
+            let id = item
+                .get("identifier")
+                .and_then(Value::as_str)
+                .filter(|s| !s.is_empty())
+                .unwrap_or("(no identifier)");
+            bail!("page does not match the query: item {id} fails {clause}");
+        }
+    }
+    Ok(())
+}
+
+enum Check {
+    Eq {
+        display: String,
+        field: String,
+        value: String,
+    },
+    Date {
+        display: String,
+        field: String,
+        start: Option<String>,
+        end: Option<String>,
+    },
+}
+
+fn plan_query(query: &str) -> Vec<Check> {
+    let mut checks = Vec::new();
+    for clause in split_and(query) {
+        let clause = clause.trim();
+        if clause.is_empty() || clause == "*:*" || clause == "*" {
+            continue;
+        }
+        if clause.starts_with('-') || clause.starts_with("NOT ") {
+            continue;
+        }
+        if clause.contains(" OR ") || clause.contains('(') || clause.contains(')') {
+            continue;
+        }
+        if let Some(check) = parse_check(clause) {
+            checks.push(check);
+        }
+    }
+    checks
+}
+
+/// Split on ` AND ` only outside parentheses and quotes.
+fn split_and(query: &str) -> Vec<&str> {
+    let mut out = Vec::new();
+    let mut start = 0;
+    let mut depth = 0i32;
+    let mut quote = false;
+    let mut chars = query.char_indices().peekable();
+    while let Some((i, c)) = chars.next() {
+        if quote {
+            if c == '\\' {
+                chars.next();
+            } else if c == '"' {
+                quote = false;
+            }
+            continue;
+        }
+        match c {
+            '"' => quote = true,
+            '(' => depth += 1,
+            ')' => depth -= 1,
+            ' ' if depth == 0 && query[i..].starts_with(" AND ") => {
+                out.push(&query[start..i]);
+                for _ in 0..4 {
+                    chars.next();
+                }
+                start = i + " AND ".len();
+            }
+            _ => {}
+        }
+    }
+    out.push(&query[start..]);
+    out
+}
+
+fn parse_check(clause: &str) -> Option<Check> {
+    let (field, value) = clause.split_once(':')?;
+    match field {
+        "mediatype" | "collection" | "identifier" => {
+            if !is_token(value) {
+                return None;
+            }
+            Some(Check::Eq {
+                display: clause.to_string(),
+                field: field.to_string(),
+                value: value.to_string(),
+            })
+        }
+        "oai_updatedate" | "publicdate" | "addeddate" => {
+            let inner = value.strip_prefix('[')?.strip_suffix(']')?;
+            let (lo, hi) = inner.split_once(" TO ")?;
+            Some(Check::Date {
+                display: clause.to_string(),
+                field: field.to_string(),
+                start: bound(lo)?,
+                end: bound(hi)?,
+            })
+        }
+        _ => None,
+    }
+}
+
+fn bound(s: &str) -> Option<Option<String>> {
+    if s == "*" {
+        Some(None)
+    } else if is_day(s) {
+        Some(Some(s.to_string()))
+    } else {
+        None
+    }
+}
+
+fn is_day(s: &str) -> bool {
+    let b = s.as_bytes();
+    b.len() == 10
+        && b[4] == b'-'
+        && b[7] == b'-'
+        && b.iter()
+            .enumerate()
+            .all(|(i, c)| i == 4 || i == 7 || c.is_ascii_digit())
+}
+
+fn is_token(s: &str) -> bool {
+    !s.is_empty()
+        && s.bytes()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'_' | b'-' | b'.' | b':'))
+}
+
+fn failing_clause<'a>(item: &Value, checks: &'a [Check]) -> Option<&'a str> {
+    for check in checks {
+        let ok = match check {
+            Check::Eq { field, value, .. } => field_has(item, field, value),
+            Check::Date {
+                field, start, end, ..
+            } => item
+                .get(field.as_str())
+                .is_some_and(|v| any_day_in_range(v, start.as_deref(), end.as_deref())),
+        };
+        if !ok {
+            return Some(match check {
+                Check::Eq { display, .. } | Check::Date { display, .. } => display.as_str(),
+            });
+        }
+    }
+    None
+}
+
+fn field_has(item: &Value, field: &str, want: &str) -> bool {
+    match item.get(field) {
+        Some(Value::String(s)) => s == want,
+        Some(Value::Array(items)) => items.iter().any(|v| v.as_str() == Some(want)),
+        _ => false,
+    }
+}
+
+fn any_day_in_range(v: &Value, start: Option<&str>, end: Option<&str>) -> bool {
+    let values: Vec<&str> = match v {
+        Value::String(s) => vec![s.as_str()],
+        Value::Array(items) => items.iter().filter_map(Value::as_str).collect(),
+        _ => return false,
+    };
+    values.into_iter().any(|s| day_in_range(s, start, end))
+}
+
+fn day_in_range(s: &str, start: Option<&str>, end: Option<&str>) -> bool {
+    let Some(unix) = parse_timestamp(s) else {
+        return false;
+    };
+    let day = unix_to_date(unix);
+    if start.is_some_and(|lo| day.as_str() < lo) {
+        return false;
+    }
+    if end.is_some_and(|hi| day.as_str() > hi) {
+        return false;
+    }
+    true
+}
+
 pub fn percent_decode(s: &str) -> String {
     let b = s.as_bytes();
     let mut out = Vec::with_capacity(b.len());
@@ -349,5 +582,112 @@ mod tests {
         let page = parse_page(with_total).unwrap();
         assert!(page.items.is_empty());
         assert!(page.cursor.is_none());
+    }
+    #[test]
+    fn fields_header_is_stable_and_changes_with_each_input() {
+        let base = fields_header("*:*", 0, 0);
+        assert_eq!(base, fields_header("*:*", 0, 0));
+        assert_ne!(base, fields_header("*:*", 1, 0));
+        assert_ne!(base, fields_header("*:*", 0, 1));
+        assert_ne!(base, fields_header("collection:nasa", 0, 0));
+        const CANON: &str = "identifier,btih,title,item_size,mediatype,collection,oai_updatedate,publicdate,addeddate";
+        assert!(base.starts_with(CANON), "{base}");
+        let token = &base[CANON.len() + 1..];
+        assert_eq!(token.len(), 17, "{token}");
+        assert!(
+            token.starts_with('c') && token[1..].bytes().all(|b| b.is_ascii_hexdigit()),
+            "{token}"
+        );
+        let url = scrape_url(
+            "https://archive.org/services/search/v1/scrape",
+            "*:*",
+            10_000,
+            Some("abc"),
+            &base,
+        );
+        assert_eq!(query_param(&url, "fields").as_deref(), Some(base.as_str()));
+        assert_eq!(query_param(&url, "count").as_deref(), Some("10000"));
+        assert_eq!(query_param(&url, "q").as_deref(), Some("*:*"));
+        assert_eq!(query_param(&url, "cursor").as_deref(), Some("abc"));
+    }
+
+    #[test]
+    fn date_list_matches_when_any_day_is_inside() {
+        let both = json!({"identifier":"00-042-154","oai_updatedate":["2009-08-26T00:00:00Z","2023-02-23T00:00:00Z"]});
+        assert!(check_page(&[both], "oai_updatedate:[2020-01-01 TO *]").is_ok());
+        let only = json!({"identifier":"old","oai_updatedate":["2009-08-26T00:00:00Z"]});
+        let err = check_page(&[only], "oai_updatedate:[2020-01-01 TO *]").unwrap_err();
+        assert!(err.to_string().contains("does not match"), "{err}");
+        assert!(
+            err.to_string().contains("oai_updatedate:[2020-01-01 TO *]"),
+            "{err}"
+        );
+        let missing = json!({"identifier":"bare","mediatype":"movies"});
+        assert!(check_page(&[missing], "oai_updatedate:[2020-01-01 TO *]").is_err());
+    }
+
+    #[test]
+    fn inclusive_day_range_and_a_string_date() {
+        let q = "addeddate:[2010-01-01 TO 2010-12-31]";
+        let inside = json!({"identifier":"a","addeddate":"2010-06-01T12:00:00Z"});
+        assert!(check_page(&[inside], q).is_ok());
+        for day in ["2010-01-01", "2010-12-31"] {
+            let item = json!({"identifier":"edge","addeddate":[format!("{day}T00:00:00Z")]});
+            assert!(check_page(&[item], q).is_ok(), "{day}");
+        }
+        for day in ["2009-12-31", "2011-01-01"] {
+            let item = json!({"identifier":"out","addeddate":[format!("{day}T00:00:00Z")]});
+            assert!(check_page(&[item], q).is_err(), "{day}");
+        }
+        let public = json!({"identifier":"p","publicdate":"2020-05-01T00:00:00Z"});
+        assert!(check_page(&[public], "publicdate:[2020-01-01 TO *]").is_ok());
+    }
+
+    #[test]
+    fn collection_mediatype_and_identifier_must_match() {
+        let ok =
+            json!({"identifier":"wanted","mediatype":"movies","collection":["nasa","opensource"]});
+        assert!(check_page(
+            &[ok],
+            "collection:nasa AND mediatype:movies AND identifier:wanted"
+        )
+        .is_ok());
+        let bad = json!({"identifier":"b","mediatype":"movies","collection":["prelinger"]});
+        let err = check_page(&[bad], "collection:nasa AND mediatype:movies").unwrap_err();
+        assert!(err.to_string().contains("does not match"), "{err}");
+        assert!(err.to_string().contains("collection:nasa"), "{err}");
+        let other = json!({"identifier":"wanted","mediatype":"audio"});
+        assert!(check_page(&[other], "identifier:other").is_err());
+    }
+
+    #[test]
+    fn or_parentheses_and_negatives_are_not_false_rejects() {
+        let audio = json!({"identifier":"a","mediatype":"audio","collection":"nasa"});
+        assert!(check_page(
+            std::slice::from_ref(&audio),
+            "mediatype:movies OR mediatype:audio"
+        )
+        .is_ok());
+        assert!(check_page(
+            std::slice::from_ref(&audio),
+            "collection:nasa AND -mediatype:movies"
+        )
+        .is_ok());
+        assert!(check_page(
+            std::slice::from_ref(&audio),
+            "collection:nasa AND NOT mediatype:movies"
+        )
+        .is_ok());
+        assert!(check_page(std::slice::from_ref(&audio), "*:*").is_ok());
+        assert!(check_page(&[], "mediatype:movies").is_ok());
+        let old =
+            json!({"identifier":"a","mediatype":"audio","oai_updatedate":["2009-08-26T00:00:00Z"]});
+        let q = "(mediatype:movies OR mediatype:audio) AND oai_updatedate:[2020-01-01 TO *]";
+        let err = check_page(&[old], q).unwrap_err();
+        assert!(
+            err.to_string().contains("oai_updatedate:[2020-01-01 TO *]"),
+            "{err}"
+        );
+        assert!(check_page(&[audio], "collection:prelinger AND -mediatype:movies").is_err());
     }
 }

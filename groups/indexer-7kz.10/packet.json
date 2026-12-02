@@ -1,0 +1,80 @@
+{
+  "schema_version": "1.0",
+  "id": "pkt-fix-crawler-stale-response-act",
+  "node_id": "indexer-7kz.10",
+  "change_id": "fix-crawler-stale-response",
+  "capability": "ingest-crawler",
+  "role": "builder",
+  "requester": {
+    "id": "agt-grok-builder-stale-response",
+    "kind": "model",
+    "harness": "grok",
+    "signing": {
+      "mode": "stand-in",
+      "stand_in_id": "agt-grok-builder-stale-response"
+    }
+  },
+  "assignee": {
+    "id": "agt-grok-builder-stale-response",
+    "kind": "model",
+    "harness": "grok",
+    "signing": {
+      "mode": "stand-in",
+      "stand_in_id": "agt-grok-builder-stale-response"
+    }
+  },
+  "goal": "Act on fix-crawler-stale-response: reject scrape pages that belong to another query. Each request sends a unique fields token so a cached body for a different q or cursor is not reused. Checkable query terms (mediatype, collection, identifier, and the date fields the crawler stores) reject a page that does not match. A rejected page is retried and never spooled.",
+  "anchors": [
+    {
+      "symbol": "docs/spikes/ia-scrape-stale-response/finding.md",
+      "invariant": "fields string and count are the cache key; cursor and q are not"
+    },
+    {
+      "symbol": "openspec/changes/fix-crawler-stale-response/design.md",
+      "invariant": "token per request, which clauses are checkable"
+    },
+    {
+      "symbol": "crates/index-crawler/src/scrape.rs",
+      "invariant": "fields header and page membership"
+    },
+    {
+      "symbol": "crates/index-crawler/src/run.rs",
+      "invariant": "retry uses a new fields token and does not spool a rejected page"
+    }
+  ],
+  "acceptance": {
+    "kind": "command",
+    "command": "cargo test -p index-crawler && cargo clippy -p index-crawler --all-targets -- -D warnings"
+  },
+  "out_of_scope": [
+    {
+      "item": "Garbage collection of packs a rewrite no longer lists",
+      "tracked_as": "indexer-4m3"
+    },
+    {
+      "item": "A live or large crawl of archive.org"
+    },
+    {
+      "item": "Editing crates/index-server or a mesh-transport crate"
+    }
+  ],
+  "constraints": {
+    "permission": "write",
+    "paths": [
+      "crates/index-crawler",
+      "openspec/changes/fix-crawler-stale-response",
+      "docs/spikes/ia-scrape-stale-response",
+      "groups/indexer-7kz.10"
+    ],
+    "do_not": [
+      "push",
+      "fold",
+      "edit crates/index-format",
+      "edit crates/index-server",
+      "delete published packs",
+      "contact archive.org from tests"
+    ]
+  },
+  "load_class": "intention-critical",
+  "rigor": "change"
+}

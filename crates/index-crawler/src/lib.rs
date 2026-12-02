@@ -3,8 +3,11 @@
 //!
 //! `total` is never a progress, completeness, or termination signal. Fetching
 //! stops when a page has no `cursor`. A page whose identifiers rewind or
-//! repeat is discarded. `full` will not replace an installed index with a
-//! much smaller base unless the operator passes `--allow-shrink`.
+//! repeat is discarded, and so is a page whose items contradict a checkable
+//! term of the query. The default `*:*` query has no such term; a per-request
+//! fields token is what keeps a stale body from being spooled as that crawl.
+//! `full` will not replace an installed index with a much smaller base unless
+//! the operator passes `--allow-shrink`.
 
 mod clock;
 pub mod options;

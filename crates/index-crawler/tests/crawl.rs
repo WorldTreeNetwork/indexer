@@ -89,6 +89,7 @@ struct Script {
     prelude: VecDeque<Prelude>,
     total: u64,
     gets: u32,
+    seen_urls: Vec<String>,
     saw_cache: bool,
     saw_ua: String,
     gate: Option<Gate>,
@@ -104,6 +105,7 @@ impl Script {
             prelude: VecDeque::new(),
             total: 1,
             gets: 0,
+            seen_urls: Vec::new(),
             saw_cache: false,
             saw_ua: String::new(),
             gate: None,
@@ -114,6 +116,7 @@ impl Script {
 impl ScrapeTransport for Script {
     fn get(&mut self, request: &ScrapeRequest) -> Result<ScrapeResponse> {
         self.gets += 1;
+        self.seen_urls.push(request.url.to_string());
         self.saw_cache = request.cache_control == "no-cache" && request.pragma == "no-cache";
         self.saw_ua = request.user_agent.to_string();
         if let Some(gate) = &self.gate {
@@ -832,4 +835,168 @@ fn write_http(sock: &mut TcpStream, status: u16, extra: &[(&str, &str)], body: &
 #[allow(dead_code)]
 fn _path_buf(p: &Path) -> PathBuf {
     p.to_path_buf()
+}
+
+fn in_collection(mut v: Value, collection: &str) -> Value {
+    v["collection"] = json!([collection]);
+    v
+}
+
+const CANON_FIELDS: &str =
+    "identifier,btih,title,item_size,mediatype,collection,oai_updatedate,publicdate,addeddate";
+
+fn assert_fields_token(fields: &str) {
+    assert!(fields.starts_with(CANON_FIELDS), "{fields}");
+    let token = &fields[CANON_FIELDS.len() + 1..];
+    assert_eq!(token.len(), 17, "{token}");
+    assert!(
+        token.starts_with('c') && token[1..].bytes().all(|b| b.is_ascii_hexdigit()),
+        "{token}"
+    );
+}
+
+fn assert_distinct_attempts(urls: &[String]) {
+    let mut fields = Vec::new();
+    for url in urls {
+        let header = query_param(url, "fields").unwrap();
+        assert_fields_token(&header);
+        assert_eq!(query_param(url, "count").as_deref(), Some("10"), "{url}");
+        fields.push(header);
+    }
+    let mut uniq = fields.clone();
+    uniq.sort();
+    uniq.dedup();
+    assert_eq!(uniq.len(), fields.len(), "{fields:?}");
+}
+
+const REJECT_SLEEPS: [Duration; 7] = [
+    Duration::from_secs(1),
+    Duration::from_secs(2),
+    Duration::from_secs(4),
+    Duration::from_secs(8),
+    Duration::from_secs(16),
+    Duration::from_secs(32),
+    Duration::from_secs(64),
+];
+
+#[test]
+fn refresh_rejects_another_querys_page() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = dir.path().join("data");
+    let state = dir.path().join("state");
+    let mut full = in_collection(item_dated("n-a", 1, "2024-06-01"), "nasa");
+    full["mediatype"] = json!("movies");
+    let mut script = Script::new(vec![vec![full]]);
+    let mut o = opts(&data, &state);
+    o.query = "collection:nasa AND mediatype:movies".to_string();
+    crawl(&o, &mut script, &mut Hooks::default()).unwrap();
+    let installed = manifest(&data);
+    let before = packs(&data);
+    let after_full = script.seen_urls.len();
+
+    let mut foreign = in_collection(item_dated("p-a", 2, "2010-01-01"), "prelinger");
+    foreign["mediatype"] = json!("movies");
+    // Each rejection is a new request. The fixture serves one page per refresh
+    // round, so every attempt needs its own copy of the foreign page.
+    script.refresh = vec![vec![vec![foreign]]; 8];
+    o.mode = Mode::Refresh;
+    let mut clock = ManualClock::default();
+    let err = crawl_clock(&o, &mut script, &mut Hooks::default(), &mut clock).unwrap_err();
+    assert!(err.to_string().contains("does not match"), "{err}");
+    assert!(
+        err.to_string().contains("page rejected after 8 attempts"),
+        "{err}"
+    );
+    assert_eq!(clock.sleeps, REJECT_SLEEPS);
+    assert_eq!(manifest(&data), installed);
+    assert_eq!(packs(&data), before);
+    assert!(!state.join("pages/00000000.page").exists());
+    let refresh_urls = &script.seen_urls[after_full..];
+    assert_eq!(refresh_urls.len(), 8);
+    assert_distinct_attempts(refresh_urls);
+    assert!(refresh_urls.iter().all(|url| query_param(url, "q")
+        .unwrap()
+        .contains("oai_updatedate:[2024-05-30 TO *]")));
+}
+
+#[test]
+fn full_rejects_another_collection_and_publishes_a_matching_one() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = dir.path().join("data");
+    let state = dir.path().join("state");
+    let foreign = vec![
+        in_collection(item("p-a", 1), "prelinger"),
+        in_collection(item("p-b", 2), "prelinger"),
+    ];
+    let mut script = Script::new(vec![foreign]);
+    let mut o = opts(&data, &state);
+    o.query = "collection:nasa AND mediatype:movies".to_string();
+    let mut clock = ManualClock::default();
+    let err = crawl_clock(&o, &mut script, &mut Hooks::default(), &mut clock).unwrap_err();
+    assert!(err.to_string().contains("does not match"), "{err}");
+    assert!(err.to_string().contains("collection:nasa"), "{err}");
+    assert_eq!(clock.sleeps, REJECT_SLEEPS);
+    assert!(!store::manifest_path(&data).exists());
+    assert!(!state.join("pages/00000000.page").exists());
+    assert_eq!(script.seen_urls.len(), 8);
+    assert_distinct_attempts(&script.seen_urls);
+
+    let pages = vec![
+        vec![
+            in_collection(item("n-a", 1), "nasa"),
+            in_collection(item("n-b", 2), "nasa"),
+        ],
+        vec![in_collection(item("n-c", 3), "nasa")],
+    ];
+    let state_ok = dir.path().join("state-ok");
+    let mut script = Script::new(pages);
+    o.state = state_ok;
+    let report = crawl(&o, &mut script, &mut Hooks::default()).unwrap();
+    assert!(report.published);
+    assert_eq!(report.records, 3);
+    for id in ["n-a", "n-b", "n-c"] {
+        let hit = lookup(&data, &key().verifying_key(), id).unwrap().unwrap();
+        assert_eq!(hit.collections, vec!["nasa".to_string()]);
+        assert_eq!(hit.mediatype, "movies");
+    }
+    assert_eq!(script.seen_urls.len(), 2);
+    assert_distinct_attempts(&script.seen_urls);
+}
+
+#[test]
+fn mid_crawl_foreign_page_is_not_spooled() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = dir.path().join("data");
+    let state = dir.path().join("state");
+    let pages = vec![
+        vec![
+            in_collection(item("n-a", 1), "nasa"),
+            in_collection(item("n-b", 2), "nasa"),
+        ],
+        vec![
+            in_collection(item("p-c", 3), "prelinger"),
+            in_collection(item("p-d", 4), "prelinger"),
+        ],
+    ];
+    let mut script = Script::new(pages);
+    let mut o = opts(&data, &state);
+    o.query = "collection:nasa AND mediatype:movies".to_string();
+    let mut clock = ManualClock::default();
+    let err = crawl_clock(&o, &mut script, &mut Hooks::default(), &mut clock).unwrap_err();
+    assert!(err.to_string().contains("does not match"), "{err}");
+    assert!(err.to_string().contains("collection:nasa"), "{err}");
+    assert_eq!(clock.sleeps, REJECT_SLEEPS);
+    let crawl: Value =
+        serde_json::from_slice(&fs::read(state.join("crawl.json")).unwrap()).unwrap();
+    assert_eq!(crawl["next_page"], 1);
+    assert!(state.join("pages/00000000.page").is_file());
+    assert!(!state.join("pages/00000001.page").exists());
+    assert!(!store::manifest_path(&data).exists());
+    assert_eq!(script.seen_urls.len(), 9);
+    assert_distinct_attempts(&script.seen_urls);
+    let page1 = query_param(&script.seen_urls[0], "cursor");
+    assert!(page1.is_none());
+    assert!(script.seen_urls[1..]
+        .iter()
+        .all(|url| query_param(url, "cursor").is_some()));
 }

@@ -113,11 +113,20 @@ pub fn run<T: ScrapeTransport, C: Clock>(
 
     let mut last_request: Option<u64> = None;
     while !crawl.fetch_done {
-        let url = scrape::scrape_url(&crawl.scrape_url, &crawl.query, crawl.page_size, crawl.cursor.as_deref());
         let mut failures = 0u32;
         loop {
+            // The attempt is part of the fields token. HTTP retries inside
+            // fetch_body repeat this URL; a rejected page returns here.
+            let fields = scrape::fields_header(&crawl.query, crawl.next_page, failures);
+            let url = scrape::scrape_url(
+                &crawl.scrape_url,
+                &crawl.query,
+                crawl.page_size,
+                crawl.cursor.as_deref(),
+                &fields,
+            );
             let body = fetch_body(transport, clock, &mut last_request, opts.min_interval, &url, &opts.user_agent)?;
-            match accept_page(&body, crawl.prev_last_id.as_deref(), opts.chunk_size) {
+            match accept_page(&body, crawl.prev_last_id.as_deref(), opts.chunk_size, &crawl.query) {
                 Ok(accepted) => {
                     state::write_page(&state::page_path(&opts.state, crawl.next_page), &accepted.records)?;
                     crawl.next_page += 1;
@@ -299,9 +308,10 @@ struct Accepted {
     max_updated: u64,
 }
 
-fn accept_page(body: &[u8], prev_last: Option<&str>, chunk_size: u32) -> std::result::Result<Accepted, String> {
+fn accept_page(body: &[u8], prev_last: Option<&str>, chunk_size: u32, query: &str) -> std::result::Result<Accepted, String> {
     let parsed = scrape::parse_page(body).map_err(|e| e.to_string())?;
     let last_id = scrape::check_order(&parsed.items, prev_last, parsed.cursor.as_deref()).map_err(|e| e.to_string())?;
+    scrape::check_page(&parsed.items, query).map_err(|e| e.to_string())?;
     let mut records = Vec::new();
     let mut skipped_bad = 0u64;
     let mut skipped_no_btih = 0u64;
