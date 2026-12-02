@@ -39,3 +39,13 @@ Detail in `reviews/2026-12-02-advise.md`. Contract edits only; no product code.
 - [x] S5 Feature gate: `native-peer` off by default (or `signal` in its own crate), or the "server does not link str0m or quinn" claim scoped to `-p index-server` builds; EYES and by-hand build commands corrected so they do not unify the feature into the server
 - [x] S6 Move design-only rules into the spec delta as SHALLs: capacity `min(local, remote, 1 MiB)` with missing = 65536 and 0 = unlimited; glare and one session per remote id; browser backpressure gate; outbound queue cap; QUIC roles and the 5-second fingerprint match; the 25-second `join` refresh. Scenarios for glare and for a side that stays at 262144
 - [ ] Architecture review round 2 accept after S1 to S6
+
+## Owed from advise round 2, 2026-12-02 (send-back, fable-arch-review)
+
+Detail in `reviews/2026-12-02-advise-r2.md`. S1 to S6 are answered. Contract edits only; no product code.
+
+- [ ] S7 Self-connection: remove "a second mesh session to the same process is refused by mesh-core's self-connection check" from the spec and the "backstop" clause from the design (the nonce is per session, `lib.rs:766` and `lib.rs:1088`). State what happens to a duplicate session after both sides reconnect signalling: accepted and bounded by `max_sessions`, or guarded by remote certificate fingerprint
+- [ ] S8 Answer rewrite: a browser that answers rewrites its own answer before `setLocalDescription` (not "an answer before `setRemoteDescription`"); same line in the design; capacity is read from the remote description as received; Limits says the answering-browser path was not spiked
+- [ ] S9 Per-IP cap behind a proxy: make the 32 per source IP limit an operator setting, or state in Consequences that a reverse-proxied server meshes at most 32 peers
+- [ ] S10 Task lines 3, 6 and 8 match the amended spec (`native-peer` off by default; answering browser; re-arm, `chunk_size` cap and `Urgent` re-want), and tasks name the QUIC dial limits and the glare rule
+- [ ] Architecture review round 3 accept after S7 to S10
