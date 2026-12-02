@@ -62,6 +62,6 @@ indexer failing.
   (`crates/index-format/src/index.rs`); each Index cache miss copies and
   re-hashes one chunk (FACT 15).
 - Outcome: new node, contract written against the landed API; no
-  index-format change needed (the work bound is enforced at the chunk source).
+  index-format change needed (the pack-read budget is enforced at the chunk source).
 - Authority: ORCHESTRATE grant on indexer-7kz; node is dependency-ready
   (indexer-7kz.7 closed), so ACTIVE BUILD.
