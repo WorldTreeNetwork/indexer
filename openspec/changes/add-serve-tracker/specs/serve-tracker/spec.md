@@ -7,22 +7,27 @@ is in the served index, or registered with
 dictionary. Compact mode (the `compact` parameter absent or `1`) SHALL
 return `peers` as 6-byte IPv4 entries and `peers6` as 18-byte IPv6
 entries. `compact=0` SHALL return a list of dictionaries with `ip`,
-`peer id` and `port` for both families. The list SHALL omit the announcing endpoint and SHALL contain at most
-50 peers. One `peer_id` SHALL keep at most one IPv4 endpoint and one
-IPv6 endpoint; an announce SHALL replace only its own family's endpoint. Counts SHALL
-include the announcer. The stored address SHALL be the request's source
-address and the announced listen port. The `ip` parameter SHALL be
+`peer id` and `port` for both families. The response SHALL omit every
+entry whose `peer_id` equals the announcer's, in both families, and
+SHALL contain at most 50 entries counting both lists together. A peer
+entry SHALL be one endpoint, the source address of that announce plus
+the announced port. A second announce of the same pair SHALL refresh
+that entry. An announce from another address, including the other
+family, SHALL store a second entry. Each entry SHALL keep its own
+`peer_id` and its own last-announce time. Counts SHALL include the
+announcer's entries. The parameters `ip`, `ipv4`, and `ipv6` SHALL be
 ignored. `info_hash` and `peer_id` SHALL be raw 20-byte values.
 
 #### Scenario: two HTTP peers see each other
 - GIVEN a mirrored infohash and two clients with different peer ids
 - WHEN each announces that infohash over HTTP
-- THEN each response's compact peer list contains the other's address and listen port, and not its own announcing endpoint
+- THEN each response's compact peer list contains the other's address and listen port, and no entry with the announcer's own peer id
 
-#### Scenario: one peer id keeps both families
+#### Scenario: one peer id announced on both families is two entries
 - GIVEN one peer id announces a mirrored infohash from IPv4 and from IPv6
 - WHEN a third client announces over IPv4
-- THEN the IPv4 list contains the first client's IPv4 endpoint and the IPv6 list contains its IPv6 endpoint
+- THEN the IPv4 list contains the first client's IPv4 entry and the IPv6 list contains its IPv6 entry
+- AND the first client's own IPv4 response contains neither of its entries
 
 #### Scenario: unmirrored infohash is refused
 - GIVEN an infohash that is not in the index and not registered
@@ -45,8 +50,9 @@ announce or scrape with a bad connection id SHALL get an error whose
 message is `Connection ID missmatch` and SHALL NOT change peer state.
 IPv4 peer entries SHALL be 6 bytes and IPv6 entries SHALL be 18 bytes,
 chosen from the source family, except an IPv4-mapped IPv6 source which
-SHALL be stored and answered as IPv4. Every UDP reply SHALL be at most
-1024 bytes. The UDP IP field SHALL be ignored.
+SHALL be stored and answered as one IPv4 entry. Every UDP reply SHALL be
+at most 1024 bytes. The UDP IP field SHALL be ignored. The reply SHALL
+omit every entry whose `peer_id` equals the announcer's.
 
 #### Scenario: two UDP peers see each other
 - GIVEN a mirrored infohash
@@ -63,40 +69,51 @@ SHALL be stored and answered as IPv4. Every UDP reply SHALL be at most
 - THEN the reply is at most 1024 bytes and contains at most 50 peers
 
 ### Requirement: Scrape
-HTTP `GET` and `POST` `/scrape` SHALL return a `files` dictionary of raw
-infohashes that are mirrored or have a live swarm, each with `complete`,
-`downloaded` and `incomplete`. An unmirrored hash SHALL be omitted. UDP
-scrape SHALL return one 12-byte slot per requested hash, in order, with
-zeros for an unmirrored hash, and SHALL NOT create a swarm for it. A
-request with zero hashes or more than 74 SHALL be `invalid request`.
-`downloaded` SHALL be a saturating `u32` on the swarm, incremented once
-per accepted `completed` event. It SHALL increment again if that peer
-completes after `stopped`, expiry, or eviction. Evicting the swarm
-SHALL drop the counter. A seeder that never sent `completed` SHALL NOT
-increment it. It MAY reset on restart.
+Scrape SHALL be read-only. It SHALL NOT create a swarm, SHALL NOT call
+the index, and SHALL NOT mutate the peer table. HTTP `GET` and `POST`
+`/scrape` SHALL return a `files` dictionary with one raw infohash key
+per requested unique hash, each with `complete`, `downloaded`, and
+`incomplete`. UDP scrape SHALL return one 12-byte slot per requested
+hash, in order, repeating a duplicated hash. A hash with no existing
+swarm — unknown, not mirrored, or mirrored with no announce yet — SHALL
+report zeros on both transports. A request with zero hashes or more than
+74 SHALL be `invalid request`. `complete` and `incomplete` SHALL leave
+expired entries out and the scrape SHALL NOT remove them. `downloaded`
+SHALL be the swarm's saturating `u32`, incremented once per accepted
+`completed` announce, and SHALL NOT change during a scrape. It SHALL
+increment again if that entry completes after `stopped`, expiry, or
+eviction. Evicting the swarm SHALL drop the
+counter. An entry that never sent `completed` SHALL NOT increment it.
+It MAY reset on restart.
 
 #### Scenario: counts follow the swarm
 - GIVEN one seeder (`left` 0) and one leecher have announced a mirrored infohash
 - WHEN a client scrapes it over HTTP and over UDP
 - THEN complete/seeders is 1 and incomplete/leechers is 1
 
-#### Scenario: HTTP omits an unknown hash
-- WHEN a client scrapes an infohash that is not mirrored and has no swarm
-- THEN the HTTP `files` dictionary omits it, and the UDP slot is zeros
+#### Scenario: a hash with no swarm is zeros
+- WHEN a client scrapes an infohash that has no swarm
+- THEN the HTTP `files` entry is zeros, the UDP slot is zeros, and no swarm is created
 
 ### Requirement: Expiry, stop, and eviction
-A peer SHALL be dropped `interval * 2` seconds after its last announce
-(default interval 1800) and SHALL be dropped immediately on `stopped`.
-Peer state SHALL stay within the configured caps. A new peer past the
-per-swarm or total cap SHALL evict the oldest announce. A new swarm past
-the swarm cap SHALL evict the least recently active swarm. A new address
-past the per-address cap SHALL be refused with `retry later` and no
-insert. No client input SHALL grow tracker memory past those caps.
+Each peer entry SHALL expire `interval * 2` seconds after its own last
+announce (default interval 1800). Expired entries SHALL be removed by a
+later announce on that swarm and by the sweeper, not by scrape. A
+`stopped` announce SHALL remove only the entry for the address it
+arrived from. Peer state SHALL stay within the configured caps. A new
+entry past the per-swarm or total cap SHALL evict the oldest announce.
+A new swarm past the swarm cap SHALL evict the least recently active
+swarm. A new address past the per-address cap SHALL be refused with
+`retry later` and no insert. Each entry SHALL charge one address, so
+the per-address map SHALL NOT exceed the peer cap (the 4 MiB line at
+the default cap and a 64-byte counter). No client input SHALL
+grow tracker memory past those caps.
 
 #### Scenario: a silent peer expires
 - GIVEN a peer has announced
 - WHEN the clock advances past two intervals and the swarm is scraped
-- THEN that peer is absent and the incomplete count is 0
+- THEN the incomplete count is 0 and the scrape leaves the entry in place
+- AND the next announce on that swarm, or the sweeper, removes it
 
 #### Scenario: the oldest peer is evicted
 - GIVEN a swarm already at its peer cap
@@ -118,23 +135,33 @@ insert. No client input SHALL grow tracker memory past those caps.
 - THEN the response is `invalid request` and no peer is stored
 
 ### Requirement: Membership stays off the hot path
-The tracker SHALL NOT call the index on an announce or scrape for a swarm
-already validated at the sampled generation, for an extra-registered
-infohash, or for an infohash in the negative cache for that generation.
-A cold check SHALL run only when both a rate token (default 32 per
-second) and an in-flight permit (default 8, no queue) are held, and
+The tracker SHALL NOT call the index on a scrape. On an announce it
+SHALL NOT call the index for a swarm whose stored sequence equals the
+sequence of the one `Arc<Snapshot>` that request loaded
+(`Snapshot::sequence()`, the manifest sequence), for an extra-registered
+infohash, or for an infohash in the negative cache for that same
+sequence. A cold check SHALL run only when both a rate token (default 32
+per second) and an in-flight permit (default 8, no queue) are held, and
 SHALL otherwise return `retry later` without caching and without writing
 a peer. A dropped HTTP request SHALL NOT abort a lookup that already
-holds a permit, and SHALL NOT let in-flight lookups exceed that cap.
-A scrape SHALL reserve every cold token and one permit before any lookup,
-SHALL run those lookups sequentially, and SHALL write no cache and no
-swarm if the reservation fails or any lookup returns an error. A lookup
-result SHALL be applied only when the generation is still the one sampled
-with the snapshot. Adopting a manifest SHALL store the snapshot, then
-increment the generation, then clear the negative cache, and SHALL leave
-swarms in place until the next announce or scrape re-checks them. A swarm
-whose infohash has left the index and is not extra-registered SHALL then
-be dropped and refused.
+holds a permit, and SHALL NOT let in-flight lookups exceed that cap. A
+lookup that holds a permit SHALL keep that snapshot alive, including its
+mapped packs and chunk cache, until the lookup returns. At most 8
+lookups do so, each only for its own lookup. The lookup SHALL allocate
+and decode in proportion to entries sharing the 8-byte infohash prefix,
+as `Index::find_by_infohash` does, not in proportion to full-hash
+matches. The client SHALL NOT be able to create those collisions,
+because it chooses the query and not the index contents. At 129 million
+uniform infohashes the expected prefix cohort is about `7×10⁻¹²`. A
+lookup result SHALL be applied only
+when the published snapshot's sequence is still the sequence of the
+snapshot that lookup read. Adopting a manifest SHALL store the new
+snapshot and SHALL NOT bump a side counter or clear the table. A swarm
+or negative answer whose sequence differs SHALL NOT be served. The
+negative entry SHALL be dropped when an announce for that hash loads a
+different sequence. The swarm SHALL be dropped and refused when the
+re-check finds the hash gone and not extra-registered, and SHALL
+otherwise take the loaded snapshot's sequence.
 
 #### Scenario: a tombstone refuses the next announce
 - GIVEN a swarm for an infohash that a reload tombstones
@@ -146,7 +173,7 @@ be dropped and refused.
 - WHEN a client announces it
 - THEN the announce succeeds
 
-#### Scenario: a late lookup does not stamp the new generation
+#### Scenario: a late lookup does not stamp the new snapshot
 - GIVEN a membership lookup is paused before it is applied
 - WHEN a reload adopts a new manifest and the lookup then finishes
 - THEN its result is not cached and the announce is `retry later`
@@ -162,8 +189,10 @@ SHALL make the tracker serve that infohash even though it is not in the
 index. It SHALL be idempotent, SHALL survive reloads, and SHALL NOT be
 persisted. When `max_extra` (default 16) is already full, a new hash
 SHALL return `Err(ExtraCapFull)` and the set SHALL be unchanged.
-`unregister_tracked_infohash` SHALL remove that registration. The next
-announce SHALL drop the swarm if the hash is also absent from the index.
+`unregister_tracked_infohash` SHALL remove that registration and SHALL
+mark the swarm stale for the published snapshot. The next announce SHALL
+drop the swarm if the hash is also absent from the index. Scrape SHALL
+NOT perform that re-check.
 
 #### Scenario: a registered hash is tracked
 - GIVEN an infohash that is not in the index
