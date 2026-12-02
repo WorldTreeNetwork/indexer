@@ -26,6 +26,7 @@ Detail in `reviews/2026-12-01-advise.md`. Contract edits only; no product code.
 - [x] S2 Lifecycle sentence: "the previous infohash stays registered until the new torrent is stored" contradicts the order unregister, register, store. Keep the order. Say the previous hash stays registered until the swap begins, and reword the "Register then publish" task heading to match
 - [x] S3 Chunk-path seam: name the `http.rs` edit that lets webseed reuse the chunk response (the extracted function, its visibility, body and ETag as inputs so the manifest file uses it too, `GET /chunks/{root}` unchanged), and add `http.rs` to the list of permitted shared-file edits
 - [ ] Architecture review round 2 accept after S1 to S3
+  - Fold note 2026-12-02: superseded, not owed. Round 2 sent back (`reviews/2026-12-01-advise-2.md`, S4 and S5); round 3 accepted (`reviews/2026-12-01-advise-3.md`). Left unticked because no round 2 accept exists.
 
 ## Owed from advise round 2, 2026-12-01 (send-back, fable-arch-review)
 

@@ -22,6 +22,7 @@ Rust workspace, `members = ["crates/*"]`, toolchain pinned to 1.95.0 with
 | `crates/index-server` (`torznab`) | `GET /api` Torznab (caps, search and its typed variants), magnets from configured trackers, bounded pack reads per search. | `openspec/specs/serve-torznab/spec.md` |
 | `crates/mesh-core` | Sans-IO mesh protocol state machine (wire v1, types 0x01 to 0x0B), wasm-safe, tested natively and on wasm32 under Node. | `openspec/specs/mesh-core/spec.md` |
 | `crates/index-server` (`tracker`) | HTTP `/announce` and `/scrape` on the HTTP listener, UDP tracker on `--tracker-udp`; membership in the index checked off the hot path; up to 16 extra registered infohashes. | `openspec/specs/serve-tracker/spec.md` |
+| `crates/index-server` (`index_torrent`) | `GET/HEAD /index.torrent`, `/index.magnet`, `/webseed/{name}/{*path}`: the adopted snapshot as one v1 multi-file torrent named `index-<manifest id>`, webseeded from the packs, its infohash registered as one of the tracker's 16 extra slots. | `openspec/specs/serve-index-torrent/spec.md` |
 | `crates/index-crawler` | Separate binary (`full`, `refresh`, `rollup`) that scrapes the Internet Archive and publishes through `index_server::store::Publisher`; state and the publisher key live in its state directory (`catalog.json` holds the public key). | `openspec/specs/ingest-crawler/spec.md` |
 
 ## ADR-001: index format
