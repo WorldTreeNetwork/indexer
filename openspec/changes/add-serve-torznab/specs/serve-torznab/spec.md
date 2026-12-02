@@ -55,9 +55,10 @@ and SHALL filter by `cat` matching category families (same thousand).
 - WHEN a client searches with `cat=3010`
 - THEN only the audio record is returned
 
-### Requirement: Bounded search
-A search SHALL do bounded work: an empty query SHALL return a valid feed with
-zero items without reading the index; results SHALL come from a candidate
+### Requirement: Search limits
+A search SHALL respect these limits, and only these: an empty query SHALL
+return a valid feed with zero items without reading the index; results SHALL
+come from a candidate
 prefix of at most the configured window plus one lookahead record; each search
 SHALL cause at most a configured number of chunk reads from the packs (index
 cache misses) and, over that budget, SHALL return zero items marked by
@@ -68,7 +69,9 @@ most a configured number SHALL wait, further ones answered with zero items and
 number of category-matching candidates; when the candidate scan was cut short
 that number is a lower bound and the response SHALL carry
 `X-Torznab-Truncated: window`. The feed channel SHALL carry `title`, `link`
-and `description`.
+and `description`. Work on chunks already cached by the index (shadowed
+candidates, stream priming, cache population by other requests) is not
+limited by these settings.
 
 #### Scenario: empty query
 - WHEN a client requests `/api?t=search` or `/api?t=search&q=`
@@ -92,7 +95,7 @@ and `description`.
 #### Scenario: warm cache is not charged
 - GIVEN a query that succeeds with the default budget
 - WHEN it is repeated with a budget of 1 while its chunks are cached
-- THEN it succeeds, because the budget counts pack reads, not cache hits
+- THEN it makes no pack reads, so the budget (which counts pack reads, not cache hits) cannot be exceeded
 
 #### Scenario: limited execution and cancellation
 - GIVEN at most one executing search

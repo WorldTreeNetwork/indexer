@@ -171,13 +171,22 @@ Field decisions:
   page is clamped, not rejected. `offset ≥ max_window` → no index work, zero
   items, `total="0"`, header `X-Torznab-Truncated: window`.
 - **Candidate scan**: `search_title(q, n)` with `n = min(offset + limit,
-  max_window) + 1` without `cat`, or `n = max_window + 1` with `cat`. The `+1`
-  is a lookahead record allowed past the output window; it is never emitted.
+  max_window) + 1` without `cat`, or `n = max_window + 1` with `cat`. The last
+  of the `n` records is a lookahead: it is removed before category filtering
+  and slicing, never emitted, and only proves the scan was cut short.
+- **Safe arithmetic.** `max_window` is clamped to `[1, 100_000]` when the
+  runtime is built, so `max_window + 1` cannot overflow and saturation can
+  never turn the last eligible candidate into the lookahead. `offset` above
+  `usize::MAX` is treated as `usize::MAX` (beyond the window). Sums use
+  saturating addition; the queue default is `max_concurrent × 4` with
+  saturating multiplication.
 - **total**: `m` = number of category-matching records among the candidates.
   If fewer than `n` candidates came back, the scan was complete and `m` is
   exact. Otherwise `m` is a lower bound, the response carries
-  `X-Torznab-Truncated: window`, and without `cat` `m > offset + limit`, so a
-  client paging until it gets fewer than `limit` items asks again. With `cat`
+  `X-Torznab-Truncated: window`. Without `cat` the lookahead record is a
+  further match and is counted, so `total = m + 1 > min(offset + limit,
+  max_window)` and a client paging until it gets fewer than `limit` items
+  asks again (and then receives the window header at `offset ≥ max_window`). With `cat`
   the candidate prefix may hold fewer matches than exist further on (a
   selective category beyond the first `max_window` title matches is not
   found); the header discloses that the answer is a bounded prefix, not the
@@ -188,13 +197,12 @@ No index work at all; a valid feed with zero items and `total="0"`. Clients
 use it to test the indexer and to poll RSS. Consequence: client "test"
 actions that require at least one result report "no results" for this
 indexer (not verified by running a client); a latest-items feed needs an
-enumeration API index-format lacks (out of scope, follow-up).
+enumeration API index-format lacks (out of scope, follow-up `indexer-jqr`).
 
-### Work envelope
-The guarantee is stated in units the server can enforce without changing
-index-format:
+### Work envelope (steer.md DECISION 5)
+What is bounded, and by which knob:
 
-1. **Copy-and-hash budget (enforced).** A search may cause at most
+1. **Pack reads per search (enforced).** A search may cause at most
    `search_budget_chunks` (default 128 = 32 MiB at 256 KiB) chunk reads from
    the packs, i.e. Index cache misses, each of which copies and re-hashes one
    chunk (FACT 15). `PackSource` counts them in a thread-local budget that
@@ -203,25 +211,23 @@ index-format:
    `X-Torznab-Truncated: budget`, logged. This is an incomplete answer by
    policy, not a zero-match result: an error code would make Prowlarr mark
    the whole indexer failing (codes ≥ 200 throw in its parser).
-2. **Residual work on cache hits (bounded, not budgeted).** `Index::fetch`
-   returns cache hits before calling the source, so decoding chunks that are
-   already cached costs no budget. Its size is bounded by inputs: at most 16
-   tokens × S segments posting streams, each reading its list monotonically;
-   the cache holds at most `lookup_cache_chunks` chunks at a time (it empties
-   when full, so a chunk evicted mid-scan must be re-read and is charged);
-   chunks other requests insert during a search are bounded by their own
-   budgets and `max_concurrent_searches`; record materialization and
-   visibility checks are at most `n × (S + 1)` block decodes. Per search,
-   posting-chunk visits ≤ 2 × 16 × S boundary visits + `lookup_cache_chunks`
-   + `max_concurrent_searches × search_budget_chunks`, plus ≤ `n × (S + 1)`
-   block decodes. With defaults at full scale (S ≈ 40) that is a CPU bound of
-   the order of a second of decoding, not a tight one. Making it tight needs
-   an index-format API that counts every chunk visit (hits included) and
-   returns partial results, e.g.
-   `Index::search_title_bounded(q, limit, max_chunk_visits) -> Result<(Vec<Record>, bool)>`;
-   that is a follow-up for index-format, not this change.
-3. **No timeouts claimed.** Synchronous index work is not interrupted; the
-   bounds above are what limit it.
+2. **Output window** (above): at most `max_window` candidates plus one
+   lookahead are requested from `search_title`.
+3. **Executing and queued searches** (below).
+
+**Not bounded by these knobs.** Work on chunks already in the shared Index
+cache costs no budget (`Index::fetch` returns hits before calling the
+source). That includes: decoding cached posting and record chunks; every
+shadowed candidate `SegMatches::next` materializes and checks before it
+finds a visible record (unbounded by `n` when newer segments shadow many
+older matches); priming every segment's streams and advancing the winning
+stream; and chunks that other requests — later searches and the unbudgeted
+point lookups — put into the cache while this search runs. This work can
+scale with the size of the served index. No CPU or time bound is claimed and
+no timeout interrupts synchronous index work. A tight bound needs an
+index-format API that counts every chunk visit and returns partial results:
+follow-up `indexer-pb1` (`search_title_bounded(q, limit, max_chunk_visits)`).
+Load-harness (indexer-7kz.5) measures actual search cost.
 
 ### Concurrency and admission
 - At most `max_concurrent_searches` searches execute on the blocking pool.
@@ -239,11 +245,16 @@ index-format:
 
 ### Directory pre-load
 At adoption (startup and each reload) the snapshot runs
-`find_by_infohash(&[0; 20])` before publication. It loads every segment's
-directory, then the hash blocks whose fences cover the 8-byte prefix `0…0`
-(normally one per segment; more only if records share that prefix) and any
-records with that full infohash. Failure is logged and adoption proceeds;
-lookups that need the failed part answer 500. It is not budgeted.
+`find_by_infohash(&[0; 20])` before publication, so later lookups and
+searches usually find every segment directory already decoded. Honest cost:
+per segment it loads the directory, scans the hash blocks whose fences cover
+the 8-byte prefix `0…0`, and materializes every record whose infohash shares
+that 8-byte prefix before comparing the full 20 bytes (normally none). The
+first error stops the probe: later segments' directories then stay lazy, and
+their first load is charged to whichever lookup or search needs it.
+Failure is logged and adoption proceeds; HTTP point lookups that hit the
+failure answer 500 (serve-http policy) and `/api` answers error 900. No
+adoption-time cost guarantee is made. It is not budgeted.
 
 ## Plug-in (per add-serve-http design)
 
@@ -256,6 +267,8 @@ lookups that need the failed part answer 500. It is not budgeted.
 - `cli::ServeArgs` flattens `torznab::TorznabArgs`: `--torznab-tracker <url>`
   (repeatable), `--torznab-max-window`, `--torznab-search-budget-chunks`,
   `--torznab-max-concurrent-searches` (≥ 1), `--torznab-max-queued-searches`.
+- Follow-ups (filed by the orchestrator): `indexer-pb1` bounded search API in
+  index-format; `indexer-jqr` latest-items feed for an empty query.
 - The semaphore and config live in `AppState` (one extra field set from
   `Config` at `start`), so handlers reach them through `State<AppState>`.
 - `state.rs` gains the thread-local chunk budget used by `PackSource` and the

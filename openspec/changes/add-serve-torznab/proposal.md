@@ -18,8 +18,10 @@ any BitTorrent client.
   record, with a magnet link built from the v1 infohash, the title as `dn`
   and a configurable tracker list (empty by default; serve-tracker fills it).
 - IA mediatype → Newznab category table; `cat` filtering by category family.
-- Bounded work per request: result window cap, a per-search chunk-read
-  budget, a concurrency limit, and an empty query that does no index work.
+- Explicit per-request limits: a result window cap, a per-search budget of
+  chunk reads from the packs, limits on executing and queued searches, and
+  an empty query that does no index work. Work on already-cached chunks is
+  not limited (steer.md DECISION 5; tight bound is follow-up `indexer-pb1`).
 - `apikey` accepted and ignored (accounts/auth are a non-goal).
 - Capability `serve-torznab` (ADDED).
 
@@ -46,7 +48,8 @@ indexer failing.
   titles only).
 - Relevance ranking, prefix or fuzzy search (index-format contract).
 - A "latest items" feed for empty queries (needs an index-format
-  enumeration API; follow-up, not this change).
+  enumeration API; follow-up `indexer-jqr`).
+- A tight CPU bound on search (index-format API; follow-up `indexer-pb1`).
 - `.torrent` download proxying (`t=get`).
 - Search UI, API keys.
 
