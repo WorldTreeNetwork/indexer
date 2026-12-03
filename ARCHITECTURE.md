@@ -220,8 +220,10 @@ no side counter. Undo: a later change adding BEP 7 dual-address announces.
 Folded 2026-12-02 from `openspec/changes/archive/2026-12-02-add-mesh-transport/design.md`.
 Spike: `docs/spikes/webrtc-native-interop/`. Builds on ADR-002 (DECISION 4).
 Later direction, not decided here: an Iroh transport for native peers is
-being spiked outside this campaign (`indexer-9lt`); a relay is hosted at
-`iroh-relay.worldtree.network` (indexer-7kz FACT 33).
+being spiked outside this campaign (`indexer-9lt`); WorldTree Edge now serves both `edge.worldtree.network` and the published
+`iroh-relay.worldtree.network` (indexer-7kz FACT 33). The relay uses TCP
+443 and QUIC address discovery uses UDP 7842. Native transport adoption
+still awaits a direct-path measurement across independent NATs. [WorldTree Edge runbook](https://github.com/WorldTreeNetwork/mjolnir/blob/c4804d4bc7874956871c0c3ef225a9368a4cd709/docs/runbooks/iroh-relay.md)
 
 **Context.**
 

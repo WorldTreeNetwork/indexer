@@ -9,6 +9,10 @@ version-pinned: iroh 1.5.0 (2026-11-19); iroh-relay 1.5.0; noq 1.5.0; quinn 0.11
 
 # Spike: Iroh versus bare Quinn for native mesh peers
 
+## Production update after the measurements (2026-12-02)
+
+WorldTree Edge now serves both `edge.worldtree.network` and the original relay hostname. Iroh 1.0.0 and 1.5.0 clients verified public IPv4 address discovery on UDP 7842 and relay-only transfers over TCP 443 on both names. The production relay now caps each sender at 512 KiB/s with a 2 MiB burst. The throughput measurements below predate this cap. The two-independent-NAT direct-path test remains open as Mjolnir bead `mjolnir-kp7m`. [WorldTree Edge runbook](https://github.com/WorldTreeNetwork/mjolnir/blob/c4804d4bc7874956871c0c3ef225a9368a4cd709/docs/runbooks/iroh-relay.md)
+
 ## Question
 
 Native peers today speak bare Quinn (`crates/mesh-transport/src/native/quic.rs`: one bidi stream, u32 length prefix, self-signed cert, SHA-256 DER pin from the signalling hub, ALPN `mesh/1`, idle 10 s, keepalive 2 s, 8 bidi / 0 uni). That path has no NAT traversal, so two peers behind home routers fall back to the HTTP seed. The human leans toward replacing Quinn with Iroh, because being found and routable matters more than latency, and wants the cost measured first.
@@ -61,7 +65,7 @@ Down is dialer to listener. Wall times for the relay-only 256 KiB run were 15637
 
 `sudo -n true` worked. Two network namespaces sat behind separate Linux MASQUERADE gateways on one host (bridge `10.210.0.1/24`, peer LANs `10.211.0.0/24` and `10.212.0.0/24`, relay namespace `10.210.0.2`). Conntrack MASQUERADE on Linux is port-preserving. This is a favorable NAT on one machine, not symmetric NAT and not the public internet. The lab was removed afterwards.
 
-QAD off, which is how `https://iroh-relay.worldtree.network` is run (read: `docs/runbooks/iroh-relay.md` on mjolnir `origin/main`, "QUIC address discovery is disabled"): listener online 206.0 ms, address set was the relay URL plus its private `10.211.0.2:59243`, no mapped address. Dialer was given only the endpoint id and `http://10.210.0.2:3340`. First byte 24.9 ms (bind 6.5, connect 12.2). For 20 s both sides stayed on the relay. `DIRECT none`. A tcpdump on the relay veth showed the peer's SYN arriving as the NAT's WAN address `10.210.0.11`, so masquerade was in effect. First-byte time here is a local lab relay, not the WAN relay.
+QAD off, matching the production configuration at measurement time: listener online 206.0 ms, address set was the relay URL plus its private `10.211.0.2:59243`, no mapped address. Dialer was given only the endpoint id and `http://10.210.0.2:3340`. First byte 24.9 ms (bind 6.5, connect 12.2). For 20 s both sides stayed on the relay. `DIRECT none`. A tcpdump on the relay veth showed the peer's SYN arriving as the NAT's WAN address `10.210.0.11`, so masquerade was in effect. First-byte time here is a local lab relay, not the WAN relay.
 
 QAD on, two runs, local relay bound UDP 7842: the listener learned its mapped address at the same port as its private port (`10.210.0.10:45748` and `:50001`). First byte 7.4 ms and 6.9 ms, path relay. For 20 s the selected path stayed the relay. `DIRECT none` both runs. On the second run, tcpdump on the bridge saw 44 UDP datagrams from `10.210.0.11` to `10.210.0.10` and 36 the other way, every one UDP length 35. RFC 9000 §14.1 requires a packet containing an Initial to be at least 1200 bytes, so those datagrams were not QUIC Initials. Host `tcpdump -i any` does not see inside the peer namespaces, so delivery into the inner peer was not confirmed.
 
@@ -93,7 +97,7 @@ Measured, locked hold: online Ok, address set was the first-party relay URL plus
 
 The builder that contacts the first-party relay and not n0 is the locked endpoint above. DNS for `iroh-relay.worldtree.network` still happens. That resolver is the host's (`192.168.0.90` here), not n0.
 
-The production relay admitted `SecretKey::generate()` with no shared token. Read: the runbook says access is the Iroh challenge and there is no shared token, and the installed relay binary is iroh-relay v1.0.0. A 1.5.0 client moved bytes through it.
+The production relay admitted `SecretKey::generate()` with no shared token. Read: at measurement time the runbook documented the Iroh challenge without a shared token and the installed relay binary was iroh-relay v1.0.0. A 1.5.0 client moved bytes through it.
 
 ### Privacy
 
@@ -140,7 +144,7 @@ The changelog text from 1.2.0 through 1.5.0 contains no line marked `breaking`. 
 - Whether `iroh-blobs` 0.105 or 0.35 compiles with `iroh` 1.5.0.
 - HTTP seed throughput. The cost comparison with the seed is the bandwidth-accounting argument in `ARCHITECTURE.md`, not a speed contest.
 - A loaded relay, and idle traffic from 10,000 peers. The 10,000-peer figure is the one measured peer multiplied by 10,000.
-- QUIC address discovery against the production relay. The runbook says it is disabled, and the lab with QAD off is the stand-in.
+- QUIC address discovery against the production relay. Production discovery was disabled during this spike. The post-deployment address-mapping check is recorded above.
 
 ## Implications
 
