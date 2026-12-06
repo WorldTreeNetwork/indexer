@@ -1,0 +1,75 @@
+<!--
+	One catalogue card in the results: what the index knows about an item
+	(title, identifier, type, size, collections, infohash) and its magnet.
+-->
+<script lang="ts">
+	import { resolve } from '$app/paths';
+	import { formatBytes, magnetUri } from '#lib/indexer/format.ts';
+	import { mediatypeInfo } from '#lib/indexer/mediatypes.ts';
+	import type { IndexRecord } from '#lib/indexer/types.ts';
+	import Hash from './Hash.svelte';
+	import MediaGlyph from './MediaGlyph.svelte';
+
+	interface Props {
+		record: IndexRecord;
+		/** Ordinal in the whole result list, shown in the margin. */
+		ordinal?: number;
+		trackers?: string[];
+	}
+
+	let { record, ordinal, trackers = [] }: Props = $props();
+
+	const info = $derived(mediatypeInfo(record.mediatype));
+	const href = $derived(resolve('/item/[identifier]', { identifier: record.identifier }));
+</script>
+
+<article
+	class="group grid grid-cols-[2.5rem_1fr] gap-x-4 border-b border-stone-300 py-5 sm:grid-cols-[3rem_1fr_auto]"
+>
+	<div class="flex flex-col items-center gap-2 pt-1 text-gilt-600">
+		<MediaGlyph mediatype={record.mediatype} class="size-8" />
+		{#if ordinal !== undefined}
+			<span class="font-mono text-[0.65rem] text-stone-500">{ordinal}</span>
+		{/if}
+	</div>
+
+	<div class="min-w-0">
+		<h3 class="text-xl leading-snug">
+			<a {href} class="text-ink-900 decoration-gilt-500 underline-offset-4 group-hover:underline">
+				{record.title}
+			</a>
+		</h3>
+		<p class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-500">
+			<span class="inscription text-[0.65rem] text-gilt-700">{info.label}</span>
+			<span aria-hidden="true" class="text-stone-400">◆</span>
+			<span>{formatBytes(record.size)}</span>
+			<span aria-hidden="true" class="text-stone-400">◆</span>
+			<code class="font-mono text-xs">{record.identifier}</code>
+		</p>
+		{#if record.collections.length}
+			<p class="mt-1 text-sm text-ink-500 italic">
+				In {record.collections.join(', ')}
+			</p>
+		{/if}
+		<p class="mt-2 hidden text-sm sm:block">
+			<span class="text-stone-500">btih</span>
+			<Hash value={record.infohash} label="infohash" />
+		</p>
+	</div>
+
+	<div class="col-start-2 mt-3 flex gap-2 sm:col-start-3 sm:mt-0 sm:flex-col sm:items-end">
+		<a
+			{href}
+			class="inscription border border-ink-800 px-3 py-1.5 text-[0.65rem] text-ink-800 hover:bg-ink-800 hover:text-gilt-300"
+		>
+			Open
+		</a>
+		<a
+			rel="external"
+			href={magnetUri(record.infohash, record.title, trackers)}
+			class="inscription border border-gilt-600 px-3 py-1.5 text-[0.65rem] text-gilt-700 hover:bg-gilt-500 hover:text-ink-950"
+		>
+			Magnet
+		</a>
+	</div>
+</article>

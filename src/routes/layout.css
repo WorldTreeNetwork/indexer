@@ -2,3 +2,130 @@
 @source '..';
 @plugin '@tailwindcss/forms';
 @plugin '@tailwindcss/typography';
+
+/*
+ * The institution: limestone, ink and gilt.
+ * Cinzel carries the carved Roman capitals; EB Garamond is the reading face;
+ * IBM Plex Mono is for hashes, identifiers and anything a machine reads.
+ */
+@theme {
+	--font-display: 'Cinzel', 'Trajan Pro', Georgia, serif;
+	--font-serif: 'EB Garamond', Garamond, Georgia, serif;
+	--font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+
+	--color-stone-50: #fbf8f1;
+	--color-stone-100: #f5f0e4;
+	--color-stone-200: #e9e1cf;
+	--color-stone-300: #d8ccb2;
+	--color-stone-400: #b9a985;
+	--color-stone-500: #94845f;
+
+	--color-ink-500: #3d4766;
+	--color-ink-700: #232a40;
+	--color-ink-800: #181d2e;
+	--color-ink-900: #10131f;
+	--color-ink-950: #0a0c14;
+
+	--color-gilt-300: #e8d08a;
+	--color-gilt-400: #d9b964;
+	--color-gilt-500: #c29c45;
+	--color-gilt-600: #9c7a2e;
+	--color-gilt-700: #74591f;
+
+	--color-oxblood-600: #7a2a2a;
+	--color-verdigris-600: #3f7468;
+}
+
+@layer base {
+	html {
+		background: var(--color-stone-100);
+		color: var(--color-ink-900);
+		font-family: var(--font-serif);
+		font-size: 18px;
+		-webkit-font-smoothing: antialiased;
+	}
+
+	::selection {
+		background: var(--color-gilt-300);
+		color: var(--color-ink-950);
+	}
+
+	:focus-visible {
+		outline: 2px solid var(--color-gilt-500);
+		outline-offset: 2px;
+	}
+}
+
+@layer components {
+	/* Carved capitals: wide-tracked display caps. */
+	.inscription {
+		font-family: var(--font-display);
+		text-transform: uppercase;
+		letter-spacing: 0.22em;
+	}
+
+	/* A gilt rule with a lozenge at its centre, the house ornament. */
+	.deco-rule {
+		display: flex;
+		align-items: center;
+		gap: 0.75rem;
+		color: var(--color-gilt-500);
+	}
+	.deco-rule::before,
+	.deco-rule::after {
+		content: '';
+		flex: 1;
+		height: 1px;
+		background: linear-gradient(to var(--deco-dir, right), transparent, currentColor 30%);
+	}
+	.deco-rule::after {
+		--deco-dir: left;
+	}
+
+	/* Faint limestone grain behind stone panels. */
+	.stone {
+		background-color: var(--color-stone-50);
+		background-image:
+			radial-gradient(circle at 20% 10%, rgb(255 255 255 / 0.6), transparent 40%),
+			repeating-linear-gradient(0deg, rgb(0 0 0 / 0.012) 0 2px, transparent 2px 5px);
+	}
+
+	/* The dark nave: ink panels with a gilt keyline. */
+	.nave {
+		background:
+			radial-gradient(ellipse at 50% -20%, rgb(194 156 69 / 0.18), transparent 60%),
+			var(--color-ink-900);
+		color: var(--color-stone-100);
+	}
+
+	.keyline {
+		box-shadow:
+			inset 0 0 0 1px rgb(194 156 69 / 0.55),
+			inset 0 0 0 4px transparent,
+			inset 0 0 0 5px rgb(194 156 69 / 0.25);
+	}
+
+	/* Controls inside the viewers. */
+	.viewer-btn {
+		border: 1px solid var(--color-stone-400);
+		padding: 0.3rem 0.8rem;
+		font-family: var(--font-display);
+		font-size: 0.65rem;
+		letter-spacing: 0.15em;
+		text-transform: uppercase;
+		color: var(--color-ink-700);
+		background: var(--color-stone-50);
+	}
+	.viewer-btn:hover:not(:disabled) {
+		border-color: var(--color-gilt-600);
+		color: var(--color-gilt-700);
+	}
+	.viewer-btn:disabled {
+		opacity: 0.4;
+	}
+	.viewer-btn[aria-pressed='true'] {
+		border-color: var(--color-ink-800);
+		background: var(--color-ink-800);
+		color: var(--color-gilt-300);
+	}
+}

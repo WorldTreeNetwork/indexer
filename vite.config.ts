@@ -69,10 +69,16 @@ export default defineConfig({
 		]
 	},
 	server: {
+		// Listen on the LAN so other machines can open http://archbox.local:5174
+		// (or the LAN IP). 5173 is taken by another project on this box.
+		host: true,
+		port: 5174,
+		allowedHosts: ['archbox.local'],
 		watch: {
 			// The repo root is also the Rust workspace. Watching target/ never finishes.
 			ignored: ['**/target/**']
 		}
 	},
+	preview: { host: true, port: 4174, allowedHosts: ['archbox.local'] },
 	devtools: { apply: 'serve', clientAuth: true }
 });
