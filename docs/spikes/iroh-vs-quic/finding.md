@@ -11,7 +11,7 @@ version-pinned: iroh 1.5.0 (2026-11-19); iroh-relay 1.5.0; noq 1.5.0; quinn 0.11
 
 ## Production update after the measurements (2026-12-02)
 
-WorldTree Edge now serves both `edge.worldtree.network` and the original relay hostname. Iroh 1.0.0 and 1.5.0 clients verified public IPv4 address discovery on UDP 7842 and relay-only transfers over TCP 443 on both names. The production relay now caps each sender at 512 KiB/s with a 2 MiB burst. The throughput measurements below predate this cap. The two-independent-NAT direct-path test remains open as Mjolnir bead `mjolnir-kp7m`. [WorldTree Edge runbook](https://github.com/WorldTreeNetwork/mjolnir/blob/c4804d4bc7874956871c0c3ef225a9368a4cd709/docs/runbooks/iroh-relay.md)
+WorldTree Edge serves the relay at `edge.worldtree.network`. Iroh 1.0.0 and 1.5.0 clients verified public IPv4 address discovery on UDP 7842 and relay-only transfers over TCP 443. The production relay caps each sender at 512 KiB/s with a 2 MiB burst. The throughput measurements below predate this cap. The two-independent-NAT direct-path test remains open as Mjolnir bead `mjolnir-kp7m`. [WorldTree Edge runbook](https://github.com/WorldTreeNetwork/mjolnir/blob/c4804d4bc7874956871c0c3ef225a9368a4cd709/docs/runbooks/iroh-relay.md)
 
 ## Question
 
@@ -156,7 +156,7 @@ The changelog text from 1.2.0 through 1.5.0 contains no line marked `breaking`. 
 
 ## Recommendation
 
-Prefer (c) until a selected direct path is measured through `https://iroh-relay.worldtree.network`.
+Prefer (c) until a selected direct path is measured through `https://edge.worldtree.network`.
 
 Routability is the reason to switch, and the routability this relay provides today is relay-only. QAD is off in production. With QAD off, two favorable lab NATs stayed on the relay for 20 s. With QAD on, the lab learned a mapped address and sent 35-byte UDP, and still never selected an IP path in 20 s. Relayed bulk at about 16 MiB/s on a hairpin costs the operator the same class of bandwidth as serving the chunk from the seed. Local speed is not the differentiator: Iroh-direct matches Quinn.
 
