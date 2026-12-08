@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The index-server binary's data directory and HTTP surface: segment packs written under one publish lock, the signed manifest, content-addressed chunks served zero-copy after one verification, point lookups by identifier and infohash, and manifest hot swap. Every other protocol attaches to this one process.
+The index-server binary's data directory and HTTP surface: segment packs written under one publish lock, the signed manifest, content-addressed chunks served zero-copy after one verification, point lookups by identifier and infohash, manifest hot swap, title search and the catalog summary as JSON, and the ranked title index that search (and Torznab) answer from. Every other protocol attaches to this one process.
 
 ## Requirements
 

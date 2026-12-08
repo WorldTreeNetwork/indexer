@@ -24,9 +24,17 @@ accept and ignore `apikey`.
 
 ### Requirement: Title search with magnet results
 The server SHALL answer `t=search` (and `tvsearch`, `movie`, `music`, `book`
-using only `q`) with an RSS 2.0 feed in the Torznab namespace holding one item
-per visible record whose title tokens include every query token, in
-identifier order. Each item SHALL carry the title, a magnet link built from
+using only `q`) with an RSS 2.0 feed in the Torznab namespace. When a ranked
+title index is ready, the feed SHALL hold one item per match of that index,
+by the matching and relevance order of `/v1/search`: every analyzed query term
+matches the title or the identifier's components, ties by ascending
+identifier. A request SHALL use one served manifest and at most one ranked
+index state from start to finish; items SHALL be read from the served
+manifest, and a match the served manifest no longer holds, or, with `cat`
+given, whose served categories no longer match it, SHALL be left out without
+refilling the page. Otherwise (no ready index, or indexing turned off) the
+feed SHALL hold one item per visible record whose title tokens include every
+query token, in identifier order. Each item SHALL carry the title, a magnet link built from
 the record's v1 infohash with the title as `dn` and one `tr` per configured
 tracker, the size, a pubDate equal to the served manifest's creation time,
 the mapped categories, and `torznab:attr` entries for category, size,
@@ -52,6 +60,16 @@ infohash and magneturl. It SHALL NOT emit seeders or peers.
 - WHEN a search would match it
 - THEN it is not returned
 
+#### Scenario: ranked order
+- GIVEN a ready ranked index and records whose relevance order for `q` differs from identifier order
+- WHEN a client requests `/api?t=search&q=...`, or the same `q` with `tvsearch`, `movie`, `music` or `book`, for a `q` that `/v1/search` answers from the index (not an exact lookup)
+- THEN the items come in the order `/v1/search` returns them
+
+#### Scenario: scan when not ready
+- GIVEN no ready ranked index, or indexing turned off
+- WHEN a client searches
+- THEN the items are the title-token matches in identifier order
+
 ### Requirement: Categories
 The server SHALL map IA mediatypes to Newznab categories by the design table
 and SHALL filter by `cat` matching category families (same thousand).
@@ -63,15 +81,21 @@ and SHALL filter by `cat` matching category families (same thousand).
 
 ### Requirement: Search limits
 A search SHALL respect these limits, and only these: an empty query SHALL
-return a valid feed with zero items without reading the index; results SHALL
-come from a candidate
+return a valid feed with zero items without reading the index; scan results
+SHALL come from a candidate
 prefix of at most the configured window plus one lookahead record; each search
 SHALL cause at most a configured number of chunk reads from the packs (index
 cache misses) and, over that budget, SHALL return zero items marked by
 `X-Torznab-Truncated: budget`; at most a configured number of searches SHALL
 execute at once, each holding its permit until its index work ends, and at
 most a configured number SHALL wait, further ones answered with zero items and
-`X-Torznab-Truncated: busy`. `torznab:response` SHALL report the offset and the
+`X-Torznab-Truncated: busy`. For a search answered from the ranked index the
+window SHALL NOT apply: `torznab:response` SHALL report the offset and the
+exact number of matches in the index's edition that satisfy `cat`, `offset`
+and `limit` SHALL page over those matches, and when `offset + limit` exceeds
+the configured ranked depth the feed SHALL have zero items, the same exact
+total and `X-Torznab-Truncated: depth`. For a scan, `torznab:response` SHALL
+report the offset and the
 number of category-matching candidates; when the candidate scan was cut short
 that number is a lower bound and the response SHALL carry
 `X-Torznab-Truncated: window`. The feed channel SHALL carry `title`, `link`
@@ -84,17 +108,17 @@ limited by these settings.
 - THEN the feed is valid with zero items and `total="0"`, and no index chunk was read
 
 #### Scenario: paging
-- GIVEN 30 matching records and a window of 28
+- GIVEN no ranked index, 30 matching records and a window of 28
 - WHEN a client requests `limit=10&offset=10`, then `offset=20`, then `offset=28`
 - THEN it receives the 11th–20th records with a lower-bound total above 20 and the window header, then the 21st–28th (clamped), then zero items with the window header
 
 #### Scenario: exact total
-- GIVEN 30 matching records and the default window
+- GIVEN no ranked index, 30 matching records and the default window
 - WHEN a client requests `limit=100&offset=25`
 - THEN it receives the 26th–30th records, `total="30"` and no truncation header
 
 #### Scenario: selective category beyond the prefix
-- GIVEN a window of 10, ten matching movies records and then one matching audio record
+- GIVEN no ranked index, a window of 10, ten matching movies records and then one matching audio record
 - WHEN a client searches with `cat=3000`
 - THEN zero items are returned with the window header
 
@@ -116,3 +140,33 @@ limited by these settings.
 #### Scenario: bad parameter
 - WHEN a client sends `limit=abc`, `offset=-1`, `offset=99999999999999999999`, `cat=tv`, or more than 16 query tokens
 - THEN the response is an `error` element with code 201
+
+#### Scenario: ranked total past the window
+- GIVEN a ready ranked index, a window of 10 and 30 matching records
+- WHEN a client requests `limit=10&offset=20`
+- THEN it receives the 21st–30th by relevance, `total="30"` and no truncation header
+
+#### Scenario: ranked category filter is exact
+- GIVEN a ready ranked index, a window of 10, matching movies (some in a TV collection), audio, etree, software, texts and other records
+- WHEN a client searches with each of `cat` 2000, 3000, 4000, 5000, 7000, 8000, a list of two, and 6000
+- THEN each `total` and item set is exactly the records whose mapped categories match, and 6000 gives none
+
+#### Scenario: ranked search of nothing to return
+- GIVEN a ready ranked index and 30 matches
+- WHEN a client requests `limit=0`
+- THEN there are zero items and `total="30"`
+
+#### Scenario: stale matches during catch-up
+- GIVEN a ready index for sequence n with matching records A (audio) and B, and an adopted sequence n+1 that tombstones B and makes A texts
+- WHEN a client searches with `cat=3000` before the index catches up
+- THEN neither is an item, and `total` is that of sequence n
+
+#### Scenario: ranked limits
+- GIVEN a ready ranked index
+- WHEN the admission queue is full, or reading the page records exceeds the chunk budget
+- THEN the feed has zero items and `X-Torznab-Truncated` is `busy` or `budget`
+
+#### Scenario: ranked page past the depth
+- GIVEN a ready ranked index and a ranked depth of 20 with 30 matches
+- WHEN a client requests `offset=20&limit=10`
+- THEN there are zero items, `total="30"` and `X-Torznab-Truncated: depth`

@@ -415,3 +415,13 @@ rebuild on every newer manifest: publishing every 60 s starves it.
 
 Undo: `--search off` restores scan-only search with no data-format impact;
 removing the module deletes only `<data>/search/`.
+
+**Amended 2026-12-08** (fold of
+`openspec/changes/archive/2026-12-08-update-torznab-ranked/`, `indexer-7nd.3`,
+orchestrator DECISIONS 1 and 2): Torznab `t=search` and its typed variants
+rank through the same `ranked/exec.rs` path whenever a reader is published
+(stale-membership rules apply), with `cat` filtered inside the index query
+by category family so `total` stays exact; Torznab collects no counts;
+`offset + limit` past the ranked depth answers zero items with the exact
+total and `X-Torznab-Truncated: depth`. The scan path, its window and the
+Torznab search bound above are unchanged when no reader is published.
