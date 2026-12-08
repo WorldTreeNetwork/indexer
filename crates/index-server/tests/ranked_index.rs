@@ -705,3 +705,255 @@ async fn reader_is_published_only_after_warm_up() {
     assert!(search(&s, "q=base").await.1.ranked);
     s.shutdown().await.unwrap();
 }
+
+// ---------------------------------------------------------------- rebuild starvation (decision 12)
+
+/// More records than the indexer's 1024-entry check interval, so a newer
+/// snapshot is seen inside the add loop and not only before the commit.
+const LOOP_RECORDS: usize = 1500;
+
+/// 1500 synthetic records in two base segments (seqs 1 and 2).
+fn loop_fixture(dir: &Path) -> Fixture {
+    Fixture::create(
+        dir,
+        test_key(5),
+        CS,
+        1000,
+        live(synthetic_records(LOOP_RECORDS)),
+    )
+    .unwrap()
+}
+
+/// `n` records `w-<tag>-NNNN` titled "<tag> word N": a whole new lineage
+/// state that drops every segment before it.
+fn rewritten(tag: &str, n: usize) -> Vec<Entry> {
+    live(
+        (0..n)
+            .map(|i| rec(&format!("w-{tag}-{i:04}"), 3, &format!("{tag} word {i}")))
+            .collect(),
+    )
+}
+
+/// Records every stage the indexer passes, for order assertions.
+fn recorder() -> (index_server::ranked::TestHook, Arc<Mutex<Vec<Stage>>>) {
+    let log: Arc<Mutex<Vec<Stage>>> = Arc::default();
+    let l = log.clone();
+    (
+        index_server::ranked::TestHook(Arc::new(move |s: Stage| l.lock().unwrap().push(s))),
+        log,
+    )
+}
+
+fn published(log: &Mutex<Vec<Stage>>) -> Vec<u64> {
+    log.lock()
+        .unwrap()
+        .iter()
+        .filter_map(|s| match s {
+            Stage::BeforePublish { sequence } => Some(*sequence),
+            _ => None,
+        })
+        .collect()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn rebuild_survives_appends() {
+    // At RebuildStarted the appends are seen by the add-loop check (and
+    // again before commit); at RebuildAdded only by the pre-commit check.
+    for at in [Stage::RebuildStarted { n: 1 }, Stage::RebuildAdded { n: 1 }] {
+        let d = tempfile::tempdir().unwrap();
+        let mut f = loop_fixture(d.path());
+        let (rec_hook, log) = recorder();
+        let (hook, pause) = pause_at(move |s| *s == at, |_| {});
+        let s = serve_hook(&f.dir, &f, Some(compose(vec![rec_hook, hook]))).await;
+        pause.reached().await;
+        for (i, seq) in [(1u8, 2u64), (2, 3)] {
+            f.append_delta(live(vec![rec(
+                &format!("zz{i}"),
+                i,
+                &format!("appended {i}"),
+            )]))
+            .unwrap();
+            assert_eq!(
+                s.state().reload().await,
+                ReloadOutcome::Adopted { sequence: seq }
+            );
+        }
+        // A first rebuild: searches scan meanwhile.
+        let (seq, j) = search(&s, "q=appended").await;
+        assert_eq!((seq, j.ranked, j.total), (3, false, 2), "{at:?}");
+        pause.release();
+        wait_ranked(&s, 3).await;
+        // Published for its own target, then caught up in place.
+        assert_eq!(published(&log), [1, 3], "{at:?}");
+        let st = stats(&s);
+        assert_eq!(
+            (st.rebuilds, st.catchups, st.abandoned),
+            (1, 1, 0),
+            "{at:?}: {st:?}"
+        );
+        let added = log
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|s| matches!(s, Stage::RebuildStarted { .. }))
+            .count();
+        assert_eq!(added, 1, "{at:?}: not restarted");
+        assert_eq!(reader_dir(&s), gen(&f.dir, 1));
+        let (_, j) = search(&s, "q=appended").await;
+        assert_eq!((j.ranked, j.search_sequence, j.total), (true, Some(3), 2));
+        assert_eq!(
+            search(&s, "q=concert").await.1.search_sequence,
+            Some(3),
+            "{at:?}"
+        );
+        s.shutdown().await.unwrap();
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn non_append_abandons_once_between_published_rebuilds() {
+    let d = tempfile::tempdir().unwrap();
+    let mut f = loop_fixture(d.path());
+    let (rec_hook, log) = recorder();
+    let (h1, p1) = pause_at(|s| *s == (Stage::RebuildStarted { n: 1 }), |_| {});
+    let (h2, p2) = pause_at(|s| *s == (Stage::RebuildStarted { n: 2 }), |_| {});
+    let (h3, p3) = pause_at(|s| *s == (Stage::RebuildStarted { n: 3 }), |_| {});
+    let (h4, p4) = pause_at(|s| *s == (Stage::RebuildStarted { n: 4 }), |_| {});
+    let s = serve_hook(&f.dir, &f, Some(compose(vec![rec_hook, h1, h2, h3, h4]))).await;
+
+    // 1. First rebuild (g-1, sequence 1); a non-append is adopted: abandoned
+    //    in the add loop, its files removed, a rebuild for sequence 2 starts.
+    p1.reached().await;
+    rewrite(&mut f, rewritten("two", LOOP_RECORDS));
+    assert_eq!(
+        s.state().reload().await,
+        ReloadOutcome::Adopted { sequence: 2 }
+    );
+    p1.release();
+    p2.reached().await;
+    assert!(
+        !log.lock().unwrap().contains(&Stage::RebuildAdded { n: 1 }),
+        "abandoned inside the add loop"
+    );
+    eventually(30, "g-1 removed", || !gen(&f.dir, 1).exists()).await;
+    assert_eq!(stats(&s).abandoned, 1);
+
+    // 2. A second non-append during the replacement does not abandon it: it
+    //    is published for its own sequence 2, then sequence 3 is rebuilt.
+    rewrite(&mut f, rewritten("three", LOOP_RECORDS));
+    assert_eq!(
+        s.state().reload().await,
+        ReloadOutcome::Adopted { sequence: 3 }
+    );
+    p2.release();
+    p3.reached().await;
+    assert_eq!(published(&log), [2]);
+    let (seq, j) = search(&s, "q=two+word").await;
+    assert_eq!(
+        (seq, j.ranked, j.search_sequence, j.total),
+        (3, true, Some(2), LOOP_RECORDS as u64)
+    );
+    assert!(j.records.is_empty(), "sequence 2's ids are no longer held");
+    assert_eq!(reader_dir(&s), gen(&f.dir, 2));
+    let st = stats(&s);
+    assert_eq!((st.rebuilds, st.abandoned), (1, 1), "{st:?}");
+
+    // 3. After that publish, a rebuild may be abandoned again (once).
+    rewrite(&mut f, rewritten("four", LOOP_RECORDS));
+    assert_eq!(
+        s.state().reload().await,
+        ReloadOutcome::Adopted { sequence: 4 }
+    );
+    p3.release();
+    p4.reached().await;
+    assert!(!log.lock().unwrap().contains(&Stage::RebuildAdded { n: 3 }));
+    eventually(30, "g-3 removed", || !gen(&f.dir, 3).exists()).await;
+    p4.release();
+    wait_ranked(&s, 4).await;
+    assert_eq!(published(&log), [2, 4]);
+    let st = stats(&s);
+    assert_eq!(
+        (st.rebuilds, st.abandoned, st.catchups),
+        (2, 2, 0),
+        "{st:?}"
+    );
+    assert_eq!(reader_dir(&s), gen(&f.dir, 4));
+    let (_, j) = search(&s, "q=four+word").await;
+    assert_eq!((j.search_sequence, j.total), (Some(4), LOOP_RECORDS as u64));
+    eventually(30, "g-2 retired", || !gen(&f.dir, 2).exists()).await;
+    s.shutdown().await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn second_non_append_before_commit_does_not_abandon() {
+    // The bound holds at the pre-commit check too.
+    let d = tempfile::tempdir().unwrap();
+    let mut f = loop_fixture(d.path());
+    let (rec_hook, log) = recorder();
+    let (h1, p1) = pause_at(|s| *s == (Stage::RebuildAdded { n: 1 }), |_| {});
+    let (h2, p2) = pause_at(|s| *s == (Stage::RebuildAdded { n: 2 }), |_| {});
+    let s = serve_hook(&f.dir, &f, Some(compose(vec![rec_hook, h1, h2]))).await;
+    p1.reached().await;
+    rewrite(&mut f, rewritten("two", 50));
+    s.state().reload().await;
+    p1.release();
+    p2.reached().await;
+    assert_eq!(stats(&s).abandoned, 1, "abandoned before commit");
+    rewrite(&mut f, rewritten("three", 50));
+    s.state().reload().await;
+    p2.release();
+    wait_ranked(&s, 3).await;
+    assert_eq!(published(&log), [2, 3]);
+    let st = stats(&s);
+    assert_eq!((st.rebuilds, st.abandoned), (2, 1), "{st:?}");
+    assert_eq!(reader_dir(&s), gen(&f.dir, 3));
+    s.shutdown().await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn suffix_rollup_keeping_the_target_does_not_abandon() {
+    let d = tempfile::tempdir().unwrap();
+    let mut f = loop_fixture(d.path());
+    let (rec_hook, log) = recorder();
+    let (hook, pause) = pause_at(|s| *s == (Stage::RebuildStarted { n: 1 }), |_| {});
+    let s = serve_hook(&f.dir, &f, Some(compose(vec![rec_hook, hook]))).await;
+    pause.reached().await;
+    // Two deltas (seqs 3, 4) after the target's segments 1 and 2 ...
+    f.append_delta(live(vec![rec("zz1", 1, "delta one")]))
+        .unwrap();
+    s.state().reload().await;
+    f.append_delta(live(vec![rec("zz2", 2, "delta two")]))
+        .unwrap();
+    s.state().reload().await;
+    // ... rolled up into seq 5: not an append of sequence 3 (drops seqs 3
+    // and 4), but an append of the target, which holds only 1 and 2.
+    let prefix: Vec<_> = f.manifest.segments[..2].to_vec();
+    let rolled = write_segments(
+        &f.dir,
+        f.cfg,
+        f.next_seq(),
+        live(vec![rec("zz1", 1, "delta one"), rec("zz2", 2, "delta two")]),
+    )
+    .unwrap();
+    let mut segs = prefix;
+    segs.extend(rolled);
+    let (sm, m) = f.successor(segs).unwrap();
+    store::install_manifest(&f.dir, &sm, &f.public_key()).unwrap();
+    f.adopt(sm, m);
+    assert_eq!(
+        s.state().reload().await,
+        ReloadOutcome::Adopted { sequence: 4 }
+    );
+    pause.release();
+    wait_ranked(&s, 4).await;
+    assert_eq!(published(&log), [1, 4]);
+    let st = stats(&s);
+    assert_eq!(
+        (st.rebuilds, st.catchups, st.abandoned),
+        (1, 1, 0),
+        "{st:?}"
+    );
+    assert_eq!(reader_dir(&s), gen(&f.dir, 1));
+    assert_eq!(search(&s, "q=delta").await.1.total, 2);
+    s.shutdown().await.unwrap();
+}

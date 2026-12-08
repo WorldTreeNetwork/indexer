@@ -49,6 +49,61 @@ struct Indexer {
     started: bool,
     live: Option<Live>,
     next_n: u64,
+    /// Decision 12's bound: a rebuild was abandoned for a newer non-append
+    /// snapshot and none has been published since. Set on that abandon,
+    /// cleared when a rebuild is published, left as it was on failure. Not
+    /// persisted: it dies with the process.
+    abandoned_since_publish: bool,
+}
+
+/// What a running rebuild does about the newest adopted snapshot.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Verdict {
+    /// The target itself, or an append of it: keep building.
+    Append,
+    /// Not an append of the target.
+    NonAppend,
+}
+
+/// A rebuild's watch on newer snapshots: the relation is evaluated once per
+/// newly seen manifest id (it hashes every segment descriptor), and the
+/// verdict is reused while the newest id stays put.
+struct Watch {
+    target: Arc<Snapshot>,
+    mine: Option<Payload>,
+    seen: Option<(index_format::ManifestId, Verdict)>,
+}
+
+impl Watch {
+    fn new(target: Arc<Snapshot>) -> Watch {
+        Watch {
+            target,
+            mine: None,
+            seen: None,
+        }
+    }
+
+    fn verdict(&mut self, newest: &Snapshot) -> Verdict {
+        let id = *newest.id();
+        if id == *self.target.id() {
+            return Verdict::Append;
+        }
+        if let Some((seen, v)) = self.seen {
+            if seen == id {
+                return v;
+            }
+        }
+        let t = &self.target;
+        let mine = self
+            .mine
+            .get_or_insert_with(|| Payload::of(t.manifest(), t.id()));
+        let v = match store::relate(mine, newest.manifest(), newest.id()) {
+            Relation::Paired | Relation::Ancestor(_) => Verdict::Append,
+            Relation::NotUpdatable(_) => Verdict::NonAppend,
+        };
+        self.seen = Some((id, v));
+        v
+    }
 }
 
 /// Start the indexer task (no-op when search is off).
@@ -66,6 +121,7 @@ pub fn spawn(st: AppState, stop: watch::Receiver<bool>, tasks: &mut Tasks) {
         started: false,
         live: None,
         next_n: 1,
+        abandoned_since_publish: false,
     };
     let mut stop = stop;
     tasks.spawn(async move {
@@ -415,6 +471,7 @@ impl Indexer {
         let fields = schema::fields(gen.index())?;
         let w = self.writer(gen)?;
         let mut merged = Merged::new(&target)?;
+        let mut watch = Watch::new(target.clone());
         let mut k = 0usize;
         while let Some((r, seq)) = merged.next_record()? {
             w.add_document(schema::document(&fields, &r, seq))?;
@@ -423,7 +480,7 @@ impl Indexer {
                 if self.stopping() {
                     return self.abandon(w, Outcome::Stopped);
                 }
-                if self.newest_id() != *target.id() {
+                if self.superseded(&mut watch) {
                     return self.abandon(w, Outcome::Superseded);
                 }
             }
@@ -432,7 +489,7 @@ impl Indexer {
         if self.stopping() {
             return self.abandon(w, Outcome::Stopped);
         }
-        if self.newest_id() != *target.id() {
+        if self.superseded(&mut watch) {
             return self.abandon(w, Outcome::Superseded);
         }
         let payload = Payload::of(target.manifest(), target.id());
@@ -448,8 +505,31 @@ impl Indexer {
             sequence = target.sequence(),
             "search index rebuilt"
         );
-        self.publish(gen.clone(), payload)?;
+        if self.publish(gen.clone(), payload)? {
+            self.abandoned_since_publish = false;
+        }
         Ok(Outcome::Done)
+    }
+
+    /// Decision 12: does the newest adopted snapshot abandon this rebuild?
+    /// An append of the target never does (the published index is then one
+    /// catch-up behind). Anything else does, unless a rebuild was already
+    /// abandoned since the last published one; that abandon sets the bound.
+    fn superseded(&mut self, watch: &mut Watch) -> bool {
+        let newest = self.newest.borrow().clone();
+        match watch.verdict(&newest) {
+            Verdict::Append => false,
+            Verdict::NonAppend if self.abandoned_since_publish => false,
+            Verdict::NonAppend => {
+                tracing::info!(
+                    from = watch.target.sequence(),
+                    to = newest.sequence(),
+                    "search rebuild abandoned for a non-append manifest"
+                );
+                self.abandoned_since_publish = true;
+                true
+            }
+        }
     }
 
     fn abandon(&self, w: IndexWriter<TantivyDocument>, o: Outcome) -> Result<Outcome> {

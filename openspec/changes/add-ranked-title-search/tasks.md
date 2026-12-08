@@ -29,5 +29,5 @@
 ## Rebuild starvation amendment (indexer-7nd.5)
 
 - [x] Fresh advise after preparation (grok-arch-review, reviews/2026-12-08-advise.md, decision 12)
-- [ ] Rebuild abandonment per design decision 12: appends never abandon, a non-append abandons at most once between completed rebuilds; relation evaluated once per newly seen manifest id
-- [ ] Tests: appends during a first rebuild (published for n, caught up in place, one rebuild, none abandoned), during the add loop and before commit; non-append abandons; a second non-append does not, then the newest is rebuilt; a rebuild after a completed one may be abandoned again
+- [x] Rebuild abandonment per design decision 12: appends never abandon, a non-append abandons at most once between completed rebuilds; relation evaluated once per newly seen manifest id
+- [x] Tests: appends during a first rebuild (published for n, caught up in place, one rebuild, none abandoned), during the add loop and before commit; non-append abandons; a second non-append does not, then the newest is rebuilt; a rebuild after a completed one may be abandoned again

@@ -1,7 +1,7 @@
 //! Ranked title index: an embedded Tantivy index derived from the served
 //! manifest, built and caught up in the background, answering `/v1/search`.
 //! Contract: `openspec/changes/add-ranked-title-search/` (design decisions
-//! 1-11). Nothing here writes a pack or the manifest; the search directory
+//! 1-12). Nothing here writes a pack or the manifest; the search directory
 //! is derived state and deleting it only causes a rebuild.
 
 pub mod entries;
@@ -151,7 +151,8 @@ pub struct Stats {
     pub rebuilds: AtomicU64,
     /// Uncommitted in-place updates discarded (superseded or stopped).
     pub rollbacks: AtomicU64,
-    /// Rebuilds abandoned (superseded or stopped).
+    /// Rebuilds abandoned: for a newer non-append snapshot (at most once
+    /// between published rebuilds, decision 12) or at shutdown.
     pub abandoned: AtomicU64,
     /// Jobs that failed.
     pub failures: AtomicU64,

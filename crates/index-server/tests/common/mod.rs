@@ -195,3 +195,13 @@ pub async fn serve_search(
     cfg.search = search;
     start(cfg).await.unwrap()
 }
+
+/// One hook that runs each of `hooks` in order at every stage (so a test can
+/// stage several one-shot pauses: `pause_at` arms once).
+pub fn compose(hooks: Vec<TestHook>) -> TestHook {
+    TestHook(Arc::new(move |s: Stage| {
+        for h in &hooks {
+            (h.0)(s)
+        }
+    }))
+}
