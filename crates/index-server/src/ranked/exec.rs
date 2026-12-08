@@ -1,5 +1,6 @@
 //! The one ranked execution path shared by `/v1/search` and Torznab
-//! (`openspec/changes/update-torznab-ranked/` decision 1): admission, then
+//! (`openspec/changes/archive/2026-12-08-update-torznab-ranked/design.md`,
+//! decision 1): admission, then
 //! one blocking closure that owns the permit and scores, then hydrates the
 //! page from the caller's edition inside one chunk budget, dropping hits the
 //! served manifest no longer holds or the filter no longer keeps (no refill).

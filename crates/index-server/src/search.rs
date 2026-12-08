@@ -1,6 +1,6 @@
 //! JSON title search for the website (`GET /v1/search`).
 //! Contract: `openspec/changes/add-serve-json-search/`, ranked by
-//! `openspec/changes/add-ranked-title-search/`.
+//! `openspec/specs/serve-http/spec.md`.
 //!
 //! Exact lookups first (a 40-hex infohash, or one token equal to an
 //! identifier); otherwise the ranked title index when one is published

@@ -1,5 +1,5 @@
 //! Ranked `/v1/search` over real HTTP: the MODIFIED "Title search as JSON"
-//! scenarios of openspec/changes/add-ranked-title-search/.
+//! scenarios of openspec/specs/serve-http/spec.md.
 
 mod common;
 

@@ -1,7 +1,8 @@
 //! Ranked title index: an embedded Tantivy index derived from the served
 //! manifest, built and caught up in the background, answering `/v1/search`.
-//! Contract: `openspec/changes/add-ranked-title-search/` (design decisions
-//! 1-12). Nothing here writes a pack or the manifest; the search directory
+//! Contract: `openspec/specs/serve-http/spec.md`; decisions 1-12 in
+//! `openspec/changes/archive/2026-12-08-add-ranked-title-search/design.md`.
+//! Nothing here writes a pack or the manifest; the search directory
 //! is derived state and deleting it only causes a rebuild.
 
 pub mod entries;

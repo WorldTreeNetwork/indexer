@@ -1,7 +1,7 @@
 //! Torznab API (`GET /api`): caps and title search with magnet results.
 //! Contract: `openspec/changes/add-serve-torznab/`; `q` searches answer from
 //! the published ranked title index when there is one
-//! (`openspec/changes/update-torznab-ranked/`), else from the title scan.
+//! (`openspec/specs/serve-torznab/spec.md`), else from the title scan.
 
 use std::collections::HashMap;
 use std::fmt::Write as _;

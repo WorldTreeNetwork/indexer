@@ -2,7 +2,8 @@
 //! match the title or an identifier component, BM25 order with ties by
 //! ascending identifier, exact totals, and per-mediatype counts over every
 //! match. Filters (a `/v1/search` mediatype, or Torznab category families:
-//! `openspec/changes/update-torznab-ranked/` decisions 2-4) never score.
+//! `openspec/specs/serve-torznab/spec.md`; decisions 2-4 in
+//! `openspec/changes/archive/2026-12-08-update-torznab-ranked/design.md`) never score.
 
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, BinaryHeap, HashMap};

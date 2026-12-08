@@ -1,5 +1,5 @@
 //! Ranked title index lifecycle: the ADDED "Ranked title index" scenarios of
-//! openspec/changes/add-ranked-title-search/ (pairing, append catch-up,
+//! openspec/specs/serve-http/spec.md (pairing, append catch-up,
 //! rebuild, supersession, crash images, ownership and retirement).
 //!
 //! A crash is simulated by copying the data directory (packs, manifest and

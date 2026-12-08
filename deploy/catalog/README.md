@@ -44,6 +44,40 @@ mj exec --profile cloud L8fUCdVsECbp8MKoeFvMXw 'systemctl start catalog-crawl'
 
 A full crawl peaked at 5.7 GiB and 7.5 h of CPU on the host.
 
+## Search index
+
+`index-server serve` keeps a ranked title index (embedded Tantivy) for
+`/v1/search` and Torznab `q` searches. It is on by default and lives in
+`<data>/search`, which here is on the `catalog-data` drive. It is derived
+state: delete it and the server rebuilds it from the signed catalogue, and
+searches fall back to the unranked title scan until the new index is
+published.
+
+| Flag | Default | Meaning |
+| --- | --- | --- |
+| `--search on\|off` | `on` | `off` serves the title scan only and creates no search directory |
+| `--search-dir` | `<data>/search` | where the index generations live |
+| `--search-threads` | 4 | Tantivy threads per query |
+| `--search-index-threads` | 4 | Tantivy indexing threads |
+| `--search-writer-heap` | 320 | indexing writer heap, MB |
+| `--search-max-depth` | 10000 | largest offset + limit of a ranked page; past it a reply carries `truncated: "depth"` (Torznab: `X-Torznab-Truncated: depth`) |
+
+Sizing, from the 129M-record spike
+(`docs/spikes/title-index-at-scale/finding.md`):
+
+- Disk: about 12 GB for one index generation at 129M records (11.6-11.7 GB
+  measured). A rebuild for a new edition writes beside the live one, so budget
+  two generations on the data drive on top of the packs.
+- First build: about 12 minutes at 129M records on 4 indexing threads (12.07 min
+  measured); plan a 15 minute slot. Peak build RSS was about 0.5 GiB.
+- Serving: about 2 GiB resident after warm-up, mostly mapped file pages.
+- The spike's VM budget was 8 vCPUs, 16 GiB and a 100 GB SSD. This VM is
+  4 vCPUs and 8 GiB, so check the data drive's free space and the first
+  rebuild's duration before the catalogue grows to that size.
+
+Until the first build is published, search replies carry `ranked: false`; check
+`journalctl -u catalog` for the indexer's progress.
+
 ## Rebuild the VM
 
 Spawn with both drives (the CLI has no flag for `extra_mounts`):

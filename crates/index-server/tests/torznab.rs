@@ -669,7 +669,7 @@ async fn queue_overflow_is_busy() {
 }
 
 // ---------------------------------------------------------------- ranked path
-// openspec/changes/update-torznab-ranked/: with a published ranked index, `q`
+// openspec/specs/serve-torznab/spec.md: with a published ranked index, `q`
 // searches answer by relevance with exact totals and the category filter
 // inside the index query.
 
