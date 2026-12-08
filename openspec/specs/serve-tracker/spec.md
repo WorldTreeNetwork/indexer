@@ -2,7 +2,7 @@
 
 ## Purpose
 
-An HTTP and UDP BitTorrent tracker in the index-server process for infohashes the mirrored index contains, plus a small set registered explicitly (the index torrent), with read-only scrape, per-entry expiry and eviction, membership checks kept off the hot path, opt-in forwarded-for, and Torznab magnets that name this tracker.
+An HTTP and UDP BitTorrent tracker in the index-server process for infohashes the mirrored index contains, plus a small set registered explicitly (the index torrent), with read-only scrape, per-entry expiry and eviction, membership checks kept off the hot path, and opt-in forwarded-for. Torznab item magnets do not name this tracker unless an operator lists it as a Torznab tracker; the catalogue's own torrent announces to it.
 
 ## Requirements
 
@@ -367,24 +367,25 @@ the peer list of an announce for the same swarm.
 - THEN the stored peer address is `203.0.113.9` and the listen port from the request
 
 ### Requirement: Torznab magnets name this tracker when asked
-When `torznab.trackers` is non-empty, magnet `tr` parameters SHALL be
-that list and SHALL ignore `tracker.announce_urls`. When
-`torznab.trackers` is empty and `tracker.announce_urls` is non-empty,
-magnets SHALL use `announce_urls` in order. When both are empty, magnets
-SHALL have no `tr`. The server SHALL NOT invent an announce URL from its
-bind address.
+Item magnets SHALL NOT copy `tracker.announce_urls`. Their `tr`
+parameters SHALL be the Torznab Archive tracker list and then each
+`--torznab-tracker`, as `serve-torznab` defines. This tracker's announce
+URL SHALL appear on an item magnet only when that URL is one of those
+configured Torznab values. The server SHALL NOT invent an announce URL
+from its bind address. The catalogue torrent SHALL still use
+`tracker.announce_urls`.
 
-#### Scenario: an explicit Torznab list wins
-- GIVEN both `--torznab-tracker` and `--tracker-announce` are set
+#### Scenario: an explicit Torznab list is appended
+- GIVEN the Archive tracker defaults, and both `--torznab-tracker` and `--tracker-announce` are set to different URLs
 - WHEN a search returns an item
-- THEN the magnet's `tr` values are the Torznab list, in order
+- THEN the magnet's `tr` values are the Archive trackers and then the `--torznab-tracker` list, in order, and the announce URL is absent
 
-#### Scenario: announce URLs fill an empty Torznab list
-- GIVEN no Torznab tracker is configured and one announce URL is
+#### Scenario: announce URLs do not fill item magnets
+- GIVEN no `--torznab-tracker` and one announce URL
 - WHEN a search returns an item
-- THEN the magnet has one `tr` for that announce URL
+- THEN the magnet's `tr` values are only the Archive tracker defaults
 
-#### Scenario: neither list leaves magnets tracker-less
-- GIVEN both lists are empty
+#### Scenario: a cleared Archive list leaves item magnets tracker-less
+- GIVEN the Archive tracker list is cleared and no `--torznab-tracker` is set, whether or not an announce URL is set
 - WHEN a search returns an item
 - THEN the magnet has no `tr`

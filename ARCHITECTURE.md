@@ -19,7 +19,7 @@ Rust workspace, `members = ["crates/*"]`, toolchain pinned to 1.95.0 with
 |---|---|---|
 | `crates/index-format` | Wasm-safe index format: segments, chunks, signed manifest, sparse lookups, torrent layout. No filesystem, network, threads or randomness in default features. | `openspec/specs/index-format/spec.md` |
 | `crates/index-server` | The one server binary (axum 0.8 + tokio). Owns the data directory (`<data>/manifest.ixsm` installed last by atomic rename, `<data>/segments/s{seq:020}.seg` packs, `<data>/.publish.lock` held by every publisher through `store::Publisher`), serves `/manifest`, `/chunks/{root}`, `/v1/items`, `/v1/infohash`, `/healthz`, and hot-swaps manifests. Each protocol plugs in as a `routes()` module merged in `app::router` or a listener spawned in `app::start`. | `openspec/specs/serve-http/spec.md` |
-| `crates/index-server` (`torznab`) | `GET /api` Torznab (caps, search and its typed variants), magnets from configured trackers, bounded pack reads per search. | `openspec/specs/serve-torznab/spec.md` |
+| `crates/index-server` (`torznab`) | `GET /api` Torznab (caps, search and its typed variants); item links are the Archive's `_archive.torrent` and magnets carry the Archive's trackers and webseed; bounded pack reads per search. | `openspec/specs/serve-torznab/spec.md` |
 | `crates/index-server` (`ranked`) | Embedded Tantivy 0.27 title index under `<data>/search/` (`g-<n>` generations), built and caught up by one background task; `/v1/search` and Torznab rank through the shared `ranked/exec.rs`, and fall back to the title scan when no index is ready or `--search off`. ADR-004. | `openspec/specs/serve-http/spec.md` (Ranked title index) |
 | `crates/mesh-core` | Sans-IO mesh protocol state machine (wire v1, types 0x01 to 0x0B), wasm-safe, tested natively and on wasm32 under Node. | `openspec/specs/mesh-core/spec.md` |
 | `crates/index-server` (`tracker`) | HTTP `/announce` and `/scrape` on the HTTP listener, UDP tracker on `--tracker-udp`; membership in the index checked off the hot path; up to 16 extra registered infohashes. | `openspec/specs/serve-tracker/spec.md` |
@@ -215,6 +215,17 @@ entries expire individually; a response omits every entry carrying the
 announcer's peer_id; scrape is read-only (no swarm creation, no membership
 lookup, no mutation); the generation is the loaded snapshot's sequence, with
 no side counter. Undo: a later change adding BEP 7 dual-address announces.
+
+## Torznab downloads use the Archive's torrent
+
+Folded 2026-12-08 from `update-torznab-archive-links` (no ADR; human
+2026-12-08 under `indexer-r1a`: use the Archive's infrastructure wherever it
+exists). Torznab item downloads rely on the Archive's own `.torrent`, its
+trackers (`bt1`/`bt2.archive.org:6969`) and its webseed
+(`https://archive.org/download/`); this server's tracker no longer appears on
+item magnets unless an operator lists it with `--torznab-tracker`, and serves
+the catalogue's own torrent. Undo: a change that restores the announce-URL
+fallback in `serve-tracker` and the magnet link in `serve-torznab`.
 
 ## ADR-003: mesh transport
 
