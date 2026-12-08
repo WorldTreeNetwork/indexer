@@ -8,7 +8,7 @@
 - [x] Config flags: `--search on|off`, `--search-dir`, `--search-threads`, `--search-index-threads`, `--search-writer-heap`, `--search-max-depth`
 - [x] Tests: relevance beats identifier order; exact total and counts past `max_window`; `type` filter keeps other counts; append reload catches up and newest-wins hides replaced and tombstoned ids; non-append reload rebuilds while the old generation serves; restart reuses a paired index; corrupt or unpaired index rebuilds; scan answers before the first index and with search off; busy still 200 `truncated: busy`
 - [x] Existing `tests/search.rs` and Torznab tests still pass (update expectations only where the ranked path changes order)
-- [ ] Amend ARCHITECTURE.md with the decision (at fold)
+- [x] Amend ARCHITECTURE.md with the decision (at fold: ADR-004)
 
 
 ## Round 1 advise amendments

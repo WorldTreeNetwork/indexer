@@ -20,6 +20,7 @@ Rust workspace, `members = ["crates/*"]`, toolchain pinned to 1.95.0 with
 | `crates/index-format` | Wasm-safe index format: segments, chunks, signed manifest, sparse lookups, torrent layout. No filesystem, network, threads or randomness in default features. | `openspec/specs/index-format/spec.md` |
 | `crates/index-server` | The one server binary (axum 0.8 + tokio). Owns the data directory (`<data>/manifest.ixsm` installed last by atomic rename, `<data>/segments/s{seq:020}.seg` packs, `<data>/.publish.lock` held by every publisher through `store::Publisher`), serves `/manifest`, `/chunks/{root}`, `/v1/items`, `/v1/infohash`, `/healthz`, and hot-swaps manifests. Each protocol plugs in as a `routes()` module merged in `app::router` or a listener spawned in `app::start`. | `openspec/specs/serve-http/spec.md` |
 | `crates/index-server` (`torznab`) | `GET /api` Torznab (caps, search and its typed variants), magnets from configured trackers, bounded pack reads per search. | `openspec/specs/serve-torznab/spec.md` |
+| `crates/index-server` (`ranked`) | Embedded Tantivy 0.27 title index under `<data>/search/` (`g-<n>` generations), built and caught up by one background task; `/v1/search` and Torznab rank through the shared `ranked/exec.rs`, and fall back to the title scan when no index is ready or `--search off`. ADR-004. | `openspec/specs/serve-http/spec.md` (Ranked title index) |
 | `crates/mesh-core` | Sans-IO mesh protocol state machine (wire v1, types 0x01 to 0x0B), wasm-safe, tested natively and on wasm32 under Node. | `openspec/specs/mesh-core/spec.md` |
 | `crates/index-server` (`tracker`) | HTTP `/announce` and `/scrape` on the HTTP listener, UDP tracker on `--tracker-udp`; membership in the index checked off the hot path; up to 16 extra registered infohashes. | `openspec/specs/serve-tracker/spec.md` |
 | `crates/index-server` (`index_torrent`) | `GET/HEAD /index.torrent`, `/index.magnet`, `/webseed/{name}/{*path}`: the adopted snapshot as one v1 multi-file torrent named `index-<manifest id>`, webseeded from the packs, its infohash registered as one of the tracker's 16 extra slots. | `openspec/specs/serve-index-torrent/spec.md` |
@@ -326,3 +327,91 @@ still awaits a direct-path measurement across independent NATs. [WorldTree Edge 
   turns the server log into a record of user addresses.
 - (j) **webrtc-rs, libdatachannel.** Not tested. str0m met the claim and is
   sans-IO like `mesh-core`.
+
+## ADR-004: ranked title search
+
+Folded 2026-12-08 from
+`openspec/changes/archive/2026-12-08-add-ranked-title-search/design.md`
+(decisions 1 to 12; decision 12 amended by `indexer-7nd.5`). Evidence:
+`docs/spikes/title-index-at-scale/finding.md`. Campaign `indexer-7nd`.
+Builds on ADR-001 (manifest and segments) and the Torznab search bound
+above, which still governs the scan fallback.
+
+**Decision.**
+
+- **Engine and place.** Ranked title search is a Tantivy 0.27 index
+  embedded in `index-server` (`crates/index-server/src/ranked/`). No other
+  crate depends on it. It is derived state in `<data>/search/` (or
+  `--search-dir`), never in a pack, the manifest or the publisher lock;
+  deleting it is always safe and causes a rebuild.
+- **Pairing with catalogue editions lives in the commit.** Every Tantivy
+  commit carries a JSON payload written atomically with its `meta.json`:
+  `{format, manifest_id, sequence, publisher, chunk_size, segments:
+  [[seq, descriptor_hash], ...]}`. There is no side pointer or lineage
+  file. A commit for the served manifest is paired; one whose every
+  segment the served manifest still lists unchanged (all others at a
+  higher seq) is an append ancestor and is caught up in place; anything
+  else is not updatable and is rebuilt. After a restart only paired or
+  append-ancestor generations are opened; the rest are deleted.
+- **Generations and durability.** Each index lives in its own
+  `<search-dir>/g-<n>/` with monotonically increasing `n`. Tantivy 0.27's
+  `atomic_write` syncs the temporary file but not the directory after the
+  rename, so the indexer fsyncs the generation directory after every
+  commit and a sync failure fails the job before anything is published.
+  A rebuild commits once, at the end; a generation with no payload-bearing
+  commit is incomplete and deleted at startup. One shared `Generation` per
+  directory is retired only when a reader from another generation is
+  published, and its directory is deleted when the last user drops it.
+- **Editions.** One `ArcSwap<Edition { snapshot, ranked }>` replaces the
+  snapshot swap for search. Adoption stores `{new snapshot, current
+  reader}`; the indexer stores `{current snapshot, new reader}` only if the
+  reader's sequence rises and does not pass the snapshot's. A request loads
+  one edition before admission and uses only it. When the reader trails,
+  membership, totals and counts are the reader's edition; page records are
+  hydrated from the snapshot, dropping hits it no longer holds or the
+  filter no longer keeps (no refill), and `search_sequence` says which
+  edition ranked them.
+- **Background build, catch-up, scan fallback.** One indexer task runs
+  one job at a time against a pinned snapshot, signalled by a `watch`
+  channel; adoption, chunk serving and point lookups never wait on it.
+  Appends are applied in place (delete by id, add the newest record,
+  rollback if superseded by a non-append); anything else is a full
+  rebuild from a newest-wins merge into a new generation while the old
+  reader keeps answering. Each reader is warmed before it is published.
+  Until a reader is published, or with `--search off` (no directory
+  created or read), `/v1/search` and Torznab answer by the bounded title
+  scan.
+- **Decision 12: appends never abandon a rebuild.** A rebuild (12 to 15
+  minutes at 129M) keeps building through adopted appends of its target,
+  publishes its own target, then catches up in place. Any other newer
+  manifest abandons it, but at most once between two completed rebuilds
+  (one in-memory flag, cleared on publish), because `index-crawler
+  refresh` rolls deltas up every 8 segments and those rollups alone would
+  otherwise starve the build. A needed rebuild publishes within about two
+  build times.
+- **One execution path.** `/v1/search` and Torznab share
+  `crates/index-server/src/ranked/exec.rs` (admission permit held through
+  scoring and hydration, one chunk budget per request, stale-hit rule).
+  The ranked category filter in `ranked/query.rs` depends on the Torznab
+  category table in `torznab.rs` (`categories`, `MEDIATYPE_FAMILIES`,
+  `TV_COLLECTIONS`), and a test keeps the two in step; changing Torznab
+  categories changes ranked Torznab filtering.
+
+**Consequences.** Deep pages past `--search-max-depth` (10,000) return no
+records with exact totals (`truncated: "depth"`). BM25 statistics include
+deleted documents until merges; English stemming widens matching. A
+rebuild needs about 15 minutes and about 12 GB extra disk at 129M. Ranked
+hits are scattered across packs, so a cold page may exhaust the 128-chunk
+search budget where the scan would not; measuring that before deploy is
+`indexer-axd`.
+
+**Rejected.** (a) A separate search service, Postgres or a Bun backend:
+out of the campaign's bounds and a second deployable. (b) Writing the
+index into packs or the signed manifest: a signed-format change for
+derived state. (c) A pointer or lineage file beside the index: a second
+durable state that can disagree with Tantivy's commit. (d) Restarting a
+rebuild on every newer manifest: publishing every 60 s starves it.
+(e) Post-filtering Torznab `cat` after ranking: breaks exact totals.
+
+Undo: `--search off` restores scan-only search with no data-format impact;
+removing the module deletes only `<data>/search/`.
