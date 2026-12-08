@@ -21,6 +21,7 @@ pub mod config;
 pub mod http;
 pub mod index_torrent;
 pub mod mesh;
+pub mod search;
 pub mod state;
 pub mod store;
 pub mod testing;

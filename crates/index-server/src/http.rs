@@ -27,6 +27,7 @@ pub fn routes() -> Router<AppState> {
         .route("/v1/items/{identifier}", get(item))
         .route("/v1/infohash/{hex}", get(by_infohash))
         .route("/healthz", get(healthz))
+        .route("/v1/catalog", get(catalog))
 }
 
 /// JSON shape of one record.
@@ -362,6 +363,65 @@ async fn by_infohash(State(st): State<AppState>, Path(h): Path<String>) -> Respo
         ),
         Err(resp) => resp,
     }
+}
+
+/// One segment in the catalog summary.
+#[derive(Debug, Clone, Serialize, serde::Deserialize, PartialEq, Eq)]
+pub struct SegmentJson {
+    pub seq: u64,
+    pub first: String,
+    pub last: String,
+    /// Entries, tombstones included.
+    pub entries: u32,
+    pub chunks: usize,
+}
+
+/// The served manifest as JSON (`GET /v1/catalog`), for browsers that show
+/// the catalog without decoding the signed manifest. `/manifest` stays the
+/// verifiable source.
+#[derive(Debug, Clone, Serialize, serde::Deserialize, PartialEq, Eq)]
+pub struct CatalogJson {
+    pub sequence: u64,
+    /// Manifest id, 64 hex.
+    pub manifest: String,
+    /// Publisher Ed25519 public key, 64 hex.
+    pub publisher: String,
+    pub created_unix: u64,
+    pub chunk_size: u32,
+    /// Sum of segment entries (tombstones and superseded records included).
+    pub entries: u64,
+    pub chunks: usize,
+    /// Sum of segment stream lengths: the catalog's size on the wire.
+    pub bytes: u64,
+    pub segments: Vec<SegmentJson>,
+}
+
+async fn catalog(State(st): State<AppState>) -> Response {
+    let snap = st.current();
+    let m = snap.manifest();
+    let segments: Vec<SegmentJson> = m
+        .segments
+        .iter()
+        .map(|d| SegmentJson {
+            seq: d.seq,
+            first: d.min_id.clone(),
+            last: d.max_id.clone(),
+            entries: d.record_count,
+            chunks: d.chunks.len(),
+        })
+        .collect();
+    let body = CatalogJson {
+        sequence: m.sequence,
+        manifest: snap.id_hex(),
+        publisher: hex(&m.publisher),
+        created_unix: m.created_unix,
+        chunk_size: m.chunk_size,
+        entries: m.segments.iter().map(|d| u64::from(d.record_count)).sum(),
+        chunks: snap.chunk_count(),
+        bytes: m.segments.iter().map(|d| d.stream_len).sum(),
+        segments,
+    };
+    json_with_seq(&snap, body)
 }
 
 async fn healthz(State(st): State<AppState>) -> Response {

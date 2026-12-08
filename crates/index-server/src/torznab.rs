@@ -15,7 +15,7 @@ use axum::Router;
 use index_format::{tokenize, Record};
 use tokio::sync::Semaphore;
 
-use crate::state::{hex, with_chunk_budget, AppState};
+use crate::state::{hex, with_chunk_budget, AppState, Snapshot};
 
 /// Header set on a search that ran out of its chunk budget.
 pub const TRUNCATED_HEADER: &str = "x-torznab-truncated";
@@ -431,6 +431,76 @@ impl Drop for Running {
     }
 }
 
+/// Why a title scan returned nothing.
+#[derive(Debug)]
+pub(crate) enum ScanFail {
+    /// The admission queue was full.
+    Busy,
+    /// The scan spent its chunk budget.
+    Budget,
+    ShuttingDown,
+    Index(String),
+    Task,
+}
+
+/// Title scan shared by Torznab and `/v1/search`: bounded queue, one permit
+/// per running search, the chunk budget, and a one-record lookahead.
+/// Returns at most `n - 1` records and whether the scan finished (`true`:
+/// every match is in the list, so the total is exact).
+pub(crate) async fn scan_titles(
+    st: &AppState,
+    snap: Arc<Snapshot>,
+    q: String,
+    n: usize,
+) -> Result<(Vec<Record>, bool), ScanFail> {
+    let rt = st.torznab();
+    // Admission: bounded queue, then an owned permit that the blocking work keeps.
+    if rt.waiting.fetch_add(1, Ordering::SeqCst) >= rt.cfg.max_queued_searches
+        && rt.sem.available_permits() == 0
+    {
+        rt.waiting.fetch_sub(1, Ordering::SeqCst);
+        return Err(ScanFail::Busy);
+    }
+    let permit = {
+        let _w = Waiting(&rt.waiting);
+        match rt.sem.clone().acquire_owned().await {
+            Ok(p) => p,
+            Err(_) => return Err(ScanFail::ShuttingDown),
+        }
+    };
+    let budget = rt.cfg.search_budget_chunks;
+    let (running, peak) = (rt.running.clone(), rt.peak.clone());
+    let res = tokio::task::spawn_blocking(move || {
+        let _permit = permit; // released only when this closure ends
+        let now = running.fetch_add(1, Ordering::SeqCst) + 1;
+        peak.fetch_max(now, Ordering::SeqCst);
+        let _running = Running(running);
+        let delay = TEST_SEARCH_DELAY_MS.load(Ordering::Relaxed);
+        if delay > 0 {
+            std::thread::sleep(std::time::Duration::from_millis(delay));
+        }
+        with_chunk_budget(budget, || snap.index().search_title(&q, n))
+    })
+    .await;
+    let mut recs = match res {
+        Ok((Ok(v), _)) => v,
+        Ok((Err(e), true)) => {
+            tracing::warn!(error = %e, "title search over its chunk budget; returning no items");
+            return Err(ScanFail::Budget);
+        }
+        Ok((Err(e), false)) => {
+            tracing::error!(error = %e, "title search failed");
+            return Err(ScanFail::Index(e.to_string()));
+        }
+        Err(_) => return Err(ScanFail::Task),
+    };
+    // Fewer than `n` records: the scan finished and every record is kept (exact
+    // total). Exactly `n`: the last one is only a lookahead, dropped here.
+    let complete = recs.len() < n;
+    recs.truncate(n - 1);
+    Ok((recs, complete))
+}
+
 async fn search(st: AppState, p: HashMap<String, String>) -> Response {
     let rt = st.torznab();
     let cats = match param_cats(&p) {
@@ -480,52 +550,14 @@ async fn search(st: AppState, p: HashMap<String, String>) -> Response {
         .checked_add(1)
         .expect("max_window is clamped");
 
-    // Admission: bounded queue, then an owned permit that the blocking work keeps.
-    if rt.waiting.fetch_add(1, Ordering::SeqCst) >= rt.cfg.max_queued_searches
-        && rt.sem.available_permits() == 0
-    {
-        rt.waiting.fetch_sub(1, Ordering::SeqCst);
-        return truncated(empty(0), "busy");
-    }
-    let permit = {
-        let _w = Waiting(&rt.waiting);
-        match rt.sem.clone().acquire_owned().await {
-            Ok(p) => p,
-            Err(_) => return error(900, "server shutting down"),
-        }
+    let (recs, complete) = match scan_titles(&st, snap.clone(), q, n).await {
+        Ok(v) => v,
+        Err(ScanFail::Busy) => return truncated(empty(0), "busy"),
+        Err(ScanFail::Budget) => return truncated(empty(0), "budget"),
+        Err(ScanFail::ShuttingDown) => return error(900, "server shutting down"),
+        Err(ScanFail::Index(e)) => return error(900, &format!("index error: {e}")),
+        Err(ScanFail::Task) => return error(900, "search task failed"),
     };
-    let budget = rt.cfg.search_budget_chunks;
-    let (running, peak) = (rt.running.clone(), rt.peak.clone());
-    let s2 = snap.clone();
-    let res = tokio::task::spawn_blocking(move || {
-        let _permit = permit; // released only when this closure ends
-        let now = running.fetch_add(1, Ordering::SeqCst) + 1;
-        peak.fetch_max(now, Ordering::SeqCst);
-        let _running = Running(running);
-        let delay = TEST_SEARCH_DELAY_MS.load(Ordering::Relaxed);
-        if delay > 0 {
-            std::thread::sleep(std::time::Duration::from_millis(delay));
-        }
-        with_chunk_budget(budget, || s2.index().search_title(&q, n))
-    })
-    .await;
-    let recs = match res {
-        Ok((Ok(v), _)) => v,
-        Ok((Err(e), true)) => {
-            tracing::warn!(error = %e, "torznab search over its chunk budget; returning no items");
-            return truncated(empty(0), "budget");
-        }
-        Ok((Err(e), false)) => {
-            tracing::error!(error = %e, "torznab search failed");
-            return error(900, &format!("index error: {e}"));
-        }
-        Err(_) => return error(900, "search task failed"),
-    };
-    // Fewer than `n` records: the scan finished and every record is kept (exact
-    // total). Exactly `n`: the last one is only a lookahead, dropped below.
-    let complete = recs.len() < n;
-    let mut recs = recs;
-    recs.truncate(n - 1);
     let matched: Vec<Record> = recs
         .into_iter()
         .filter(|r| cat_matches(&cats, &categories(r)))

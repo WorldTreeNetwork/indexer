@@ -21,6 +21,7 @@ pub fn router(state: AppState) -> Router {
     Router::new()
         .merge(crate::http::routes())
         .merge(crate::torznab::routes())
+        .merge(crate::search::routes())
         .merge(crate::tracker::routes())
         .merge(crate::index_torrent::routes())
         .layer(cors())
