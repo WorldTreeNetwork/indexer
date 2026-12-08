@@ -14,11 +14,8 @@ export const CATALOG_URL: string =
 export const ENDPOINTS = {
 	origin: PUBLIC_ORIGIN,
 	torznab: `${PUBLIC_ORIGIN}/api`,
-	// TODO remove with indexer-scy — home page still lists this tracker endpoint
-	announceUdp: 'udp://catalog.worldtree.network:6969/announce',
 	indexTorrent: `${PUBLIC_ORIGIN}/index.torrent`,
-	indexMagnet: `${PUBLIC_ORIGIN}/index.magnet`,
-	mesh: 'wss://catalog.worldtree.network/mesh/v1'
+	indexMagnet: `${PUBLIC_ORIGIN}/index.magnet`
 } as const;
 
 export const ARCHIVE = 'https://archive.org';

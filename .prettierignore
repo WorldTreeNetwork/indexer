@@ -7,3 +7,17 @@ bun.lockb
 
 # Miscellaneous
 /static/
+
+# Not formatted by Prettier: specs, records and builder packets
+/openspec/
+/docs/
+/groups/
+/crates/
+/.beads/
+/target/
+/build/
+/storybook-static/
+skills-lock.json
+/ARCHITECTURE.md
+/deploy/
+/.claude/

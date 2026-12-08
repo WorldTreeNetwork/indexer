@@ -4,11 +4,7 @@ const config = {
 	singleQuote: true,
 	trailingComma: 'none',
 	printWidth: 100,
-	plugins: [
-		'prettier-plugin-svelte',
-		'@mdsvex/prettier-plugin',
-		'prettier-plugin-tailwindcss'
-	],
+	plugins: ['prettier-plugin-svelte', '@mdsvex/prettier-plugin', 'prettier-plugin-tailwindcss'],
 	overrides: [{ files: '*.svelte', options: { parser: 'svelte' } }],
 	tailwindStylesheet: './src/routes/layout.css'
 };
