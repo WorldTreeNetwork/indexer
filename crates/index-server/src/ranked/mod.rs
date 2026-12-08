@@ -5,6 +5,7 @@
 //! is derived state and deleting it only causes a rebuild.
 
 pub mod entries;
+pub(crate) mod exec;
 mod indexer;
 pub mod query;
 pub mod schema;
@@ -289,11 +290,13 @@ impl RankedReader {
         self.searcher.num_docs()
     }
 
-    /// Blocking: score and aggregate on Tantivy's search executor.
+    /// Blocking: score (and, with `counts`, aggregate per-mediatype counts)
+    /// on Tantivy's search executor.
     pub fn query(
         &self,
         q: &str,
-        kind: Option<&str>,
+        filter: &query::Filter,
+        counts: bool,
         offset: u64,
         limit: u64,
         max_depth: u64,
@@ -303,7 +306,8 @@ impl RankedReader {
             &self.searcher,
             &self.fields,
             &terms,
-            kind,
+            filter,
+            counts,
             offset,
             limit,
             max_depth,
@@ -317,11 +321,12 @@ impl RankedReader {
             "the", "of", "and", "a", "live", "music", "radio", "news", "film", "book", "video", "1",
         ];
         for w in WORDS {
-            self.query(w, None, 0, 25, u64::MAX)?;
+            self.query(w, &query::Filter::All, true, 0, 25, u64::MAX)?;
         }
         let all = self.searcher.search(&AllQuery, &query::MediaCounts)?;
         for m in all.keys() {
-            self.query("the", Some(schema::media_api(m)), 0, 25, u64::MAX)?;
+            let kind = query::Filter::Mediatype(schema::media_api(m).to_string());
+            self.query("the", &kind, true, 0, 25, u64::MAX)?;
         }
         Ok(())
     }

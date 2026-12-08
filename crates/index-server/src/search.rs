@@ -22,8 +22,10 @@ use serde::Serialize;
 use std::sync::Arc;
 
 use crate::http::{RecordJson, SEQUENCE_HEADER};
-use crate::ranked::{RankedReader, Stage};
-use crate::state::{unhex, with_chunk_budget, AppState, Snapshot};
+use crate::ranked::exec::{self, Outcome};
+use crate::ranked::query::Filter;
+use crate::ranked::RankedReader;
+use crate::state::{unhex, AppState, Snapshot};
 use crate::torznab::{scan_titles, ScanFail, MAX_TOKENS};
 
 pub const LIMIT_DEFAULT: usize = 25;
@@ -240,15 +242,9 @@ fn server_error(msg: String) -> Response {
         .into_response()
 }
 
-/// Why the ranked blocking work returned no page.
-enum RankedFail {
-    Budget,
-    Index(String),
-}
-
-/// The ranked path (design decisions 5-8): shared admission, then one
-/// blocking closure that owns the permit and does scoring, aggregation and
-/// hydration (inside one chunk budget) from this request's edition.
+/// The ranked path (design decisions 5-8): the shared ranked execution
+/// (admission, scoring with counts, budgeted hydration) on this request's
+/// edition, mapped to JSON.
 async fn ranked(
     st: &AppState,
     snap: Arc<Snapshot>,
@@ -259,72 +255,39 @@ async fn ranked(
 ) -> Response {
     out.ranked = true;
     out.search_sequence = Some(reader.sequence());
-    let admission = match st.torznab().admit().await {
-        Ok(a) => a,
-        Err(ScanFail::Busy) => {
-            out.truncated = Some("busy".into());
-            return respond(&snap, out);
-        }
-        Err(_) => return (StatusCode::SERVICE_UNAVAILABLE, "shutting down").into_response(),
+    let req = exec::Request {
+        q,
+        filter: kind.map_or(Filter::All, Filter::Mediatype),
+        counts: true,
+        offset: out.offset,
+        limit: out.limit,
     };
-    let budget = st.torznab().cfg.search_budget_chunks;
-    let depth = st.ranked().cfg.max_depth;
-    let st2 = st.clone();
-    let (s2, offset, limit) = (snap.clone(), out.offset, out.limit);
-    let res = tokio::task::spawn_blocking(move || {
-        let _entered = admission.enter(); // released when this closure ends
-        let hits = reader
-            .query(&q, kind.as_deref(), offset, limit, depth)
-            .map_err(|e| RankedFail::Index(format!("search index error: {e}")))?;
-        st2.ranked().hook(Stage::Hydrating);
-        if hits.too_deep {
-            return Ok((hits, Vec::new()));
-        }
-        // Hydrate sequentially on this thread: the chunk budget is thread-local.
-        let (recs, exhausted) = with_chunk_budget(budget, || {
-            let mut recs = Vec::with_capacity(hits.page.len());
-            for id in &hits.page {
-                match s2.index().get(id) {
-                    // Only `Ok(None)` means "no longer held".
-                    Ok(None) => {}
-                    Ok(Some(r)) => {
-                        if kind.as_ref().is_none_or(|k| &r.mediatype == k) {
-                            recs.push(r);
-                        }
-                    }
-                    Err(e) => return Err(e),
-                }
+    match exec::execute(st, snap.clone(), reader, req).await {
+        Outcome::Page { hits, records } => {
+            out.total = hits.total;
+            out.counts = hits.counts;
+            if hits.too_deep {
+                out.truncated = Some("depth".into());
             }
-            Ok(recs)
-        });
-        if exhausted {
-            // Partial records are discarded.
-            return Err(RankedFail::Budget);
+            out.records = records.into_iter().map(RecordJson::from).collect();
+            respond(&snap, out)
         }
-        recs.map(|r| (hits, r))
-            .map_err(|e| RankedFail::Index(format!("index error: {e}")))
-    })
-    .await;
-    let (hits, recs) = match res {
-        Ok(Ok(v)) => v,
-        Ok(Err(RankedFail::Budget)) => {
+        Outcome::Busy => {
+            out.truncated = Some("busy".into());
+            respond(&snap, out)
+        }
+        Outcome::Budget => {
             tracing::warn!("ranked search over its chunk budget; returning no records");
             out.truncated = Some("budget".into());
-            return respond(&snap, out);
+            respond(&snap, out)
         }
-        Ok(Err(RankedFail::Index(e))) => {
+        Outcome::ShuttingDown => (StatusCode::SERVICE_UNAVAILABLE, "shutting down").into_response(),
+        Outcome::Index(e) => {
             tracing::error!(error = %e, "ranked search failed");
-            return server_error(e);
+            server_error(e)
         }
-        Err(_) => return server_error("search task failed".into()),
-    };
-    out.total = hits.total;
-    out.counts = hits.counts;
-    if hits.too_deep {
-        out.truncated = Some("depth".into());
+        Outcome::Task => server_error("search task failed".into()),
     }
-    out.records = recs.into_iter().map(RecordJson::from).collect();
-    respond(&snap, out)
 }
 
 fn respond(snap: &Snapshot, out: SearchJson) -> Response {

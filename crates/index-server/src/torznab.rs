@@ -1,5 +1,7 @@
 //! Torznab API (`GET /api`): caps and title search with magnet results.
-//! Contract: `openspec/changes/add-serve-torznab/`.
+//! Contract: `openspec/changes/add-serve-torznab/`; `q` searches answer from
+//! the published ranked title index when there is one
+//! (`openspec/changes/update-torznab-ranked/`), else from the title scan.
 
 use std::collections::HashMap;
 use std::fmt::Write as _;
@@ -15,6 +17,8 @@ use axum::Router;
 use index_format::{tokenize, Record};
 use tokio::sync::Semaphore;
 
+use crate::ranked::exec::{self, Outcome};
+use crate::ranked::query::Filter;
 use crate::state::{hex, with_chunk_budget, AppState, Snapshot};
 
 /// Header set on a search that ran out of its chunk budget.
@@ -155,24 +159,32 @@ pub const CATEGORIES: [(u32, &str); 6] = [
 /// Collections whose `movies` items are also TV.
 pub const TV_COLLECTIONS: [&str; 4] = ["tvarchive", "television", "tvnews", "classic_tv"];
 
+/// Mediatypes with a family of their own (a `cat` id divided by 1000). Every
+/// other mediatype is Other (8000); `movies` in a [`TV_COLLECTIONS`]
+/// collection is also TV (5000). This table drives both [`categories`] and
+/// the ranked index's category filter (`ranked::query::Filter::Categories`).
+pub const MEDIATYPE_FAMILIES: [(&str, u32); 5] = [
+    ("movies", 2),
+    ("audio", 3),
+    ("etree", 3),
+    ("software", 4),
+    ("texts", 7),
+];
+
 /// Newznab categories of a record (design table).
 pub fn categories(r: &Record) -> Vec<u32> {
-    match r.mediatype.as_str() {
-        "movies" => {
-            if r.collections
-                .iter()
-                .any(|c| TV_COLLECTIONS.contains(&c.as_str()))
-            {
-                vec![2000, 5000]
-            } else {
-                vec![2000]
-            }
-        }
-        "audio" | "etree" => vec![3000],
-        "software" => vec![4000],
-        "texts" => vec![7000],
-        _ => vec![8000],
+    let Some(&(_, fam)) = MEDIATYPE_FAMILIES.iter().find(|(m, _)| *m == r.mediatype) else {
+        return vec![8000];
+    };
+    let mut out = vec![fam * 1000];
+    if r.mediatype == "movies"
+        && r.collections
+            .iter()
+            .any(|c| TV_COLLECTIONS.contains(&c.as_str()))
+    {
+        out.push(5000);
     }
+    out
 }
 
 /// Family match: same thousand.
@@ -572,8 +584,10 @@ async fn search(st: AppState, p: HashMap<String, String>) -> Response {
             &format!("Incorrect parameter (q has more than {MAX_TOKENS} terms)"),
         );
     }
-    // One snapshot for records and pubDate alike.
-    let snap = st.current();
+    // One edition (snapshot, and the ranked reader if one is published) for
+    // records and pubDate alike.
+    let ed = st.edition();
+    let snap = ed.snapshot.clone();
     let pub_date = rfc2822(snap.manifest().created_unix);
     // Non-empty Torznab trackers win. Otherwise the tracker announce URLs.
     // Neither list is invented from the bind address.
@@ -585,9 +599,44 @@ async fn search(st: AppState, p: HashMap<String, String>) -> Response {
             explicit
         }
     };
-    let window = rt.cfg.max_window;
     let empty = |total: usize| xml(feed_xml(&[], offset, total, &pub_date, &trackers), RSS);
-    if tokens == 0 || limit == 0 {
+    if tokens == 0 {
+        return empty(0);
+    }
+    if let Some(reader) = ed.ranked.clone() {
+        let req = exec::Request {
+            q,
+            filter: Filter::Categories(cats),
+            counts: false,
+            offset: offset as u64,
+            limit: limit as u64,
+        };
+        return match exec::execute(&st, snap, reader, req).await {
+            Outcome::Page { hits, records } => {
+                let total = usize::try_from(hits.total).unwrap_or(usize::MAX);
+                let r = xml(feed_xml(&records, offset, total, &pub_date, &trackers), RSS);
+                if hits.too_deep {
+                    truncated(r, "depth")
+                } else {
+                    r
+                }
+            }
+            Outcome::Busy => truncated(empty(0), "busy"),
+            Outcome::Budget => {
+                tracing::warn!("ranked Torznab search over its chunk budget; returning no items");
+                truncated(empty(0), "budget")
+            }
+            Outcome::ShuttingDown => error(900, "server shutting down"),
+            Outcome::Index(e) => {
+                tracing::error!(error = %e, "ranked Torznab search failed");
+                error(900, &e)
+            }
+            Outcome::Task => error(900, "search task failed"),
+        };
+    }
+    // The title scan (no published ranked index, or indexing off).
+    let window = rt.cfg.max_window;
+    if limit == 0 {
         return empty(0);
     }
     if offset >= window {
@@ -650,6 +699,26 @@ mod tests {
         assert!(cat_matches(&[5030, 5040], &[2000, 5000]));
         assert!(!cat_matches(&[3010], &[2000]));
         assert!(cat_matches(&[], &[8000]));
+    }
+
+    #[test]
+    fn category_table() {
+        let r = |m: &str, c: &[&str]| Record {
+            identifier: "x".into(),
+            infohash: [0; 20],
+            title: String::new(),
+            size: 0,
+            mediatype: m.into(),
+            collections: c.iter().map(|s| s.to_string()).collect(),
+        };
+        assert_eq!(categories(&r("movies", &[])), [2000]);
+        assert_eq!(categories(&r("movies", &["a", "tvnews"])), [2000, 5000]);
+        assert_eq!(categories(&r("texts", &["tvnews"])), [7000]);
+        assert_eq!(categories(&r("audio", &[])), [3000]);
+        assert_eq!(categories(&r("etree", &[])), [3000]);
+        assert_eq!(categories(&r("software", &[])), [4000]);
+        assert_eq!(categories(&r("", &[])), [8000]);
+        assert_eq!(categories(&r("Movies", &["tvnews"])), [8000]);
     }
 }
 

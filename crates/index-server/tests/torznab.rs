@@ -24,12 +24,15 @@ fn rec(id: &str, h: u8, title: &str, mediatype: &str, collections: &[&str]) -> R
     }
 }
 
+/// A server with ranked indexing off: the title-scan scenarios must not race
+/// the first index build (which would answer them by relevance instead).
 async fn serve_with(f: &Fixture, edit: impl FnOnce(&mut Config)) -> RunningServer {
     let mut cfg = Config {
         reload_interval: None,
         reload_on_sighup: false,
         ..Config::new(&f.dir, f.public_key())
     };
+    cfg.search.enabled = false;
     edit(&mut cfg);
     start(cfg).await.unwrap()
 }
@@ -662,5 +665,489 @@ async fn queue_overflow_is_busy() {
     }
     index_server::torznab::TEST_SEARCH_DELAY_MS.store(0, Ordering::SeqCst);
     assert_eq!(busy, 2, "one executes, one waits, two are turned away");
+    s.shutdown().await.unwrap();
+}
+
+// ---------------------------------------------------------------- ranked path
+// openspec/changes/update-torznab-ranked/: with a published ranked index, `q`
+// searches answer by relevance with exact totals and the category filter
+// inside the index query.
+
+use index_server::ranked::{SearchConfig, Stage};
+use index_server::search::SearchJson;
+use index_server::torznab::{cat_matches, categories};
+
+async fn serve_ranked(
+    f: &Fixture,
+    search: SearchConfig,
+    edit: impl FnOnce(&mut Config),
+) -> RunningServer {
+    let mut cfg = Config {
+        reload_interval: None,
+        reload_on_sighup: false,
+        ..Config::new(&f.dir, f.public_key())
+    };
+    cfg.search = search;
+    edit(&mut cfg);
+    let s = start(cfg).await.unwrap();
+    wait_ranked(&s, 1).await;
+    s
+}
+
+fn sorted_fixture(dir: &std::path::Path, mut rs: Vec<Record>, max_entries: u32) -> Fixture {
+    rs.sort_by(|a, b| a.identifier.cmp(&b.identifier));
+    Fixture::create(dir, test_key(13), CS, max_entries, live(rs)).unwrap()
+}
+
+/// `/v1/search` identifiers (unfiltered, best first).
+async fn json_ids(s: &RunningServer, q: &str) -> Vec<String> {
+    let j: SearchJson = reqwest::get(url(s, &format!("/v1/search?q={q}&limit=100")))
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert!(j.ranked, "/v1/search answered from the index");
+    j.records.into_iter().map(|r| r.identifier).collect()
+}
+
+/// Records over every category family, whose relevance order for "shadow"
+/// is the reverse of identifier order (shorter titles score higher).
+fn family_records() -> Vec<Record> {
+    let kinds: [(&str, &[&str]); 9] = [
+        ("movies", &["feature_films"]),
+        ("movies", &["tvarchive"]),
+        ("audio", &[]),
+        ("etree", &["GratefulDead"]),
+        ("software", &[]),
+        ("texts", &[]),
+        ("", &[]),
+        ("data", &[]),
+        ("movies", &["x", "classic_tv"]),
+    ];
+    (0..27)
+        .map(|i| {
+            let (m, c) = kinds[i % kinds.len()];
+            rec(
+                &format!("f{i:02}"),
+                i as u8,
+                &format!("shadow {}", "pad ".repeat(27 - i)),
+                m,
+                c,
+            )
+        })
+        .collect()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn ranked_order_matches_json_search() {
+    let d = tempfile::tempdir().unwrap();
+    let rs = family_records();
+    let f = sorted_fixture(d.path(), rs.clone(), 1000);
+    let s = serve_ranked(&f, search_cfg(), |_| {}).await;
+    let order = json_ids(&s, "shadow").await;
+    assert_eq!(order.len(), rs.len());
+    let mut by_id = order.clone();
+    by_id.sort();
+    assert_ne!(
+        order, by_id,
+        "relevance order differs from identifier order"
+    );
+    let cat_of = |id: &str| categories(rs.iter().find(|r| r.identifier == id).unwrap());
+    for t in ["search", "tvsearch", "movie", "music", "book"] {
+        for cat in ["", "3000", "2000", "5030", "8000", "3010,7000", "6000"] {
+            let cats: Vec<u32> = cat
+                .split(',')
+                .filter(|c| !c.is_empty())
+                .map(|c| c.parse().unwrap())
+                .collect();
+            let want: Vec<String> = order
+                .iter()
+                .filter(|id| cat_matches(&cats, &cat_of(id)))
+                .cloned()
+                .collect();
+            let (h, b) = get(&s, &format!("t={t}&q=shadow&limit=100&cat={cat}")).await;
+            let fd = feed(&b);
+            assert_eq!(ids_of(&fd), want, "t={t} cat={cat}");
+            assert_eq!(fd.total, want.len(), "t={t} cat={cat}");
+            assert!(h.get("x-torznab-truncated").is_none());
+        }
+    }
+    // Items keep their shape and the served snapshot's pubDate.
+    let fd = feed(&get(&s, "t=search&q=shadow&limit=1").await.1);
+    let it = &fd.items[0];
+    assert_eq!(it.pub_date, rfc2822(f.manifest.created_unix));
+    assert_eq!(it.guid, format!("https://archive.org/details/{}", order[0]));
+    s.shutdown().await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn ranked_category_filter_is_exact() {
+    let d = tempfile::tempdir().unwrap();
+    let rs = family_records();
+    let f = sorted_fixture(d.path(), rs.clone(), 1000);
+    // A window of 10 would cut a scan short; the ranked totals are exact.
+    let s = serve_ranked(&f, search_cfg(), |c| c.torznab.max_window = 10).await;
+    for cat in [
+        "2000",
+        "3000",
+        "4000",
+        "5000",
+        "7000",
+        "8000",
+        "2000,7000",
+        "6000",
+        "3010",
+        "5030",
+        "8040",
+    ] {
+        let cats: Vec<u32> = cat.split(',').map(|c| c.parse().unwrap()).collect();
+        let mut want: Vec<String> = rs
+            .iter()
+            .filter(|r| cat_matches(&cats, &categories(r)))
+            .map(|r| r.identifier.clone())
+            .collect();
+        want.sort();
+        let (h, b) = get(&s, &format!("t=search&q=shadow&limit=100&cat={cat}")).await;
+        let fd = feed(&b);
+        let mut got = ids_of(&fd);
+        got.sort();
+        assert_eq!(got, want, "cat={cat}");
+        assert_eq!(fd.total, want.len(), "cat={cat}");
+        assert!(h.get("x-torznab-truncated").is_none(), "cat={cat}");
+        if cat == "6000" {
+            assert!(want.is_empty());
+        } else {
+            assert!(!want.is_empty(), "cat={cat}");
+        }
+    }
+    // Matched items still list every mapped category.
+    let fd = feed(&get(&s, "t=tvsearch&q=shadow&cat=5000&limit=1").await.1);
+    assert_eq!(fd.items[0].categories, [2000, 5000]);
+    s.shutdown().await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn ranked_totals_past_the_window_limit_zero_and_depth() {
+    let d = tempfile::tempdir().unwrap();
+    let rs: Vec<Record> = (0..30)
+        .map(|i| {
+            rec(
+                &format!("p{i:03}"),
+                i as u8,
+                &format!("common word {}", "pad ".repeat(i % 7)),
+                if i % 2 == 0 { "audio" } else { "texts" },
+                &[],
+            )
+        })
+        .collect();
+    let f = sorted_fixture(d.path(), rs, 1000);
+    let s = serve_ranked(&f, search_cfg(), |c| c.torznab.max_window = 10).await;
+    let order = json_ids(&s, "common").await;
+    assert_eq!(order.len(), 30);
+    let (h, b) = get(&s, "t=search&q=common&limit=10&offset=20").await;
+    let fd = feed(&b);
+    assert_eq!(ids_of(&fd), order[20..30]);
+    assert_eq!((fd.offset, fd.total), (20, 30));
+    assert!(h.get("x-torznab-truncated").is_none());
+    // limit=0 still counts on the ranked path.
+    let (h, b) = get(&s, "t=search&q=common&limit=0").await;
+    let fd = feed(&b);
+    assert_eq!((fd.items.len(), fd.total), (0, 30));
+    assert!(h.get("x-torznab-truncated").is_none());
+    // Past the last match, within the depth: no items, exact total.
+    let (h, b) = get(&s, "t=search&q=common&offset=40").await;
+    let fd = feed(&b);
+    assert_eq!((fd.items.len(), fd.total), (0, 30));
+    assert!(h.get("x-torznab-truncated").is_none());
+    s.shutdown().await.unwrap();
+
+    let s = serve_ranked(
+        &f,
+        SearchConfig {
+            max_depth: 20,
+            ..search_cfg()
+        },
+        |_| {},
+    )
+    .await;
+    let (h, b) = get(&s, "t=search&q=common&limit=10&offset=10").await;
+    assert_eq!(ids_of(&feed(&b)), order[10..20]);
+    assert!(h.get("x-torznab-truncated").is_none());
+    for q in [
+        "t=search&q=common&offset=20&limit=10",
+        "t=movie&q=common&offset=11&limit=10",
+        "t=search&q=common&offset=21&limit=0",
+        "t=search&q=common&offset=18446744073709551615",
+    ] {
+        let (h, b) = get(&s, q).await;
+        let fd = feed(&b);
+        assert!(fd.items.is_empty(), "{q}");
+        assert_eq!(fd.total, 30, "{q}");
+        assert_eq!(h["x-torznab-truncated"], "depth", "{q}");
+    }
+    // A filtered page past the depth keeps the filtered exact total.
+    let (h, b) = get(&s, "t=search&q=common&offset=20&limit=10&cat=3010").await;
+    assert_eq!(feed(&b).total, 15);
+    assert_eq!(h["x-torznab-truncated"], "depth");
+    s.shutdown().await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn ranked_stale_matches_are_dropped_without_refill() {
+    let d = tempfile::tempdir().unwrap();
+    let mut f = sorted_fixture(
+        d.path(),
+        vec![
+            rec("a_item", 1, "shadow alpha", "audio", &[]),
+            rec("b_item", 2, "shadow beta", "audio", &[]),
+            rec("c_item", 3, "shadow gamma", "texts", &[]),
+        ],
+        1000,
+    );
+    let (hook, pause) = pause_at(|s| matches!(s, Stage::CatchUpApplied { .. }), |_| {});
+    let s = serve_ranked(
+        &f,
+        SearchConfig {
+            test_hook: Some(hook),
+            ..search_cfg()
+        },
+        |_| {},
+    )
+    .await;
+    // n+1: A becomes texts, B is tombstoned.
+    f.append_delta(vec![
+        Entry::Live(rec("a_item", 1, "shadow alpha", "texts", &[])),
+        Entry::Tombstone("b_item".into()),
+    ])
+    .unwrap();
+    assert_eq!(
+        s.state().reload().await,
+        index_server::ReloadOutcome::Adopted { sequence: 2 }
+    );
+    pause.reached().await;
+    // Ranked from sequence 1, read from sequence 2.
+    let fd = feed(&get(&s, "t=music&q=shadow&cat=3000").await.1);
+    assert!(fd.items.is_empty());
+    assert_eq!(fd.total, 2, "the total of sequence 1");
+    let fd = feed(&get(&s, "t=search&q=shadow").await.1);
+    let mut got = ids_of(&fd);
+    got.sort();
+    assert_eq!(
+        got,
+        ["a_item", "c_item"],
+        "B is gone; the page is not refilled"
+    );
+    assert_eq!(fd.total, 3);
+    let a = fd
+        .items
+        .iter()
+        .find(|i| i.guid.ends_with("a_item"))
+        .unwrap();
+    assert_eq!(a.categories, [7000], "current categories are shown");
+    pause.release();
+    wait_ranked(&s, 2).await;
+    let fd = feed(&get(&s, "t=music&q=shadow&cat=3000").await.1);
+    assert_eq!((fd.items.len(), fd.total), (0, 0));
+    let fd = feed(&get(&s, "t=book&q=shadow&cat=7000").await.1);
+    assert_eq!(fd.total, 2);
+    s.shutdown().await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn ranked_busy_is_zero_items() {
+    let d = tempfile::tempdir().unwrap();
+    let f = sorted_fixture(d.path(), family_records(), 1000);
+    let s = serve_ranked(&f, search_cfg(), |c| {
+        c.torznab.max_concurrent_searches = 1;
+        c.torznab.max_queued_searches = 0;
+    })
+    .await;
+    let permit = s.state().torznab().test_hold_permit().await;
+    let (h, b) = get(&s, "t=search&q=shadow").await;
+    let fd = feed(&b);
+    assert_eq!((fd.items.len(), fd.total), (0, 0));
+    assert_eq!(h["x-torznab-truncated"], "busy");
+    drop(permit);
+    let (h, b) = get(&s, "t=search&q=shadow").await;
+    assert!(h.get("x-torznab-truncated").is_none());
+    assert_eq!(feed(&b).total, 27);
+    s.shutdown().await.unwrap();
+}
+
+/// 3,000 matches whose best (short titles) are spread over many chunks.
+fn spread_records() -> Vec<Record> {
+    (0..3000u32)
+        .map(|i| {
+            let title = if i % 100 == 0 {
+                format!("shadow {i}")
+            } else {
+                format!(
+                    "shadow {i} {}",
+                    "with a long tail of other words to fill the chunk ".repeat(4)
+                )
+            };
+            rec(&format!("sp{i:05}"), i as u8, &title, "audio", &[])
+        })
+        .collect()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn ranked_budget_is_zero_items() {
+    let d = tempfile::tempdir().unwrap();
+    let f = sorted_fixture(d.path(), spread_records(), 1 << 20);
+    let s = serve_ranked(&f, search_cfg(), |c| c.torznab.search_budget_chunks = 1).await;
+    let (h, b) = get(&s, "t=search&q=shadow&limit=30&cat=3000").await;
+    let fd = feed(&b);
+    assert_eq!((fd.items.len(), fd.total), (0, 0));
+    assert_eq!(h["x-torznab-truncated"], "budget");
+    s.shutdown().await.unwrap();
+    // Within the default budget the same page is served by relevance.
+    let s = serve_ranked(&f, search_cfg(), |_| {}).await;
+    let (h, b) = get(&s, "t=search&q=shadow&limit=30&cat=3000").await;
+    let fd = feed(&b);
+    assert!(h.get("x-torznab-truncated").is_none());
+    assert_eq!((fd.items.len(), fd.total), (30, 3000));
+    assert!(fd.items.iter().all(|i| i.title.split(' ').count() == 2));
+    s.shutdown().await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn scan_before_the_index_is_ready() {
+    let d = tempfile::tempdir().unwrap();
+    let f = paging_fixture(d.path());
+    let (hook, pause) = pause_at(|s| *s == Stage::Startup, |_| {});
+    let mut cfg = Config {
+        reload_interval: None,
+        reload_on_sighup: false,
+        ..Config::new(&f.dir, f.public_key())
+    };
+    cfg.search = SearchConfig {
+        test_hook: Some(hook),
+        ..search_cfg()
+    };
+    cfg.torznab.max_window = 10;
+    let s = start(cfg).await.unwrap();
+    pause.reached().await;
+    assert!(s.state().edition().ranked.is_none());
+    let (h, b) = get(&s, "t=search&q=common&limit=5").await;
+    let fd = feed(&b);
+    assert_eq!(
+        ids_of(&fd),
+        (0..5).map(|i| format!("p{i:03}")).collect::<Vec<_>>(),
+        "identifier order"
+    );
+    assert_eq!(fd.total, 6, "lower bound");
+    assert_eq!(h["x-torznab-truncated"], "window");
+    pause.release();
+    wait_ranked(&s, 1).await;
+    let (h, b) = get(&s, "t=search&q=common&limit=5").await;
+    assert_eq!(feed(&b).total, 30);
+    assert!(h.get("x-torznab-truncated").is_none());
+    s.shutdown().await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn ranked_query_without_analyzed_terms_is_empty() {
+    let d = tempfile::tempdir().unwrap();
+    // Tokens of 40 bytes or more are dropped by the ranked analyzer but kept
+    // (truncated) by the scan tokenizer.
+    let long = "x".repeat(45);
+    let f = sorted_fixture(
+        d.path(),
+        vec![rec("long", 1, &format!("{long} shadow"), "texts", &[])],
+        1000,
+    );
+    let s = serve_ranked(&f, search_cfg(), |_| {}).await;
+    let (h, b) = get(&s, &format!("t=search&q={long}")).await;
+    let fd = feed(&b);
+    assert_eq!(
+        (fd.items.len(), fd.total),
+        (0, 0),
+        "no fall-through to the scan"
+    );
+    assert!(h.get("x-torznab-truncated").is_none());
+    s.shutdown().await.unwrap();
+    let s = serve_with(&f, |_| {}).await;
+    assert_eq!(
+        feed(&get(&s, &format!("t=search&q={long}")).await.1).total,
+        1
+    );
+    s.shutdown().await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn ranked_permit_held_through_hydration_on_disconnect() {
+    let d = tempfile::tempdir().unwrap();
+    let f = sorted_fixture(d.path(), family_records(), 1000);
+    let (hook, pause) = pause_at(|s| *s == Stage::Hydrating, |_| {});
+    let s = serve_ranked(
+        &f,
+        SearchConfig {
+            test_hook: Some(hook),
+            ..search_cfg()
+        },
+        |c| c.torznab.max_concurrent_searches = 1,
+    )
+    .await;
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_millis(300))
+        .build()
+        .unwrap();
+    assert!(client
+        .get(url(&s, "/api?t=search&q=shadow"))
+        .send()
+        .await
+        .is_err());
+    pause.reached().await;
+    tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+    let st = s.state().clone();
+    assert_eq!(st.torznab().running(), 1, "permit held after disconnect");
+    pause.release();
+    eventually(30, "permit released", || st.torznab().running() == 0).await;
+    assert_eq!(st.torznab().peak_running(), 1);
+    assert_eq!(feed(&get(&s, "t=search&q=shadow").await.1).total, 27);
+    s.shutdown().await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn ranked_record_read_failure_is_error_900() {
+    let d = tempfile::tempdir().unwrap();
+    // Each record fills most of a chunk, so "cor_a" has chunk 0 to itself.
+    let filler = |w: &str| format!("{w} {}", "padding words ".repeat(800));
+    let f = sorted_fixture(
+        d.path(),
+        vec![
+            rec(
+                "cor_a",
+                1,
+                &format!("corrupt target {}", filler("x")),
+                "texts",
+                &[],
+            ),
+            rec("cor_b", 2, &filler("other"), "texts", &[]),
+            rec("cor_c", 3, &filler("third"), "texts", &[]),
+        ],
+        1000,
+    );
+    assert!(f.manifest.segments[0].chunks.len() >= 3);
+    assert!(f.manifest.segments[0].dir_offset >= u64::from(CS));
+    let s = serve_ranked(&f, search_cfg(), |_| {}).await;
+    let pack = index_server::store::pack_path(&f.dir, 1);
+    {
+        use std::io::{Seek, SeekFrom, Write};
+        let mut fh = std::fs::OpenOptions::new().write(true).open(&pack).unwrap();
+        fh.seek(SeekFrom::Start(200)).unwrap();
+        fh.write_all(&[0xAB; 64]).unwrap();
+        fh.sync_all().unwrap();
+    }
+    assert_eq!(
+        error_code(&get(&s, "t=search&q=corrupt+target").await.1),
+        900
+    );
+    assert_eq!(
+        ids_of(&feed(&get(&s, "t=search&q=third").await.1)),
+        ["cor_c"]
+    );
     s.shutdown().await.unwrap();
 }

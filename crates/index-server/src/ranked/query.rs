@@ -1,18 +1,117 @@
 //! Ranked title query (design decisions 5 and 6): every analyzed term must
 //! match the title or an identifier component, BM25 order with ties by
 //! ascending identifier, exact totals, and per-mediatype counts over every
-//! match.
+//! match. Filters (a `/v1/search` mediatype, or Torznab category families:
+//! `openspec/changes/update-torznab-ranked/` decisions 2-4) never score.
 
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, BinaryHeap, HashMap};
 
+use index_format::Record;
 use tantivy::collector::{Collector, Count, SegmentCollector};
 use tantivy::columnar::{Column, StrColumn};
-use tantivy::query::{BooleanQuery, BoostQuery, ConstScoreQuery, Occur, Query, TermQuery};
+use tantivy::query::{
+    AllQuery, BooleanQuery, BoostQuery, ConstScoreQuery, EmptyQuery, Occur, Query, TermQuery,
+};
 use tantivy::schema::IndexRecordOption;
 use tantivy::{DocId, Score, Searcher, SegmentOrdinal, SegmentReader, Term};
 
 use super::schema::{self, Fields, QueryTerm, F_ID, F_MEDIATYPE};
+use crate::torznab::{cat_matches, categories, MEDIATYPE_FAMILIES, TV_COLLECTIONS};
+
+/// What a ranked query is restricted to. The same filter selects inside the
+/// index (exact totals) and re-checks each hydrated record (the stale rule).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Filter {
+    /// Every match.
+    All,
+    /// One API mediatype (`""` is unclassified): `/v1/search` `type`.
+    Mediatype(String),
+    /// Torznab `cat` ids, matched by family (thousand); empty is every match.
+    Categories(Vec<u32>),
+}
+
+impl Filter {
+    /// Whether a hydrated record still satisfies the filter.
+    pub fn keeps(&self, r: &Record) -> bool {
+        match self {
+            Filter::All => true,
+            Filter::Mediatype(k) => &r.mediatype == k,
+            Filter::Categories(c) => cat_matches(c, &categories(r)),
+        }
+    }
+
+    /// The non-scoring index clause, or `None` for no restriction.
+    fn clause(&self, f: &Fields) -> Option<Box<dyn Query>> {
+        let q = match self {
+            Filter::All => return None,
+            Filter::Categories(c) if c.is_empty() => return None,
+            Filter::Mediatype(k) => media(f, schema::media_term(k)),
+            Filter::Categories(c) => families_query(f, c),
+        };
+        Some(Box::new(ConstScoreQuery::new(q, 0.0)))
+    }
+}
+
+fn media(f: &Fields, term: &str) -> Box<dyn Query> {
+    Box::new(TermQuery::new(
+        Term::from_field_text(f.mediatype, term),
+        IndexRecordOption::Basic,
+    ))
+}
+
+fn any_of(qs: Vec<Box<dyn Query>>) -> Box<dyn Query> {
+    if qs.is_empty() {
+        return Box::new(EmptyQuery);
+    }
+    Box::new(BooleanQuery::new(
+        qs.into_iter().map(|q| (Occur::Should, q)).collect(),
+    ))
+}
+
+/// The records of Torznab family `fam` (a `cat` id divided by 1000), from the
+/// table `torznab::categories` maps by. Unknown families match nothing.
+fn family_query(f: &Fields, fam: u32) -> Box<dyn Query> {
+    match fam {
+        5 => {
+            let tv = TV_COLLECTIONS
+                .iter()
+                .map(|c| -> Box<dyn Query> {
+                    Box::new(TermQuery::new(
+                        Term::from_field_text(f.collections, c),
+                        IndexRecordOption::Basic,
+                    ))
+                })
+                .collect();
+            Box::new(BooleanQuery::new(vec![
+                (Occur::Must, media(f, "movies")),
+                (Occur::Must, any_of(tv)),
+            ]))
+        }
+        8 => {
+            let mut cl: Vec<(Occur, Box<dyn Query>)> = vec![(Occur::Must, Box::new(AllQuery))];
+            for (m, _) in MEDIATYPE_FAMILIES {
+                cl.push((Occur::MustNot, media(f, m)));
+            }
+            Box::new(BooleanQuery::new(cl))
+        }
+        fam => any_of(
+            MEDIATYPE_FAMILIES
+                .iter()
+                .filter(|(_, k)| *k == fam)
+                .map(|(m, _)| media(f, m))
+                .collect(),
+        ),
+    }
+}
+
+/// Any of the requested families.
+fn families_query(f: &Fields, cats: &[u32]) -> Box<dyn Query> {
+    let mut fams: Vec<u32> = cats.iter().map(|c| c / 1000).collect();
+    fams.sort_unstable();
+    fams.dedup();
+    any_of(fams.into_iter().map(|fam| family_query(f, fam)).collect())
+}
 
 /// Result of one ranked query against one index state.
 #[derive(Debug, Default, Clone, PartialEq)]
@@ -53,14 +152,18 @@ pub fn build_query(f: &Fields, terms: &[QueryTerm]) -> Box<dyn Query> {
     Box::new(BooleanQuery::new(clauses))
 }
 
-/// Run a ranked query. `kind` is the API mediatype filter (`Some("")` is
-/// unclassified). `offset + limit` past `max_depth` (or overflowing) collects
-/// no page but still returns the exact total and counts.
+/// Run a ranked query restricted by `filter`. `counts` also aggregates the
+/// unfiltered per-mediatype counts (`/v1/search`); without it only the page
+/// and the filtered total are collected (Torznab). `offset + limit` past
+/// `max_depth` (or overflowing) collects no page but still returns the exact
+/// total (and counts).
+#[allow(clippy::too_many_arguments)]
 pub fn run(
     searcher: &Searcher,
     f: &Fields,
     terms: &[QueryTerm],
-    kind: Option<&str>,
+    filter: &Filter,
+    counts: bool,
     offset: u64,
     limit: u64,
     max_depth: u64,
@@ -73,31 +176,32 @@ pub fn run(
     let end = offset.checked_add(limit).filter(|&e| e <= max_depth);
     out.too_deep = end.is_none();
     let k = end.unwrap_or(0) as usize;
-    let counts;
-    match kind {
-        None => {
+    let mut aggregated = None;
+    match filter.clause(f) {
+        None if counts => {
             let (top, c) = searcher.search(base.as_ref(), &(TopById { k }, MediaCounts))?;
-            counts = c;
-            out.total = counts.values().sum();
+            out.total = c.values().sum();
+            out.page = page(top, offset, limit);
+            aggregated = Some(c);
+        }
+        None => {
+            let (top, total) = searcher.search(base.as_ref(), &(TopById { k }, Count))?;
+            out.total = total as u64;
             out.page = page(top, offset, limit);
         }
-        Some(kind) => {
-            let filter: Box<dyn Query> = Box::new(ConstScoreQuery::new(
-                Box::new(TermQuery::new(
-                    Term::from_field_text(f.mediatype, schema::media_term(kind)),
-                    IndexRecordOption::Basic,
-                )),
-                0.0,
-            ));
+        Some(clause) => {
             let filtered =
-                BooleanQuery::new(vec![(Occur::Must, base.box_clone()), (Occur::Must, filter)]);
+                BooleanQuery::new(vec![(Occur::Must, base.box_clone()), (Occur::Must, clause)]);
             let (top, total) = searcher.search(&filtered, &(TopById { k }, Count))?;
             out.total = total as u64;
             out.page = page(top, offset, limit);
-            counts = searcher.search(base.as_ref(), &MediaCounts)?;
+            if counts {
+                aggregated = Some(searcher.search(base.as_ref(), &MediaCounts)?);
+            }
         }
     }
-    out.counts = counts
+    out.counts = aggregated
+        .unwrap_or_default()
         .into_iter()
         .map(|(k, v)| (schema::media_api(&k).to_string(), v))
         .collect();
@@ -285,5 +389,184 @@ impl SegmentCollector for MediaSeg {
             }
         }
         out
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeSet;
+
+    use index_format::Record;
+    use tantivy::{doc, Index};
+
+    use super::*;
+    use crate::torznab::{cat_matches, categories, TV_COLLECTIONS};
+
+    /// Every mediatype of the category table, plus an empty, an unknown and a
+    /// differently cased one, each with no collection, a non-TV one, each TV
+    /// collection, and a TV collection among others. Titles grow so that
+    /// scores differ.
+    fn records() -> Vec<Record> {
+        let kinds = [
+            "movies", "audio", "etree", "software", "texts", "", "data", "Movies",
+        ];
+        let mut cols: Vec<Vec<String>> = vec![vec![], vec!["feature_films".into()]];
+        for c in TV_COLLECTIONS {
+            cols.push(vec![c.to_string()]);
+        }
+        cols.push(vec!["other".into(), TV_COLLECTIONS[2].to_string()]);
+        let mut out = Vec::new();
+        for k in kinds {
+            for c in &cols {
+                let n = out.len();
+                out.push(Record {
+                    identifier: format!("r{n:03}"),
+                    infohash: [n as u8; 20],
+                    title: format!("shadow {}", "word ".repeat(n % 13)),
+                    size: 1,
+                    mediatype: k.to_string(),
+                    collections: c.clone(),
+                });
+            }
+        }
+        out
+    }
+
+    fn index(rs: &[Record]) -> (Index, Fields) {
+        let index = Index::create_in_ram(schema::schema());
+        schema::register(&index).unwrap();
+        let f = schema::fields(&index).unwrap();
+        let mut w = index.writer_with_num_threads(1, 15_000_000).unwrap();
+        for r in rs {
+            w.add_document(schema::document(&f, r, 1)).unwrap();
+        }
+        // An unrelated document so the clauses are not trivially "everything".
+        w.add_document(doc!(f.id => "zz", f.title => "unrelated", f.mediatype => "data"))
+            .unwrap();
+        w.commit().unwrap();
+        (index, f)
+    }
+
+    fn cat_lists() -> Vec<Vec<u32>> {
+        let mut v: Vec<Vec<u32>> = (0..=9).map(|k| vec![k * 1000]).collect();
+        v.extend([
+            vec![],
+            vec![3010],
+            vec![5030, 5040],
+            vec![2040],
+            vec![8999],
+            vec![7020, 2000],
+            vec![5000, 8000],
+            vec![3000, 4000],
+            vec![6000, 3000],
+            vec![6000],
+            vec![42],
+            vec![100_000],
+        ]);
+        v
+    }
+
+    #[test]
+    fn category_filter_matches_cat_matches_for_every_family() {
+        let rs = records();
+        let (index, f) = index(&rs);
+        let searcher = index.reader().unwrap().searcher();
+        let terms = schema::analyze(&index, "shadow");
+        let all = run(
+            &searcher,
+            &f,
+            &terms,
+            &Filter::All,
+            false,
+            0,
+            1000,
+            u64::MAX,
+        )
+        .unwrap();
+        assert_eq!(all.total as usize, rs.len());
+        for cats in cat_lists() {
+            let filter = Filter::Categories(cats.clone());
+            let want: Vec<&str> = rs
+                .iter()
+                .filter(|r| cat_matches(&cats, &categories(r)))
+                .map(|r| r.identifier.as_str())
+                .collect();
+            for r in &rs {
+                assert_eq!(
+                    filter.keeps(r),
+                    cat_matches(&cats, &categories(r)),
+                    "{cats:?} {r:?}"
+                );
+            }
+            let got = run(&searcher, &f, &terms, &filter, false, 0, 1000, u64::MAX).unwrap();
+            assert_eq!(got.total as usize, want.len(), "total for {cats:?}");
+            assert!(got.counts.is_empty(), "Torznab asks for no counts");
+            assert_eq!(
+                got.page.iter().map(String::as_str).collect::<BTreeSet<_>>(),
+                want.iter().copied().collect::<BTreeSet<_>>(),
+                "identifiers for {cats:?}"
+            );
+            // A filter never changes a score: the filtered order is the
+            // unfiltered order restricted to the kept records.
+            let sub: Vec<&String> = all
+                .page
+                .iter()
+                .filter(|id| want.contains(&id.as_str()))
+                .collect();
+            assert_eq!(
+                got.page.iter().collect::<Vec<_>>(),
+                sub,
+                "order for {cats:?}"
+            );
+        }
+        // Every family of the table selects something, and 6000 nothing.
+        for fam in [2000, 3000, 4000, 5000, 7000, 8000] {
+            let f2 = Filter::Categories(vec![fam]);
+            assert!(
+                run(&searcher, &f, &terms, &f2, false, 0, 0, 0)
+                    .unwrap()
+                    .total
+                    > 0
+            );
+        }
+    }
+
+    #[test]
+    fn counts_only_when_asked() {
+        let rs = records();
+        let (index, f) = index(&rs);
+        let searcher = index.reader().unwrap().searcher();
+        let terms = schema::analyze(&index, "shadow");
+        let with = run(&searcher, &f, &terms, &Filter::All, true, 0, 5, u64::MAX).unwrap();
+        let without = run(&searcher, &f, &terms, &Filter::All, false, 0, 5, u64::MAX).unwrap();
+        assert_eq!(with.total, without.total);
+        assert_eq!(with.page, without.page);
+        assert_eq!(with.counts.values().sum::<u64>(), with.total);
+        assert!(without.counts.is_empty());
+        let mt = Filter::Mediatype("audio".into());
+        let with = run(&searcher, &f, &terms, &mt, true, 0, 5, u64::MAX).unwrap();
+        assert_eq!(with.counts.values().sum::<u64>(), rs.len() as u64);
+        let unc = Filter::Mediatype(String::new());
+        assert!(
+            run(&searcher, &f, &terms, &unc, false, 0, 0, 0)
+                .unwrap()
+                .total
+                > 0
+        );
+    }
+
+    #[test]
+    fn depth_is_checked_on_the_sum() {
+        let rs = records();
+        let (index, f) = index(&rs);
+        let searcher = index.reader().unwrap().searcher();
+        let terms = schema::analyze(&index, "shadow");
+        let cats = Filter::Categories(vec![3010]);
+        let r = run(&searcher, &f, &terms, &cats, false, 10, 10, 20).unwrap();
+        assert!(!r.too_deep);
+        let r = run(&searcher, &f, &terms, &cats, false, 11, 10, 20).unwrap();
+        assert!(r.too_deep && r.page.is_empty() && r.total > 0);
+        let r = run(&searcher, &f, &terms, &cats, false, u64::MAX, 1, u64::MAX).unwrap();
+        assert!(r.too_deep);
     }
 }
