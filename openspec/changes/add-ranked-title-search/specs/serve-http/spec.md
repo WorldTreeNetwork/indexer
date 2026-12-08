@@ -1,0 +1,181 @@
+## MODIFIED Requirements
+
+### Requirement: Title search as JSON
+<!-- base: 71d037d851c5ae205eb1342f493b97addafbfd5d openspec/specs/serve-http/spec.md -->
+The server SHALL answer `GET /v1/search` with JSON
+`{records, total, total_is_lower_bound, offset, limit, counts, exact, truncated, ranked, search_sequence}`.
+`records` use the `/v1/items` shape. Each request SHALL use one served
+manifest and at most one ranked index state from start to finish, and the
+index state's sequence SHALL NOT exceed the manifest's. A `q` of 40 hex
+digits SHALL resolve to every visible record with that infohash and
+`exact: "infohash"`. A `q` that is one token equal to a visible identifier
+SHALL resolve to that record and `exact: "identifier"`. Exact lookups SHALL
+set `ranked` false and `search_sequence` null. Otherwise, when a ranked
+title index is ready, the server SHALL answer from it: every analyzed query
+term SHALL match the title or the identifier's components, matches SHALL be
+ordered by relevance (ties by ascending identifier), `total` and `counts`
+SHALL be exact over every match in the index's edition,
+`total_is_lower_bound` SHALL be false, `ranked` SHALL be true and
+`search_sequence` SHALL be the manifest sequence the index reflects. Page
+records SHALL be read from the served manifest: a match the served manifest
+no longer holds, or, with `type` given, whose served mediatype no longer
+equals `type`, SHALL be left out of the page without refilling it, and
+other matches SHALL be returned with their served fields. When
+`offset + limit` exceeds the configured ranked depth (default 10,000), the
+server SHALL return no records with the exact `total` and `counts` and
+`truncated: "depth"`. When no ranked index is ready, the server SHALL run
+the Torznab title scan (every query token in the title, ascending
+identifier, at most `max_window` matches, the same chunk budget and
+admission limits) with `ranked` false and `search_sequence` null. In every
+case the server SHALL count the resolved or matched records per mediatype
+into `counts`, keep those whose mediatype equals `type` when given
+(`unclassified` means empty; absent, empty or `all` means no filter), set
+`total` to the kept count, and return the `offset`/`limit` page of them.
+`offset` SHALL default to 0; `limit` SHALL default to 25 and be capped at
+100. A non-numeric `offset` or `limit` SHALL be 400 with a JSON error. An
+empty `q`, or one with no terms after analysis, SHALL return no records and
+a total of 0. Ranked searches SHALL take the same admission permits and
+queue as the scan and Torznab and SHALL hold the permit until all of their
+index work and record reads end, even if the client disconnects; every
+pack read for page records SHALL count against that request's chunk budget.
+When a search is refused for admission or exceeds its chunk budget, the
+server SHALL answer 200 with no records and `truncated` set to `busy` or
+`budget`; when the scan reaches `max_window`, `truncated` SHALL be
+`window`; otherwise, apart from `depth`, it SHALL be null. A failure to
+read or decode a record SHALL be a 500 JSON error, not a dropped match.
+
+#### Scenario: title search pages by relevance
+- GIVEN a ready ranked index and records titled "Shadow", "The Shadow Strikes" and "A long story with one shadow in it among many other words"
+- WHEN a client fetches `/v1/search?q=shadow&limit=2`
+- THEN it gets "Shadow" and "The Shadow Strikes" first, `total` 3, `ranked` true and `counts` for their mediatypes
+
+#### Scenario: exact totals past the window
+- GIVEN a ready ranked index, a `max_window` of 10 and 25 matching records
+- WHEN a client searches
+- THEN `total` is 25, `total_is_lower_bound` is false and `truncated` is null
+
+#### Scenario: mediatype filter keeps all counts
+- GIVEN matches of mediatypes audio and texts
+- WHEN a client fetches `/v1/search?q=shadow&type=texts`
+- THEN only texts records are returned and `counts` still lists audio
+
+#### Scenario: exact infohash
+- GIVEN a record with infohash H
+- WHEN a client fetches `/v1/search?q=H`
+- THEN `exact` is `infohash`, `ranked` is false, `search_sequence` is null and the record is returned
+
+#### Scenario: deep page
+- GIVEN a ready ranked index and a query matching 50,000 records
+- WHEN a client fetches it with `offset=20000` (or an offset near the integer maximum)
+- THEN there are no records, `total` is 50,000, `counts` are exact and `truncated` is `depth`
+
+#### Scenario: scan before the index is ready
+- GIVEN more matches than `max_window` and no ready ranked index
+- WHEN a client searches
+- THEN `ranked` is false, `total_is_lower_bound` is true and `truncated` is `window`
+
+#### Scenario: changes during catch-up
+- GIVEN a ready index for sequence n with matching records A (texts) and B, and a newly adopted sequence n+1 that tombstones B and changes A to audio
+- WHEN a client fetches the query with `type=texts` before the index catches up
+- THEN neither A nor B is in the page, `total` and `counts` are those of sequence n, `search_sequence` is n and `x-manifest-sequence` is n+1
+
+#### Scenario: one edition per request
+- GIVEN a request that has loaded sequence n and its index and is waiting for admission
+- WHEN sequence n+1 and its index are adopted before it runs
+- THEN it answers entirely from sequence n and its index
+
+#### Scenario: budget counts page reads
+- GIVEN a ready ranked index, a chunk budget of 1 and page records spread over cold chunks
+- WHEN a client searches
+- THEN the answer is 200 with no records and `truncated` is `budget`
+
+## ADDED Requirements
+
+### Requirement: Ranked title index
+Unless search indexing is turned off, the server SHALL keep a ranked title
+index derived from the served manifest in a search directory (default
+`search/` under the data directory) and SHALL never write it into a pack or
+the manifest. Every committed index state SHALL record, in the same atomic
+commit, the manifest id and sequence it reflects, the publisher key, the
+chunk size, the index format version, and the seq and descriptor of every
+segment it holds. The server SHALL open or update an index state only if
+its format, publisher and chunk size match and it reflects the served
+manifest or an ancestor whose every segment the served manifest still
+lists unchanged; any other state SHALL NOT be opened after a restart and
+SHALL be deleted then. While running, an index state that has been
+published SHALL keep answering until a successor is published, even when a
+newer adoption makes it no longer updatable. The server SHALL delete an
+index state's files only after a successor has been published and every
+request and writer using the old one has finished, and SHALL keep the
+answering index state across a graceful shutdown. After each commit the
+server SHALL make the commit durable before publishing it. Manifest adoption SHALL
+NOT wait on indexing, warm-up or any lock they hold, and chunk serving and
+point lookups SHALL NOT depend on the index. After adopting a manifest that
+only appends higher-seq segments to the one the index reflects, the server
+SHALL update the index in place: for each new segment in seq order, an
+entry's identifier SHALL replace any earlier document for it and a
+tombstone SHALL remove it; uncommitted updates from a superseded update
+SHALL be discarded before any other update is committed. After any other
+adoption, or when no usable index exists, the server SHALL build a new
+index from the newest visible entry of every identifier, committed once
+when complete, while the previous ready index keeps answering. A newly
+ready index SHALL be warmed before it answers, and the index answering
+searches SHALL never move to an older sequence. A crash SHALL leave either
+a complete committed index state or none usable, never a partial one. With
+indexing turned off the server SHALL NOT create or read the search
+directory.
+
+#### Scenario: startup reuses a paired index
+- GIVEN a search directory whose index reflects the installed manifest
+- WHEN the server restarts
+- THEN ranked search answers without a rebuild
+
+#### Scenario: append catch-up hides replaced records
+- GIVEN a ready index for sequence n
+- WHEN a delta segment that changes one matching title and tombstones another is adopted as n+1 and the index catches up
+- THEN search finds the record by its new title only, never finds the tombstoned record, and reports `search_sequence` n+1
+
+#### Scenario: superseded catch-up
+- GIVEN an in-place update for n+1 that has applied some entries but not committed
+- WHEN a manifest that drops a segment is adopted
+- THEN the uncommitted entries are discarded and a rebuild for the new manifest follows
+
+#### Scenario: rebuild after a non-append manifest
+- GIVEN a ready index for sequence n
+- WHEN a manifest that drops a segment is adopted
+- THEN searches keep answering from the old index until the rebuild completes, then from the new one, and the old index is removed after its last reader ends
+
+#### Scenario: restart during a non-append rebuild
+- GIVEN an old index answering while a rebuild runs after a manifest that dropped a segment
+- WHEN the server restarts before the rebuild completes
+- THEN the old index is not opened, `/v1/search` answers by scan, and the rebuild starts over
+
+#### Scenario: graceful shutdown keeps the index
+- GIVEN a ready index answering searches
+- WHEN the server shuts down cleanly and restarts on the same manifest
+- THEN the same index answers without a rebuild
+
+#### Scenario: old index outlives its last request
+- GIVEN a request holding the old index when a rebuilt index is published
+- WHEN that request completes
+- THEN it completed with the old index's results, and only then are the old index's files deleted
+
+#### Scenario: crash mid-rebuild
+- GIVEN a rebuild in progress beside a complete index for sequence n
+- WHEN the server is killed and restarts
+- THEN the incomplete index is deleted and the index for n is used (caught up or rebuilt as its pairing allows)
+
+#### Scenario: foreign or corrupt index
+- GIVEN a search directory whose index was committed for another publisher, or whose files are truncated
+- WHEN the server starts
+- THEN search answers by scan until a fresh index is built, and then ranked
+
+#### Scenario: adoption does not wait
+- GIVEN a rebuild in progress
+- WHEN a newer manifest is installed and the server reloads
+- THEN `/manifest` serves the newer sequence before the rebuild finishes
+
+#### Scenario: indexing off
+- GIVEN search indexing turned off
+- WHEN the server starts and serves searches
+- THEN the search directory is not created or read and `/v1/search` answers by scan
