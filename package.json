@@ -9,6 +9,8 @@
 	},
 	"scripts": {
 		"dev": "vite dev",
+		"dev:catalog": "bun scripts/dev-catalog.ts",
+		"dev:all": "bun scripts/dev-all.ts",
 		"build": "vite build",
 		"preview": "vite preview",
 		"prepare": "svelte-kit sync || echo ''",
@@ -20,7 +22,8 @@
 		"test": "npm run test:unit -- --run && npm run test:e2e",
 		"test:e2e": "playwright install && playwright test",
 		"storybook": "storybook dev -p 6006",
-		"build-storybook": "storybook build"
+		"build-storybook": "storybook build",
+		"deploy:catalog": "scripts/deploy-catalog.sh"
 	},
 	"devDependencies": {
 		"@eslint/js": "^10.0.1",

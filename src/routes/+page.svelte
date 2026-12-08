@@ -5,10 +5,20 @@
 	import MediaPortal from '#lib/components/MediaPortal.svelte';
 	import SearchBar from '#lib/components/SearchBar.svelte';
 	import { MEDIATYPES } from '#lib/indexer/mediatypes.ts';
-	import { ENDPOINTS, getLedger } from '#lib/indexer/mock.ts';
+	import { onMount } from 'svelte';
+	import { loadCatalog, toLedger } from '#lib/indexer/catalog.ts';
+	import { ENDPOINTS } from '#lib/indexer/config.ts';
+	import type { Ledger } from '#lib/indexer/types.ts';
 	import { searchHref } from '#lib/indexer/search-url.ts';
 
-	const ledger = getLedger();
+	let ledger = $state<Ledger>();
+	onMount(() => {
+		loadCatalog()
+			.then((c) => (ledger = toLedger(c)))
+			.catch(() => {
+				// The figures stay as placeholders when the catalog is unreachable.
+			});
+	});
 	const suggestions = ['the shadow', 'apollo 11', 'grateful dead', 'prelinger', 'alice wonderland'];
 
 	const tenets = [
@@ -51,12 +61,16 @@
 </Facade>
 
 <div class="stone">
-	<div class="mx-auto max-w-6xl px-4 py-10 sm:px-8">
-		<LedgerPanel {ledger} variant="summary" />
+	<div class="mx-auto max-w-6xl px-4 py-7 sm:px-8">
+		{#if ledger}
+			<LedgerPanel {ledger} variant="summary" />
+		{:else}
+			<div class="h-[4.9rem] border-y border-gilt-600/50" aria-hidden="true"></div>
+		{/if}
 	</div>
 </div>
 
-<section class="mx-auto max-w-6xl px-4 pt-16 sm:px-8" aria-labelledby="halls">
+<section class="mx-auto max-w-6xl px-4 pt-8 sm:px-8" aria-labelledby="halls">
 	<div class="text-center">
 		<p class="deco-rule mx-auto max-w-md text-xs" aria-hidden="true">◆</p>
 		<h2 id="halls" class="inscription mt-4 text-2xl text-ink-900 sm:text-3xl">The halls</h2>

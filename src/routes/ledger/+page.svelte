@@ -5,10 +5,18 @@
 	import MeshPanel from '#lib/components/MeshPanel.svelte';
 	import { useMesh } from '#lib/indexer/context.ts';
 	import { formatCount } from '#lib/indexer/format.ts';
-	import { ENDPOINTS, getLedger, getSegments } from '#lib/indexer/mock.ts';
+	import { onMount } from 'svelte';
+	import { loadCatalog, toLedger, type CatalogSummary } from '#lib/indexer/catalog.ts';
+	import { ENDPOINTS } from '#lib/indexer/config.ts';
 
-	const ledger = getLedger();
-	const segments = getSegments();
+	let summary = $state<CatalogSummary>();
+	let failure = $state<string>();
+	const ledger = $derived(summary && toLedger(summary));
+	onMount(() => {
+		loadCatalog()
+			.then((c) => (summary = c))
+			.catch((e: unknown) => (failure = e instanceof Error ? e.message : String(e)));
+	});
 	const mesh = useMesh();
 
 	const services = [
@@ -47,7 +55,7 @@
 	<div class="mx-auto max-w-6xl px-4 py-12 sm:px-8">
 		<p class="inscription text-xs text-gilt-400">The register</p>
 		<h1 class="mt-2 font-serif text-4xl text-stone-50 sm:text-5xl">
-			Edition No. {formatCount(ledger.sequence)} of the catalogue
+			{ledger ? `Edition No. ${formatCount(ledger.sequence)} of the catalogue` : 'The catalogue'}
 		</h1>
 		<p class="mt-4 max-w-2xl text-lg text-stone-300">
 			What is being served, who signed it, and every way to reach it.
@@ -56,7 +64,16 @@
 </div>
 
 <div class="mx-auto max-w-6xl space-y-16 px-4 py-12 sm:px-8">
-	<LedgerPanel {ledger} />
+	{#if ledger}
+		<LedgerPanel {ledger} />
+	{:else if failure}
+		<div class="border-l-2 border-oxblood-600 bg-stone-50 px-4 py-6">
+			<p class="font-serif text-xl text-ink-800">The catalogue did not answer.</p>
+			<p class="mt-1 text-sm text-ink-500">{failure}</p>
+		</div>
+	{:else}
+		<p class="font-serif text-xl text-stone-500 italic">Reading the register…</p>
+	{/if}
 
 	<section id="mesh" class="scroll-mt-6" aria-labelledby="mesh-h">
 		<h2 id="mesh-h" class="sr-only">The mesh</h2>
@@ -122,28 +139,17 @@
 				<thead class="sticky top-0 bg-stone-100">
 					<tr class="inscription text-[0.6rem] text-stone-500">
 						<th class="py-2 pr-4 font-normal">Seq</th>
-						<th class="py-2 pr-4 font-normal">Kind</th>
 						<th class="py-2 pr-4 font-normal">Identifiers</th>
 						<th class="py-2 pr-4 text-right font-normal">Entries</th>
 						<th class="py-2 text-right font-normal">Pieces</th>
 					</tr>
 				</thead>
 				<tbody>
-					{#each segments as s (s.seq)}
+					{#each summary?.segments ?? [] as s (s.seq)}
 						<tr class="border-t border-stone-200">
 							<td class="py-1.5 pr-4 font-mono text-xs">{s.seq}</td>
-							<td class="py-1.5 pr-4">
-								<span
-									class={[
-										'inscription text-[0.55rem]',
-										s.kind === 'delta' ? 'text-gilt-700' : 'text-stone-500'
-									]}
-								>
-									{s.kind}
-								</span>
-							</td>
 							<td class="py-1.5 pr-4 font-mono text-xs text-ink-500">
-								{s.firstIdentifier} → {s.lastIdentifier}
+								{s.first} → {s.last}
 							</td>
 							<td class="py-1.5 pr-4 text-right font-mono text-xs">{formatCount(s.entries)}</td>
 							<td class="py-1.5 text-right font-mono text-xs">{formatCount(s.chunks)}</td>

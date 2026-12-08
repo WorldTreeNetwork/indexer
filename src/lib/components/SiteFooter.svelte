@@ -1,7 +1,7 @@
 <!-- The cornerstone: the charter, the public endpoints, the licence. -->
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import { ENDPOINTS } from '#lib/indexer/mock.ts';
+	import { ENDPOINTS } from '#lib/indexer/config.ts';
 </script>
 
 <footer class="nave mt-24 border-t border-gilt-600/50">

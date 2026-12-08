@@ -699,13 +699,13 @@ export const MESH_JOINED: MeshStatus = {
 
 /** The server's public endpoints, as an operator would configure them. */
 export const ENDPOINTS = {
-	origin: 'https://index.worldtree.network',
-	torznab: 'https://index.worldtree.network/api',
-	announceHttp: 'https://index.worldtree.network/announce',
-	announceUdp: 'udp://index.worldtree.network:6969/announce',
-	indexTorrent: 'https://index.worldtree.network/index.torrent',
-	indexMagnet: 'https://index.worldtree.network/index.magnet',
-	mesh: 'wss://index.worldtree.network/mesh/v1'
+	origin: 'https://catalog.worldtree.network',
+	torznab: 'https://catalog.worldtree.network/api',
+	announceHttp: 'https://catalog.worldtree.network/announce',
+	announceUdp: 'udp://catalog.worldtree.network:6969/announce',
+	indexTorrent: 'https://catalog.worldtree.network/index.torrent',
+	indexMagnet: 'https://catalog.worldtree.network/index.magnet',
+	mesh: 'wss://catalog.worldtree.network/mesh/v1'
 };
 
 export const TRACKERS = [ENDPOINTS.announceUdp, ENDPOINTS.announceHttp];

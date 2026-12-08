@@ -1,14 +1,12 @@
 <script lang="ts">
-	import { resolve } from '$app/paths';
 	import MediaGlyph from '#lib/components/MediaGlyph.svelte';
 	import { MEDIATYPES, VIEWERS } from '#lib/indexer/mediatypes.ts';
-	import { RECORDS } from '#lib/indexer/mock.ts';
+	import { searchHref } from '#lib/indexer/search-url.ts';
 
 	const formatCount = MEDIATYPES.reduce((n, m) => n + m.formats.length, 0);
 	const mocked = VIEWERS.filter((v) => v.mocked).length;
 	const viewerLabel = (kind: string) => VIEWERS.find((v) => v.kind === kind)?.label ?? kind;
 	const viewerMocked = (kind: string) => VIEWERS.find((v) => v.kind === kind)?.mocked ?? false;
-	const example = (id: string) => RECORDS.find((r) => r.mediatype === id);
 	const via = {
 		native: 'In the browser',
 		library: 'Through a viewer library',
@@ -67,7 +65,6 @@
 
 <div class="mx-auto max-w-6xl space-y-14 px-4 pt-14 sm:px-8">
 	{#each MEDIATYPES as m (m.slug)}
-		{@const ex = example(m.id)}
 		<section id={m.slug} aria-labelledby="h-{m.slug}" class="scroll-mt-6">
 			<div class="flex flex-wrap items-end justify-between gap-4 border-b-2 border-ink-900 pb-3">
 				<div class="flex items-center gap-4">
@@ -82,14 +79,12 @@
 				<div class="flex items-center gap-3 text-sm">
 					<span class="text-stone-500">Opens in</span>
 					<span class="inscription text-xs text-ink-800">{viewerLabel(m.viewer)}</span>
-					{#if ex}
-						<a
-							class="inscription border border-ink-800 px-3 py-1 text-[0.6rem] text-ink-800 hover:bg-ink-800 hover:text-gilt-300"
-							href={resolve('/item/[identifier]', { identifier: ex.identifier })}
-						>
-							See an example
-						</a>
-					{/if}
+					<a
+						class="inscription border border-ink-800 px-3 py-1 text-[0.6rem] text-ink-800 hover:bg-ink-800 hover:text-gilt-300"
+						href={searchHref({ q: '', mediatype: m.id })}
+					>
+						Search this hall
+					</a>
 				</div>
 			</div>
 			<p class="mt-3 max-w-3xl text-ink-700">{m.description}</p>

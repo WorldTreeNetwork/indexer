@@ -24,7 +24,7 @@
 	);
 
 	const figures = $derived([
-		['Items catalogued', formatCount(ledger.records)],
+		['Catalogue entries', formatCount(ledger.records)],
 		['Edition', `No. ${formatCount(ledger.sequence)}`],
 		['Segments', formatCount(ledger.segments)],
 		['Size of the catalogue', formatBytes(ledger.bytes)]
@@ -36,12 +36,27 @@
 		{#each figures as [label, value], i (label)}
 			<div
 				class={[
-					'flex flex-col-reverse items-center px-3 py-5 text-center',
+					'flex flex-col-reverse items-center px-3 text-center',
+					variant === 'summary' ? 'py-2.5' : 'py-5',
 					i > 0 && 'md:border-l md:border-gilt-600/30'
 				]}
 			>
-				<dt class="inscription mt-2 text-[0.6rem] text-stone-500">{label}</dt>
-				<dd class="font-display text-2xl text-ink-900 sm:text-3xl">{value}</dd>
+				<dt
+					class={[
+						'inscription text-[0.6rem] text-stone-500',
+						variant === 'summary' ? 'mt-1' : 'mt-2'
+					]}
+				>
+					{label}
+				</dt>
+				<dd
+					class={[
+						'font-display text-ink-900',
+						variant === 'summary' ? 'text-xl sm:text-2xl' : 'text-2xl sm:text-3xl'
+					]}
+				>
+					{value}
+				</dd>
 			</div>
 		{/each}
 	</dl>
@@ -59,8 +74,10 @@
 				{formatCount(ledger.chunks)} × {formatBytes(ledger.chunkSize)}, each verified against the
 				signed manifest
 			</dd>
-			<dt class="text-stone-500">Catalogue torrent</dt>
-			<dd><Hash value={ledger.indexInfohash} label="catalogue infohash" /></dd>
+			{#if ledger.indexInfohash}
+				<dt class="text-stone-500">Catalogue torrent</dt>
+				<dd><Hash value={ledger.indexInfohash} label="catalogue infohash" /></dd>
+			{/if}
 		</dl>
 	{/if}
 </section>

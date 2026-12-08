@@ -46,3 +46,6 @@ groups/*/inventory.json
 
 # Beads gate lock
 .beads.gate.lock
+
+# Local catalog for website dev (bun run dev:catalog)
+/.dev/

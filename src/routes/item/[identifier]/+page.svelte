@@ -7,7 +7,8 @@
 	import MediaViewer from '#lib/components/viewers/MediaViewer.svelte';
 	import { formatBytes } from '#lib/indexer/format.ts';
 	import { mediatypeInfo } from '#lib/indexer/mediatypes.ts';
-	import { TRACKERS } from '#lib/indexer/mock.ts';
+	import { itemPageUrl } from '#lib/indexer/archive.ts';
+	import { TRACKERS } from '#lib/indexer/config.ts';
 	import { searchHref } from '#lib/indexer/search-url.ts';
 	import type { PageProps } from './$types';
 
@@ -15,14 +16,12 @@
 
 	const detail = $derived(data.detail);
 	const info = $derived(mediatypeInfo(detail.mediatype));
-	const archiveUrl = $derived(
-		`https://archive.org/details/${encodeURIComponent(detail.identifier)}`
-	);
+	const archiveUrl = $derived(itemPageUrl(detail.identifier));
 </script>
 
 <svelte:head>
 	<title>{detail.title} · WorldTree</title>
-	<meta name="description" content={detail.description} />
+	<meta name="description" content={detail.description.slice(0, 300)} />
 </svelte:head>
 
 <!-- Title block -->
@@ -65,10 +64,14 @@
 <!-- The reading room -->
 <section class="stone border-b border-stone-300" aria-label="View this item">
 	<div class="mx-auto max-w-6xl px-4 py-10 sm:px-8">
-		<MediaViewer {detail} members={data.members} />
+		<MediaViewer
+			{detail}
+			members={data.members}
+			membersTotal={data.membersTotal}
+			extras={data.extras}
+		/>
 		<p class="mt-4 text-center text-xs text-stone-500 italic">
-			Media streams from the Internet Archive. In this mockup the viewer shows its controls without
-			the media.
+			Media streams from the Internet Archive.
 		</p>
 	</div>
 </section>
@@ -78,7 +81,12 @@
 		<section aria-labelledby="about">
 			<h2 id="about" class="inscription text-sm text-ink-800">About this item</h2>
 			<div class="deco-rule mt-2 text-[0.5rem]" aria-hidden="true">◆</div>
-			<p class="mt-4 max-w-prose text-lg leading-relaxed text-ink-800">{detail.description}</p>
+			<p class="mt-4 max-w-prose text-lg leading-relaxed whitespace-pre-line text-ink-800">
+				{detail.description ||
+					(data.extras.missing
+						? 'The Internet Archive has no description for this item.'
+						: 'No description.')}
+			</p>
 		</section>
 
 		<section aria-labelledby="record" class="grid gap-8 md:grid-cols-2">
@@ -128,7 +136,7 @@
 
 	<aside class="space-y-6">
 		{#if detail.mediatype !== 'collection'}
-			<SwarmPanel record={detail} swarm={data.swarm} trackers={TRACKERS} />
+			<SwarmPanel record={detail} trackers={TRACKERS} />
 		{/if}
 		<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- archive.org item page -->
 		<a

@@ -1,13 +1,21 @@
 import { error } from '@sveltejs/kit';
-import { RECORDS, getDetail, getRecord, getSwarm } from '#lib/indexer/mock.ts';
-import type { EntryGenerator, PageLoad } from './$types';
+import { getDetail, getMembers } from '#lib/indexer/archive.ts';
+import { getRecord } from '#lib/indexer/catalog.ts';
+import type { PageLoad } from './$types';
 
-/** Prerender a page for every item in the mock catalogue. */
-export const entries: EntryGenerator = () => RECORDS.map((r) => ({ identifier: r.identifier }));
+// One page per item would be 129 million files: items render in the browser,
+// served by the static fallback page.
+export const prerender = false;
+export const ssr = false;
 
-export const load: PageLoad = ({ params }) => {
-	const detail = getDetail(params.identifier);
-	if (!detail) error(404, `${params.identifier} is not in the catalogue`);
-	const members = (detail.members ?? []).map((id) => getRecord(id)).filter((r) => r !== undefined);
-	return { detail, members, swarm: getSwarm(detail.infohash) };
+export const load: PageLoad = async ({ params, fetch }) => {
+	const record = await getRecord(params.identifier, fetch);
+	if (!record) error(404, `${params.identifier} is not in the catalogue`);
+	const [{ detail, extras }, shelf] = await Promise.all([
+		getDetail(record, fetch),
+		record.mediatype === 'collection'
+			? getMembers(record.identifier, 24, fetch)
+			: Promise.resolve({ members: [], total: 0 })
+	]);
+	return { detail, extras, members: shelf.members, membersTotal: shelf.total };
 };

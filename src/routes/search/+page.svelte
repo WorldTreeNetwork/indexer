@@ -6,13 +6,53 @@
 	import SearchBar from '#lib/components/SearchBar.svelte';
 	import { formatCount } from '#lib/indexer/format.ts';
 	import { MEDIATYPES, mediatypeInfo } from '#lib/indexer/mediatypes.ts';
-	import { TRACKERS, facetCounts, search } from '#lib/indexer/mock.ts';
+	import { search, type CatalogSearch } from '#lib/indexer/catalog.ts';
+	import { TRACKERS } from '#lib/indexer/config.ts';
 	import { parseSearch, searchHref } from '#lib/indexer/search-url.ts';
 	import type { Mediatype } from '#lib/indexer/types.ts';
 
 	const query = $derived(parseSearch(page.url.searchParams));
-	const result = $derived(search(query));
-	const counts = $derived(facetCounts(query.q));
+	const empty = (q: typeof query): CatalogSearch => ({
+		records: [],
+		total: 0,
+		totalIsLowerBound: false,
+		page: q.page,
+		perPage: q.perPage,
+		counts: {}
+	});
+
+	let result = $state<CatalogSearch>(empty(parseSearch(new URLSearchParams())));
+	let loading = $state(false);
+	let failure = $state<string | null>(null);
+	const counts = $derived(result.counts);
+
+	// Ask the catalog whenever the URL's search changes; a newer search wins.
+	$effect(() => {
+		const q = query;
+		if (!q.q.trim()) {
+			result = empty(q);
+			failure = null;
+			loading = false;
+			return;
+		}
+		let stale = false;
+		loading = true;
+		search(q)
+			.then((r) => {
+				if (stale) return;
+				result = r;
+				failure = null;
+			})
+			.catch((e: unknown) => {
+				if (!stale) failure = e instanceof Error ? e.message : String(e);
+			})
+			.finally(() => {
+				if (!stale) loading = false;
+			});
+		return () => {
+			stale = true;
+		};
+	});
 	const typeInfo = $derived(
 		query.mediatype && query.mediatype !== 'all' ? mediatypeInfo(query.mediatype) : undefined
 	);
@@ -144,7 +184,23 @@
 						{/each}
 					</p>
 				</div>
+			{:else if failure}
+				<div class="border-l-2 border-oxblood-600 bg-stone-50 px-4 py-6">
+					<p class="font-serif text-xl text-ink-800">The catalogue did not answer.</p>
+					<p class="mt-1 text-sm text-ink-500">{failure}</p>
+				</div>
+			{:else if loading && result.records.length === 0}
+				<p class="py-14 text-center font-serif text-xl text-stone-500 italic" aria-live="polite">
+					Searching the catalogue…
+				</p>
 			{:else}
+				{#if result.truncated === 'busy' || result.truncated === 'budget'}
+					<p class="mb-2 border-l-2 border-gilt-500 bg-gilt-300/20 px-4 py-2 text-sm text-ink-700">
+						{result.truncated === 'busy'
+							? 'The catalogue is busy. Try again in a moment.'
+							: 'This search reads too much of the catalogue at once. Add a word to narrow it.'}
+					</p>
+				{/if}
 				{#if result.exact}
 					<p class="mb-2 border-l-2 border-gilt-500 bg-gilt-300/20 px-4 py-2 text-sm text-ink-700">
 						{result.exact === 'infohash' ? 'Looked up by infohash.' : 'Exact identifier.'}
@@ -170,7 +226,11 @@
 						</p>
 					</div>
 				{:else}
-					<ol start={(query.page - 1) * query.perPage + 1}>
+					<ol
+						start={(query.page - 1) * query.perPage + 1}
+						class={['transition-opacity', loading && 'opacity-50']}
+						aria-busy={loading}
+					>
 						{#each result.records as record, i (record.identifier)}
 							<li>
 								<ResultRow

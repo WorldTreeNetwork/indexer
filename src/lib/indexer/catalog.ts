@@ -1,0 +1,153 @@
+/**
+ * The catalog's JSON API (index-server). Every call takes SvelteKit's `fetch`
+ * when one is at hand, so loads stay deduplicated.
+ */
+import { CATALOG_URL } from './config.ts';
+import type { IndexRecord, Mediatype, SearchQuery, SearchResult } from './types.ts';
+
+type Fetch = typeof fetch;
+
+export class CatalogError extends Error {
+	constructor(
+		message: string,
+		readonly status: number
+	) {
+		super(message);
+	}
+}
+
+async function getJson<T>(path: string, f: Fetch = fetch): Promise<T> {
+	let r: Response;
+	try {
+		r = await f(`${CATALOG_URL}${path}`, { headers: { accept: 'application/json' } });
+	} catch {
+		throw new CatalogError('The catalog could not be reached.', 0);
+	}
+	if (!r.ok) {
+		const body = (await r.json().catch(() => ({}))) as { error?: string };
+		throw new CatalogError(body.error ?? `The catalog answered ${r.status}.`, r.status);
+	}
+	return (await r.json()) as T;
+}
+
+interface SearchJson {
+	records: IndexRecord[];
+	total: number;
+	total_is_lower_bound: boolean;
+	offset: number;
+	limit: number;
+	counts: Record<string, number>;
+	exact: 'infohash' | 'identifier' | null;
+	truncated: 'window' | 'budget' | 'busy' | null;
+}
+
+export interface CatalogSearch extends SearchResult {
+	/** Matches per mediatype in the scanned window; key `all` is their sum. */
+	counts: Record<string, number>;
+	/** Why the answer may be incomplete. */
+	truncated?: 'window' | 'budget' | 'busy';
+}
+
+/** `GET /v1/search`, paged the way the site pages. */
+export async function search(query: SearchQuery, f?: Fetch): Promise<CatalogSearch> {
+	const p = new URLSearchParams({
+		q: query.q,
+		offset: String((query.page - 1) * query.perPage),
+		limit: String(query.perPage)
+	});
+	if (query.mediatype !== undefined && query.mediatype !== 'all') {
+		p.set('type', query.mediatype === '' ? 'unclassified' : query.mediatype);
+	}
+	const j = await getJson<SearchJson>(`/v1/search?${p}`, f);
+	const counts: Record<string, number> = { ...j.counts };
+	counts.all = Object.values(j.counts).reduce((a, b) => a + b, 0);
+	return {
+		records: j.records,
+		total: j.total,
+		totalIsLowerBound: j.total_is_lower_bound,
+		exact: j.exact ?? undefined,
+		page: query.page,
+		perPage: query.perPage,
+		counts,
+		truncated: j.truncated ?? undefined
+	};
+}
+
+/** `GET /v1/items/{identifier}`; undefined when the catalog has no such item. */
+export async function getRecord(identifier: string, f?: Fetch): Promise<IndexRecord | undefined> {
+	try {
+		return await getJson<IndexRecord>(`/v1/items/${encodeURIComponent(identifier)}`, f);
+	} catch (e) {
+		if (e instanceof CatalogError && e.status === 404) return undefined;
+		throw e;
+	}
+}
+
+interface CatalogJson {
+	sequence: number;
+	manifest: string;
+	publisher: string;
+	created_unix: number;
+	chunk_size: number;
+	entries: number;
+	chunks: number;
+	bytes: number;
+	segments: { seq: number; first: string; last: string; entries: number; chunks: number }[];
+}
+
+export interface CatalogSummary {
+	sequence: number;
+	manifestId: string;
+	publisherKey: string;
+	signedAt: string;
+	chunkSize: number;
+	/** Segment entries summed: an upper bound on live records. */
+	entries: number;
+	chunks: number;
+	bytes: number;
+	segments: { seq: number; first: string; last: string; entries: number; chunks: number }[];
+}
+
+/** `GET /v1/catalog`: the served manifest. */
+export async function getCatalog(f?: Fetch): Promise<CatalogSummary> {
+	const j = await getJson<CatalogJson>('/v1/catalog', f);
+	return {
+		sequence: j.sequence,
+		manifestId: j.manifest,
+		publisherKey: j.publisher,
+		signedAt: new Date(j.created_unix * 1000).toISOString(),
+		chunkSize: j.chunk_size,
+		entries: j.entries,
+		chunks: j.chunks,
+		bytes: j.bytes,
+		segments: j.segments
+	};
+}
+
+export type { Mediatype };
+
+let summary: Promise<CatalogSummary> | undefined;
+
+/** The catalog summary, fetched once per page load and shared. */
+export function loadCatalog(): Promise<CatalogSummary> {
+	summary ??= getCatalog().catch((e: unknown) => {
+		summary = undefined; // let the next caller retry
+		throw e;
+	});
+	return summary;
+}
+
+/** The register panel's view of the summary. */
+export function toLedger(c: CatalogSummary): import('./types.ts').Ledger {
+	return {
+		sequence: c.sequence,
+		manifestId: c.manifestId,
+		signedAt: c.signedAt,
+		publisherKey: c.publisherKey,
+		records: c.entries,
+		segments: c.segments.length,
+		chunks: c.chunks,
+		chunkSize: c.chunkSize,
+		bytes: c.bytes
+	};
+}

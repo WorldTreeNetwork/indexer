@@ -19,24 +19,19 @@ export default defineConfig({
 		mdsvex({
 			heading_ids: true,
 			unwrap_images: true,
-			plugins: [
-				code_blocks(),
-				figures(),
-				anchors(),
-				toc(),
-				external_links(),
-				page_data()
-			]
+			plugins: [code_blocks(), figures(), anchors(), toc(), external_links(), page_data()]
 		}),
 		enhancedImages(),
 		tailwindcss(),
 		sveltekit({
 			compilerOptions: {
 				// Force runes mode for the project, except for libraries. Can be removed in svelte 6.
-				runes: ({ filename }) => filename.split(/[/\\]/).includes('node_modules') ? undefined : true,
+				runes: ({ filename }) =>
+					filename.split(/[/\\]/).includes('node_modules') ? undefined : true,
 				experimental: { async: true }
 			},
-			adapter: adapter(),
+			// Item pages render in the browser: 200.html serves any path not prerendered.
+			adapter: adapter({ fallback: '200.html' }),
 			experimental: { remoteFunctions: true, forkPreloads: true }
 		})
 	],
@@ -74,6 +69,17 @@ export default defineConfig({
 		host: true,
 		port: 5174,
 		allowedHosts: ['archbox.local'],
+		// The site calls the catalog at /catalog in dev (src/lib/indexer/config.ts).
+		// Default upstream is `bun run dev:catalog`; set CATALOG_UPSTREAM to use
+		// another, e.g. https://catalog.worldtree.network.
+		proxy: {
+			'/catalog': {
+				target: process.env.CATALOG_UPSTREAM ?? 'http://127.0.0.1:8787',
+				changeOrigin: true,
+				ws: true,
+				rewrite: (path) => path.replace(/^\/catalog/, '')
+			}
+		},
 		watch: {
 			// The repo root is also the Rust workspace. Watching target/ never finishes.
 			ignored: ['**/target/**']

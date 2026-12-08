@@ -10,9 +10,11 @@
 		files: ItemFile[];
 		/** Header and rows to show for a CSV, when wired; the mockup invents them. */
 		preview?: { columns: string[]; rows: string[][] };
+		/** A real item: show no invented rows when there is no preview. */
+		live?: boolean;
 	}
 
-	let { files, preview }: Props = $props();
+	let { files, preview, live = false }: Props = $props();
 
 	const previewable = (f: ItemFile) =>
 		(f.format === 'CSV' && f.size < 64 * 1024 * 1024) ||
@@ -59,7 +61,11 @@
 			<p class="truncate font-mono text-xs text-ink-700">{file?.name}</p>
 			<p class="inscription text-[0.55rem] text-stone-500">{file?.format}</p>
 		</div>
-		{#if file?.format === 'CSV' && previewable(file)}
+		{#if live && !preview}
+			<p class="p-4 text-sm text-stone-500 italic">
+				Previews of file contents are not wired yet. Download the file from the list below.
+			</p>
+		{:else if file?.format === 'CSV' && previewable(file)}
 			<div class="overflow-x-auto">
 				<table class="w-full text-left font-mono text-xs">
 					<thead class="bg-stone-200/70 text-ink-700">

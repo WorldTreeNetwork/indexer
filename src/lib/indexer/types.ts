@@ -75,23 +75,26 @@ export interface SearchResult {
 	perPage: number;
 }
 
-/** The signed manifest's summary (`GET /healthz`, `GET /manifest`). */
+/** The signed manifest's summary (`GET /v1/catalog`). */
 export interface Ledger {
 	sequence: number;
 	manifestId: string;
 	signedAt: string;
 	publisherKey: string;
+	/** Segment entries summed (updates and deletions included). */
 	records: number;
 	segments: number;
 	chunks: number;
 	chunkSize: number;
 	bytes: number;
-	indexInfohash: string;
+	/** The catalogue torrent's infohash, when known. */
+	indexInfohash?: string;
 }
 
 export interface SegmentRow {
 	seq: number;
-	kind: 'base' | 'delta';
+	/** Not in the manifest; the mockup's guess, omitted for a live catalog. */
+	kind?: 'base' | 'delta';
 	firstIdentifier: string;
 	lastIdentifier: string;
 	entries: number;
