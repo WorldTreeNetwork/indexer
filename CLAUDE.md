@@ -3,6 +3,7 @@
 This file provides instructions and context for AI coding agents working on this project.
 
 <!-- BEGIN BEADS INTEGRATION v:1 profile:minimal hash:ca08a54f -->
+
 ## Beads Issue Tracker
 
 This project uses **bd (beads)** for issue tracking. Run `bd prime` to see full workflow context and commands.
@@ -43,30 +44,45 @@ bd close <id>         # Complete work
 7. **Hand off** - Provide context for next session
 
 **CRITICAL RULES:**
+
 - Work is NOT complete until `git push` succeeds
 - NEVER stop before pushing - that leaves work stranded locally
 - NEVER say "ready to push when you are" - YOU must push
 - If push fails, resolve and retry until it succeeds
-<!-- END BEADS INTEGRATION -->
 
+<!-- END BEADS INTEGRATION -->
 
 ## Build & Test
 
-_Add your build and test commands here_
+The Rust toolchain is pinned in `rust-toolchain.toml` (1.95.0, target `wasm32-unknown-unknown`). Details and what each command is for are in `README.md`.
 
 ```bash
-# Example:
-# npm install
-# npm test
+cargo build -p index-server
+cargo test -p index-format
+cargo test -p index-server
+cargo test -p index-crawler
+cargo test -p index-load
+cargo test -p mesh-core
+cargo test -p mesh-transport
+bun install
+bun run dev
+bun run dev:all
+bun run check
+bun run test:unit -- --run
 ```
+
+A synthetic catalogue: `index-server fixture --out <dir>` prints a public key, then `index-server serve --data <dir> --publisher-key <that key>`.
 
 ## Architecture Overview
 
-_Add a brief overview of your project architecture_
+One Rust binary, `index-server`, serves a signed catalogue of Internet Archive torrents over HTTP. The format is `index-format` (an Ed25519 manifest and content-addressed chunks). `index-crawler` fills the data directory from the Archive. The website in `src/` is a separate SvelteKit app and hosts none of the works. Decisions are in `ARCHITECTURE.md`. Behaviour that is in force is `openspec/specs/`.
 
 ## Conventions & Patterns
 
-_Add your project-specific conventions here_
+- Build and test one crate with `-p <crate>`.
+- Keep `wasm-bindgen` at 0.2.130. The lockfile and the wasm crates pin it so it matches `wasm-bindgen-test-runner` 0.2.130.
+- Track work in beads (`bd`). Do not add markdown TODO lists.
+- A behaviour change goes through the openspec loop. Living specs are `openspec/specs/`. In-flight work is `openspec/changes/`. Read `openspec/AGENTS.md` before changing behaviour.
 
 ## Intention
 

@@ -27,6 +27,7 @@ bd dolt push          # Push beads data to remote
 Shell commands like `cp`, `mv`, and `rm` may be aliased to include `-i` (interactive) mode on some systems, causing the agent to hang indefinitely waiting for y/n input.
 
 **Use these forms instead:**
+
 ```bash
 # Force overwrite without prompting
 cp -f source dest           # NOT: cp source dest
@@ -39,12 +40,14 @@ cp -rf source dest          # NOT: cp -r source dest
 ```
 
 **Other commands that may prompt:**
+
 - `scp` - use `-o BatchMode=yes` for non-interactive
 - `ssh` - use `-o BatchMode=yes` to fail instead of prompting
 - `apt-get` - use `-y` flag
 - `brew` - use `HOMEBREW_NO_AUTO_UPDATE=1` env var
 
 <!-- BEGIN BEADS INTEGRATION v:1 profile:minimal hash:ca08a54f -->
+
 ## Beads Issue Tracker
 
 This project uses **bd (beads)** for issue tracking. Run `bd prime` to see full workflow context and commands.
@@ -85,11 +88,45 @@ bd close <id>         # Complete work
 7. **Hand off** - Provide context for next session
 
 **CRITICAL RULES:**
+
 - Work is NOT complete until `git push` succeeds
 - NEVER stop before pushing - that leaves work stranded locally
 - NEVER say "ready to push when you are" - YOU must push
 - If push fails, resolve and retry until it succeeds
+
 <!-- END BEADS INTEGRATION -->
+
+## Build & Test
+
+The Rust toolchain is pinned in `rust-toolchain.toml` (1.95.0, target `wasm32-unknown-unknown`). Details and what each command is for are in `README.md`.
+
+```bash
+cargo build -p index-server
+cargo test -p index-format
+cargo test -p index-server
+cargo test -p index-crawler
+cargo test -p index-load
+cargo test -p mesh-core
+cargo test -p mesh-transport
+bun install
+bun run dev
+bun run dev:all
+bun run check
+bun run test:unit -- --run
+```
+
+A synthetic catalogue: `index-server fixture --out <dir>` prints a public key, then `index-server serve --data <dir> --publisher-key <that key>`.
+
+## Architecture Overview
+
+One Rust binary, `index-server`, serves a signed catalogue of Internet Archive torrents over HTTP. The format is `index-format` (an Ed25519 manifest and content-addressed chunks). `index-crawler` fills the data directory from the Archive. The website in `src/` is a separate SvelteKit app and hosts none of the works. Decisions are in `ARCHITECTURE.md`. Behaviour that is in force is `openspec/specs/`.
+
+## Conventions & Patterns
+
+- Build and test one crate with `-p <crate>`.
+- Keep `wasm-bindgen` at 0.2.130. The lockfile and the wasm crates pin it so it matches `wasm-bindgen-test-runner` 0.2.130.
+- Track work in beads (`bd`). Do not add markdown TODO lists.
+- A behaviour change goes through the openspec loop. Living specs are `openspec/specs/`. In-flight work is `openspec/changes/`. Read `openspec/AGENTS.md` before changing behaviour.
 
 ## Intention
 

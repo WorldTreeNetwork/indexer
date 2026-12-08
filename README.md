@@ -1,54 +1,116 @@
-# sv
+# Indexer
 
-Everything you need to build a Svelte project, powered by [`sv`](https://github.com/sveltejs/cli).
+A signed, verifiable catalogue of the Internet Archive's torrents, served by one Rust binary, with a website in this repository. It is independent of the Internet Archive and is not affiliated with it. It points to works held there. It hosts none of them.
 
-## Creating a project
+## Where it runs
 
-If you're seeing this, you've probably already done this step. Congrats!
+The API is <https://catalog.worldtree.network>.
 
-```sh
-# create a new project
-npx sv create my-app
+JSON:
+
+- `GET /v1/items/{identifier}` — the visible record for one Archive identifier.
+- `GET /v1/infohash/{hex}` — the visible records with that 40-hex-digit v1 infohash.
+- `GET /v1/search` — title search. Parameters are `q`, `limit` (default 25, maximum 100), `offset`, and `type` (a mediatype, or `unclassified`). A single token that is an identifier, or 40 hex digits, is looked up directly.
+- `GET /v1/catalog` — an unsigned JSON summary of the manifest in service: sequence, id, publisher key, chunk size, and segments.
+- `GET /chunks/{root}` — one content-addressed chunk of the catalogue.
+
+Torznab is `GET /api`. `t=caps` returns capabilities. `t=search`, `tvsearch`, `movie`, `music`, and `book` search on `q` and return a magnet per hit. The handler does not read an API key. `t=audio` is listed in the caps document and is not accepted.
+
+The catalogue is also a torrent:
+
+- `GET /index.torrent`
+- `GET /index.magnet`
+- `GET /webseed/{name}/{path}` — webseed for that torrent, read from the same packs the API uses.
+
+`GET /manifest` is the signed catalogue, the exact bytes the server adopted. `GET /healthz` returns status, sequence, manifest id, segment count, and chunk count.
+
+### Planned / not yet public
+
+- A BitTorrent tracker in this process (HTTP announce and scrape, and UDP). It is being taken off the public site. It is not how items are downloaded.
+- A mesh in which readers trade catalogue chunks with each other.
+
+## How to verify the catalogue
+
+The publisher's Ed25519 public key (64 hex digits):
+
+```
+e762acb0882b36489dc43856061643c67b137291eb8edc381fc6ff860f146772
 ```
 
-To recreate this project with the same configuration:
+That is the key the public API reported as `publisher` on 2026-12-08. Treat the copy in this file as the one you trust. A key read back from the same host is not a check on that host.
 
-```sh
-# recreate this project
-bun x sv@1.7.1 create --template minimal --types ts --add prettier eslint vitest="usages:unit,component" playwright="demo:no" tailwindcss="plugins:typography,forms" enhanced-img devtools="plugins:rolldown,vite,vitest,oxc" sveltekit-adapter="adapter:static" mdsvex="plugins:anchors,code-blocks,external-links,figures,page-data,toc" storybook ai-tools="ide:claude-code+delivery:plugin+optInSkills:svelte-mcp-feedback" experimental="features:async,remoteFunctions,forkPreloads" --install bun .
+Fetch `GET /manifest`. The file is the magic `IXSM`, a canonical body, and a 64-byte signature. Verification is strict Ed25519 over the prefix `index-format/manifest/v1\0` followed by the body, using the key above. The public key inside the body must be that same key. A body that is not in the one canonical encoding fails. The server adopts a manifest only after this check, and `/manifest` serves those bytes with an ETag equal to the SHA-256 of the file.
+
+A chunk is accepted only when its length is the manifest's chunk size, its BEP 52 pieces root (a SHA-256 merkle tree over 16 KiB blocks) matches the manifest, and its SHA-1 matches the manifest. `GET /v1/catalog` is a JSON view for display. It is not the signed file.
+
+## How downloads work
+
+An item's files stay at the Internet Archive. This project does not seed them and does not host them. A catalogue record is the identifier, the v1 infohash (`btih`), the title, the size, the mediatype, and the collections.
+
+The website's magnet names the Archive's trackers `http://bt1.archive.org:6969/announce` and `http://bt2.archive.org:6969/announce`, the webseed `https://archive.org/download/`, and the item's own torrent file as `xs`. That file is the Archive's, at `https://archive.org/download/<identifier>/<identifier>_archive.torrent`. The torrent for the item `radio` announces those two trackers and lists Archive webseeds, including `https://archive.org/download/`.
+
+## Repository layout
+
+- `crates/index-format` — the catalogue format: bounded segments, piece-aligned chunks, and an Ed25519-signed manifest. The default build does no filesystem, network, or threading, so it can compile for `wasm32`.
+- `crates/index-server` — the one binary: the JSON API, Torznab, and the catalogue torrent.
+- `crates/index-crawler` — scrapes the Archive (`full`, `refresh`, `rollup`) and publishes into a data directory.
+- `crates/index-load` — an open-loop load test against `index-server`.
+- `crates/mesh-core` — the sans-IO protocol for trading verified catalogue chunks.
+- `crates/mesh-transport` — WebRTC and QUIC for that protocol, plus a signalling hub. Native WebRTC and QUIC sit behind the `native-peer` feature. The server build does not link them.
+- `src/` — the SvelteKit website.
+
+## Build and run
+
+The Rust toolchain is pinned in `rust-toolchain.toml`: channel 1.95.0, with the `wasm32-unknown-unknown` target.
+
+```bash
+cargo build -p index-server
+cargo test -p index-format
+cargo test -p index-server
+cargo test -p index-crawler
+cargo test -p index-load
+cargo test -p mesh-core
+cargo test -p mesh-transport
 ```
 
-## Adding features
+The website uses bun.
 
-Add features to your project with `sv add`:
-
-```sh
-npx sv add
+```bash
+bun install
+bun run dev
+bun run dev:all
+bun run check
+bun run test:unit -- --run
 ```
 
-For example, to add Tailwind CSS:
+`bun run dev` serves the site on port 5174. In development the site calls `/catalog`, which Vite proxies to `CATALOG_UPSTREAM`, or to `http://127.0.0.1:8787` when that variable is unset. `bun run dev:all` builds `index-server` in release, writes a synthetic catalogue under `.dev/catalog` on the first run, serves it on `127.0.0.1:8787`, and starts the site. To browse against the public API: `CATALOG_UPSTREAM=https://catalog.worldtree.network bun run dev`.
 
-```sh
-npx sv add tailwindcss
+A local catalogue, without the website:
+
+```bash
+cargo build -p index-server
+./target/debug/index-server fixture --out /tmp/wt-catalog
+./target/debug/index-server serve --data /tmp/wt-catalog --publisher-key <key printed by fixture> --http 127.0.0.1:8080
 ```
 
-## Developing
+`fixture` writes a synthetic signed data directory and prints its public key. It refuses a directory that already holds a manifest. `serve` will not start unless `--publisher-key` is the key that signed that directory.
 
-Once you've created a project and installed dependencies with `npm install` (or `pnpm install` or `yarn`), start a development server:
+## Status
 
-```sh
-npm run dev
+Checked against the public API on 2026-12-08: `/healthz`, `/v1/catalog`, `/v1/items/radio`, `/v1/search`, `/api?t=caps`, `/manifest` (file magic `IXSM`), `/index.torrent`, and `/index.magnet` all answered. `/v1/search?q=beethoven` came back with no rows and `truncated` set to `budget`, which is the server refusing to read past its pack budget. The format, the server, the crawler, and the load tool are what the crate tests below cover.
 
-# or start the server and open the app in a new browser tab
-npm run dev -- --open
-```
+Not in service:
 
-## Building
+- Mesh between readers. `mesh-core` and `mesh-transport` are in the tree and have specs. The website does not offer a mesh.
+- Mirror mode for a home server. Nothing in this repository copies the public catalogue and re-serves it.
+- Iroh as a mesh transport. It was compared with QUIC in `docs/spikes/iroh-vs-quic/`. The transports in the tree are WebRTC and QUIC.
 
-To create a production version of your app:
+The binary can still open a tracker socket and a mesh signalling route. Those are the two entries under "Planned / not yet public".
 
-```sh
-npm run build
-```
+## Pointers
 
-You can preview the production build with `npm run preview`.
+- [ARCHITECTURE.md](ARCHITECTURE.md) — why the system is shaped this way.
+- [openspec/specs/](openspec/specs/) — the behaviour that is in force.
+- [docs/LEARNINGS.md](docs/LEARNINGS.md) — dated notes from building it.
+- [deploy/catalog/README.md](deploy/catalog/README.md) — how the public API is deployed.
+- [LICENSE](LICENSE) — MIT.
