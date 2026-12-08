@@ -7,7 +7,7 @@ mod common;
 use common::*;
 use index_format::{Entry, Record};
 use index_server::testing::{synthetic_records, test_key, Fixture};
-use index_server::torznab::{rfc2822, NS_TORZNAB};
+use index_server::torznab::{pct, rfc2822, NS_TORZNAB};
 use index_server::{start, Config, RunningServer};
 use roxmltree::{Document, Node};
 
@@ -299,12 +299,10 @@ async fn title_query_returns_magnets() {
     assert_eq!((fd.offset, fd.total, fd.items.len()), (0, 1, 1));
     let it = &fd.items[0];
     let hash = "01".repeat(20);
+    let torrent = "https://archive.org/download/gd77/gd77_archive.torrent";
     assert_eq!(it.title, "Grateful Dead Live 1977");
-    assert_eq!(
-        it.link,
-        format!("magnet:?xt=urn:btih:{hash}&dn=Grateful%20Dead%20Live%201977")
-    );
-    assert_eq!(it.enclosure_url, it.link);
+    assert_eq!(it.link, torrent);
+    assert_eq!(it.enclosure_url, torrent);
     assert_eq!(it.enclosure_type, "application/x-bittorrent");
     assert_eq!(it.guid, "https://archive.org/details/gd77");
     assert_eq!(it.pub_date, rfc2822(f.manifest.created_unix));
@@ -318,7 +316,13 @@ async fn title_query_returns_magnets() {
             .unwrap()
     };
     assert_eq!(get_attr("infohash"), hash);
-    assert_eq!(get_attr("magneturl"), it.link);
+    assert_eq!(
+        get_attr("magneturl"),
+        format!(
+            "magnet:?xt=urn:btih:{hash}&dn=Grateful%20Dead%20Live%201977&tr=http%3A%2F%2Fbt1.archive.org%3A6969%2Fannounce&tr=http%3A%2F%2Fbt2.archive.org%3A6969%2Fannounce&ws=https%3A%2F%2Farchive.org%2Fdownload%2F&xs={}",
+            pct(torrent)
+        )
+    );
     assert_eq!(get_attr("size"), "1001");
     assert_eq!(get_attr("category"), "3000");
 
@@ -355,12 +359,64 @@ async fn trackers_hostile_titles_and_empty_titles() {
     let fd = feed(&get(&s, "t=search&q=jerry").await.1);
     let it = &fd.items[0];
     assert_eq!(it.title, "Tom & Jerry <\"'> live");
-    assert!(it.link.ends_with(
-        "&tr=udp%3A%2F%2Ftracker.example%3A6969%2Fannounce&tr=http%3A%2F%2Ft.example%2Fa%3Fb%3Dc%26d"
-    ), "{}", it.link);
+    assert_eq!(
+        it.link,
+        "https://archive.org/download/hostile/hostile_archive.torrent"
+    );
+    let mag = it
+        .attrs
+        .iter()
+        .find(|(n, _)| n == "magneturl")
+        .map(|(_, v)| v.clone())
+        .unwrap();
+    assert!(
+        mag.contains(
+            "&tr=http%3A%2F%2Fbt1.archive.org%3A6969%2Fannounce&tr=http%3A%2F%2Fbt2.archive.org%3A6969%2Fannounce&tr=udp%3A%2F%2Ftracker.example%3A6969%2Fannounce&tr=http%3A%2F%2Ft.example%2Fa%3Fb%3Dc%26d&ws="
+        ),
+        "{mag}"
+    );
     // An item with an empty title is shown by identifier.
     let s2 = serve_with(&f, |_| {}).await;
     drop(s2);
+    s.shutdown().await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn cleared_flags_keep_the_torrent_link_and_encode_the_identifier() {
+    let d = tempfile::tempdir().unwrap();
+    let id = "a b&c";
+    let f = Fixture::create(
+        d.path(),
+        test_key(9),
+        CS,
+        1000,
+        live(vec![rec(id, 9, "Encoded Name", "texts", &["x"])]),
+    )
+    .unwrap();
+    let s = serve_with(&f, |c| {
+        c.torznab.archive_trackers.clear();
+        c.torznab.webseed.clear();
+        c.tracker.announce_urls = vec!["udp://ours.example/announce".into()];
+    })
+    .await;
+    let fd = feed(&get(&s, "t=search&q=encoded").await.1);
+    assert_eq!(fd.items.len(), 1);
+    let it = &fd.items[0];
+    let url = "https://archive.org/download/a%20b%26c/a%20b%26c_archive.torrent";
+    assert_eq!(it.link, url);
+    assert_eq!(it.enclosure_url, url);
+    assert_eq!(it.enclosure_type, "application/x-bittorrent");
+    let mag = it
+        .attrs
+        .iter()
+        .find(|(n, _)| n == "magneturl")
+        .map(|(_, v)| v.clone())
+        .unwrap();
+    assert!(!mag.contains("tr="), "{mag}");
+    assert!(!mag.contains("ws="), "{mag}");
+    assert!(!mag.contains("ours.example"), "{mag}");
+    assert!(mag.contains(&format!("&xs={}", pct(url))), "{mag}");
+    assert!(mag.contains("a%2520b%2526c"), "{mag}");
     s.shutdown().await.unwrap();
 }
 

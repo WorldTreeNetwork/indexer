@@ -1490,8 +1490,16 @@ async fn magnets_prefer_torznab_and_logs_omit_peer_ips() {
         .await
         .unwrap();
     assert!(
-        feed.contains("tr=udp%3A%2F%2Ftracker.example%3A6969%2Fannounce"),
+        feed.contains("tr=http%3A%2F%2Fbt1.archive.org%3A6969%2Fannounce"),
         "{feed}"
+    );
+    assert!(
+        feed.contains("tr=http%3A%2F%2Fbt2.archive.org%3A6969%2Fannounce"),
+        "{feed}"
+    );
+    assert!(
+        !feed.contains("tracker.example"),
+        "announce URL was copied onto an item magnet: {feed}"
     );
     server.shutdown().await.unwrap();
 
@@ -1509,6 +1517,10 @@ async fn magnets_prefer_torznab_and_logs_omit_peer_ips() {
         .await
         .unwrap();
     assert!(feed.contains("torznab.example"), "{feed}");
+    assert!(
+        feed.contains("tr=http%3A%2F%2Fbt1.archive.org%3A6969%2Fannounce"),
+        "{feed}"
+    );
     assert!(!feed.contains("tracker.example"), "{feed}");
     server.shutdown().await.unwrap();
 
@@ -1521,7 +1533,14 @@ async fn magnets_prefer_torznab_and_logs_omit_peer_ips() {
         .text()
         .await
         .unwrap();
-    assert!(!feed.contains("tr="), "{feed}");
+    assert!(
+        feed.contains("tr=http%3A%2F%2Fbt1.archive.org%3A6969%2Fannounce"),
+        "{feed}"
+    );
+    assert!(
+        feed.contains("tr=http%3A%2F%2Fbt2.archive.org%3A6969%2Fannounce"),
+        "{feed}"
+    );
     server.shutdown().await.unwrap();
 }
 

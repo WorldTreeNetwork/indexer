@@ -1,0 +1,78 @@
+{
+  "schema_version": "1.0",
+  "id": "pkt-update-torznab-archive-links-advise",
+  "node_id": "update-torznab-archive-links-advise",
+  "change_id": "update-torznab-archive-links",
+  "capability": "serve-torznab",
+  "role": "reader",
+  "surface": "packet-only",
+  "requester": {
+    "id": "agt-grok-builder-indexer-gtx",
+    "kind": "model",
+    "harness": "grok",
+    "signing": {
+      "mode": "stand-in",
+      "stand_in_id": "agt-grok-builder-indexer-gtx"
+    }
+  },
+  "assignee": {
+    "id": "fable-arch-review",
+    "kind": "model",
+    "harness": "claude",
+    "interface": "claude-fable-5-2",
+    "effort": "medium",
+    "signing": {
+      "mode": "stand-in",
+      "stand_in_id": "fable-arch-review"
+    }
+  },
+  "goal": "Advise change update-torznab-archive-links. Author family is grok. You are fable-arch-review, a fresh other-family reader. Write openspec/changes/update-torznab-archive-links/reviews/2026-12-08-advise.md and nothing else except owed boxes on tasks.md if you send the change back. Do not implement, fold, or flip the banner. A nit belongs in the body of an accept. A send-back whose boxes are all wording, pointers, fixture names, or examples is a failed review. A send-back has to name a rule, a gate order, a durability claim, or a threat that changed. First banner lines after the title must be > **ADVISE:** accept or > **ADVISE:** send-back, then > **READER:** fable-arch-review, then > **SPAWN:** the directory that contains the packet file named in the prompt header. Blind pass first: read the Why in openspec/changes/update-torznab-archive-links/proposal.md (not design.md, not tasks.md), the living specs openspec/specs/serve-torznab/spec.md and openspec/specs/serve-tracker/spec.md, and the cited code. Write a 10-line take (what you would pin, refuse, one tradeoff) before you open design.md or tasks.md. Then compare and steelman. Cite file:line for code claims. The pinned parser is Prowlarr TorznabRssParser at 2d6c818, described in openspec/changes/archive/2026-12-02-add-serve-torznab/design.md. Cited code: crates/index-server/src/torznab.rs magnet around line 231, feed_xml around line 337, announce fallback around line 592; crates/index-server/src/http.rs RecordJson around line 35. LEARNINGS: tests that expect ranked search off must set cfg.search.enabled = false (docs/LEARNINGS.md, 2026-12-08). No LEARNINGS line names this change id.",
+  "anchors": [
+    {
+      "symbol": "openspec/changes/update-torznab-archive-links/proposal.md",
+      "invariant": "Why, scope, and the parser-shape claim"
+    },
+    {
+      "symbol": "openspec/specs/serve-torznab/spec.md",
+      "invariant": "living Title search with magnet results"
+    },
+    {
+      "symbol": "openspec/specs/serve-tracker/spec.md",
+      "invariant": "living Torznab magnets name this tracker when asked"
+    },
+    {
+      "symbol": "crates/index-server/src/torznab.rs:231",
+      "invariant": "magnet is infohash, dn, and configured tr only"
+    },
+    {
+      "symbol": "crates/index-server/src/torznab.rs:592",
+      "invariant": "empty Torznab trackers copy tracker announce URLs"
+    }
+  ],
+  "acceptance": {
+    "kind": "review",
+    "command": "review file exists with ADVISE and READER lines"
+  },
+  "out_of_scope": [
+    {
+      "item": "product code, deploy, site, tracker module",
+      "tracked_as": "indexer-gtx act, after accept"
+    }
+  ],
+  "constraints": {
+    "permission": "write",
+    "paths": [
+      "openspec/changes/update-torznab-archive-links/reviews",
+      "openspec/changes/update-torznab-archive-links/tasks.md"
+    ],
+    "do_not": [
+      "implement product code",
+      "fold",
+      "flip the banner",
+      "push",
+      "edit crates or src"
+    ]
+  },
+  "load_class": "intention-critical",
+  "rigor": "architecture"
+}

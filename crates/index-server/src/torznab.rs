@@ -1,7 +1,7 @@
-//! Torznab API (`GET /api`): caps and title search with magnet results.
-//! Contract: `openspec/changes/add-serve-torznab/`; `q` searches answer from
-//! the published ranked title index when there is one
-//! (`openspec/specs/serve-torznab/spec.md`), else from the title scan.
+//! Torznab API (`GET /api`): caps and title search. Each item's download
+//! link is the Archive `.torrent`; the magnet is the `magneturl` attribute.
+//! Contract: `openspec/specs/serve-torznab/spec.md`. `q` searches answer from
+//! the published ranked title index when there is one, else from the title scan.
 
 use std::collections::HashMap;
 use std::fmt::Write as _;
@@ -30,11 +30,28 @@ pub const LIMIT_DEFAULT: usize = 50;
 /// Upper clamp of `max_window`.
 pub const MAX_WINDOW_LIMIT: usize = 100_000;
 
+/// Default Archive announce URLs, in order.
+pub const ARCHIVE_TRACKER_BT1: &str = "http://bt1.archive.org:6969/announce";
+pub const ARCHIVE_TRACKER_BT2: &str = "http://bt2.archive.org:6969/announce";
+
+/// Default webseed. A trailing slash is part of the value.
+pub const ARCHIVE_WEBSEED: &str = "https://archive.org/download/";
+
+/// The two Archive trackers, bt1 then bt2.
+pub fn default_archive_trackers() -> Vec<String> {
+    vec![ARCHIVE_TRACKER_BT1.into(), ARCHIVE_TRACKER_BT2.into()]
+}
+
 /// Torznab settings, a field of [`crate::Config`].
 #[derive(Clone, Debug)]
 pub struct TorznabConfig {
-    /// Tracker announce URLs added to every magnet as `tr` (default none).
+    /// Archive announce URLs on every item magnet, in order.
+    /// Empty means no Archive `tr`.
+    pub archive_trackers: Vec<String>,
+    /// Extra announce URLs appended after [`Self::archive_trackers`].
     pub trackers: Vec<String>,
+    /// Webseed (`ws`). Empty omits it. Not rewritten.
+    pub webseed: String,
     /// Cap on `offset + limit`, and the scan size of a category-filtered search.
     /// Clamped to `1..=MAX_WINDOW_LIMIT` when the runtime is built.
     pub max_window: usize,
@@ -52,7 +69,9 @@ impl Default for TorznabConfig {
             .map(|n| n.get())
             .unwrap_or(4);
         TorznabConfig {
+            archive_trackers: default_archive_trackers(),
             trackers: Vec::new(),
+            webseed: ARCHIVE_WEBSEED.into(),
             max_window: 1000,
             search_budget_chunks: 128,
             max_concurrent_searches: par,
@@ -64,9 +83,24 @@ impl Default for TorznabConfig {
 /// CLI flags, flattened into `cli::ServeArgs`.
 #[derive(clap::Args, Debug, Clone)]
 pub struct TorznabArgs {
-    /// Tracker URL added to Torznab magnets (repeatable).
+    /// Archive announce URL on item magnets (repeatable).
+    /// Replaces the defaults (bt1 then bt2 at archive.org:6969).
+    /// Empty values are dropped, so one empty value clears the list.
+    #[arg(
+        long = "torznab-archive-tracker",
+        num_args = 1,
+        action = clap::ArgAction::Append
+    )]
+    pub archive_trackers: Option<Vec<String>>,
+    /// Extra tracker URL appended after the Archive list (repeatable).
     #[arg(long = "torznab-tracker")]
     pub trackers: Vec<String>,
+    /// Webseed (`ws`) on item magnets.
+    /// Default is the Archive download prefix, with a trailing slash.
+    /// An empty value omits `ws`. Any other value is used as given,
+    /// including one without a trailing slash.
+    #[arg(long = "torznab-webseed", default_value = ARCHIVE_WEBSEED)]
+    pub webseed: String,
     #[arg(long, default_value_t = TorznabConfig::default().max_window)]
     pub torznab_max_window: usize,
     #[arg(long, default_value_t = TorznabConfig::default().search_budget_chunks)]
@@ -87,7 +121,12 @@ impl TorznabArgs {
             .map(|n| usize::try_from(n).unwrap_or(usize::MAX))
             .unwrap_or(d.max_concurrent_searches);
         TorznabConfig {
-            trackers: self.trackers.clone(),
+            archive_trackers: match &self.archive_trackers {
+                None => default_archive_trackers(),
+                Some(v) => trimmed_nonempty(v),
+            },
+            trackers: trimmed_nonempty(&self.trackers),
+            webseed: self.webseed.trim().to_string(),
             max_window: self.torznab_max_window,
             search_budget_chunks: self.torznab_search_budget_chunks,
             max_concurrent_searches: conc,
@@ -228,16 +267,37 @@ pub fn pct(s: &str) -> String {
     o
 }
 
-pub fn magnet(r: &Record, trackers: &[String]) -> String {
+fn trimmed_nonempty(urls: &[String]) -> Vec<String> {
+    urls.iter()
+        .map(|s| s.trim())
+        .filter(|s| !s.is_empty())
+        .map(|s| s.to_string())
+        .collect()
+}
+
+/// `https://archive.org/download/<id>/<id>_archive.torrent`, identifier percent-encoded.
+pub fn archive_torrent_url(identifier: &str) -> String {
+    let id = pct(identifier);
+    format!("https://archive.org/download/{id}/{id}_archive.torrent")
+}
+
+/// Item magnet: `xt`, `dn`, Archive `tr`, extra `tr`, `ws` when set, `xs`.
+pub fn magnet(r: &Record, cfg: &TorznabConfig) -> String {
     let mut m = format!(
         "magnet:?xt=urn:btih:{}&dn={}",
         hex(&r.infohash),
         pct(display_title(r))
     );
-    for t in trackers {
+    for t in cfg.archive_trackers.iter().chain(cfg.trackers.iter()) {
         m.push_str("&tr=");
         m.push_str(&pct(t));
     }
+    if !cfg.webseed.is_empty() {
+        m.push_str("&ws=");
+        m.push_str(&pct(&cfg.webseed));
+    }
+    m.push_str("&xs=");
+    m.push_str(&pct(&archive_torrent_url(&r.identifier)));
     m
 }
 
@@ -339,7 +399,7 @@ pub fn feed_xml(
     offset: usize,
     total: usize,
     pub_date: &str,
-    trackers: &[String],
+    cfg: &TorznabConfig,
 ) -> String {
     let mut s = format!(
         "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<rss version=\"2.0\" xmlns:atom=\"http://www.w3.org/2005/Atom\" xmlns:torznab=\"{NS_TORZNAB}\">\n<channel>\n  <title>index-server</title>\n  <link>https://archive.org/</link>\n  <description>Internet Archive torrent index. pubDate is the index snapshot time, not the item upload date; seeders and peers are unknown and omitted.</description>\n  <torznab:response offset=\"{offset}\" total=\"{total}\"/>\n"
@@ -351,11 +411,12 @@ pub fn feed_xml(
             "https://archive.org/details/{}",
             xml_escape(&pct(&r.identifier))
         );
-        let mag = xml_escape(&magnet(r, trackers));
+        let torrent = xml_escape(&archive_torrent_url(&r.identifier));
+        let mag = xml_escape(&magnet(r, cfg));
         let cats = categories(r);
         let _ = write!(
             s,
-            "  <item>\n    <title>{title}</title>\n    <guid isPermaLink=\"true\">{page}</guid>\n    <comments>{page}</comments>\n    <link>{mag}</link>\n    <pubDate>{pub_date}</pubDate>\n    <size>{size}</size>\n    <description>Internet Archive item {id}; mediatype {mt}; collections {cols}</description>\n",
+            "  <item>\n    <title>{title}</title>\n    <guid isPermaLink=\"true\">{page}</guid>\n    <comments>{page}</comments>\n    <link>{torrent}</link>\n    <pubDate>{pub_date}</pubDate>\n    <size>{size}</size>\n    <description>Internet Archive item {id}; mediatype {mt}; collections {cols}</description>\n",
             size = r.size,
             mt = xml_escape(&r.mediatype),
             cols = xml_escape(&r.collections.join(",")),
@@ -365,7 +426,7 @@ pub fn feed_xml(
         }
         let _ = writeln!(
             s,
-            "    <enclosure url=\"{mag}\" length=\"{}\" type=\"application/x-bittorrent\"/>",
+            "    <enclosure url=\"{torrent}\" length=\"{}\" type=\"application/x-bittorrent\"/>",
             r.size
         );
         for c in &cats {
@@ -589,17 +650,11 @@ async fn search(st: AppState, p: HashMap<String, String>) -> Response {
     let ed = st.edition();
     let snap = ed.snapshot.clone();
     let pub_date = rfc2822(snap.manifest().created_unix);
-    // Non-empty Torznab trackers win. Otherwise the tracker announce URLs.
-    // Neither list is invented from the bind address.
-    let trackers = {
-        let explicit = st.torznab().cfg.trackers.clone();
-        if explicit.is_empty() {
-            st.tracker().cfg.announce_urls.clone()
-        } else {
-            explicit
-        }
-    };
-    let empty = |total: usize| xml(feed_xml(&[], offset, total, &pub_date, &trackers), RSS);
+    // Item magnets use the Torznab lists only. Announce URLs stay on the
+    // catalogue torrent; they are not copied here, and none is invented
+    // from the bind address.
+    let cfg = st.torznab().cfg.clone();
+    let empty = |total: usize| xml(feed_xml(&[], offset, total, &pub_date, &cfg), RSS);
     if tokens == 0 {
         return empty(0);
     }
@@ -614,7 +669,7 @@ async fn search(st: AppState, p: HashMap<String, String>) -> Response {
         return match exec::execute(&st, snap, reader, req).await {
             Outcome::Page { hits, records } => {
                 let total = usize::try_from(hits.total).unwrap_or(usize::MAX);
-                let r = xml(feed_xml(&records, offset, total, &pub_date, &trackers), RSS);
+                let r = xml(feed_xml(&records, offset, total, &pub_date, &cfg), RSS);
                 if hits.too_deep {
                     truncated(r, "depth")
                 } else {
@@ -668,7 +723,7 @@ async fn search(st: AppState, p: HashMap<String, String>) -> Response {
     } else {
         &[][..]
     };
-    let r = xml(feed_xml(page, offset, total, &pub_date, &trackers), RSS);
+    let r = xml(feed_xml(page, offset, total, &pub_date, &cfg), RSS);
     if complete {
         r
     } else {
@@ -736,7 +791,9 @@ mod config_tests {
         assert_eq!(rt.cfg.max_window, MAX_WINDOW_LIMIT);
         assert_eq!(rt.cfg.max_concurrent_searches, 1);
         let args = TorznabArgs {
+            archive_trackers: None,
             trackers: vec![],
+            webseed: ARCHIVE_WEBSEED.into(),
             torznab_max_window: 0,
             torznab_search_budget_chunks: 1,
             torznab_max_concurrent_searches: Some(u64::MAX),
@@ -745,5 +802,157 @@ mod config_tests {
         let c = args.to_config();
         assert_eq!(c.max_queued_searches, usize::MAX);
         assert_eq!(Runtime::new(c).cfg.max_window, 1);
+    }
+}
+
+#[cfg(test)]
+mod link_tests {
+    use super::*;
+    use clap::Parser;
+
+    fn rec(id: &str) -> Record {
+        Record {
+            identifier: id.into(),
+            infohash: [0xab; 20],
+            title: "Title".into(),
+            size: 9,
+            mediatype: "texts".into(),
+            collections: vec![],
+        }
+    }
+
+    #[test]
+    fn default_magnet_order_and_torrent_url() {
+        let url = archive_torrent_url("gd77");
+        assert_eq!(
+            url,
+            "https://archive.org/download/gd77/gd77_archive.torrent"
+        );
+        let m = magnet(&rec("gd77"), &TorznabConfig::default());
+        assert_eq!(
+            m,
+            format!(
+                "magnet:?xt=urn:btih:{}&dn=Title&tr={}&tr={}&ws={}&xs={}",
+                "ab".repeat(20),
+                pct(ARCHIVE_TRACKER_BT1),
+                pct(ARCHIVE_TRACKER_BT2),
+                pct(ARCHIVE_WEBSEED),
+                pct(&url),
+            )
+        );
+    }
+
+    #[test]
+    fn extra_trackers_follow_archive_and_clear_drops_tr_and_ws() {
+        let cfg = TorznabConfig {
+            trackers: vec!["udp://t.example/a?b=c&d".into()],
+            ..TorznabConfig::default()
+        };
+        let m = magnet(&rec("gd77"), &cfg);
+        let archive = format!(
+            "&tr={}&tr={}",
+            pct(ARCHIVE_TRACKER_BT1),
+            pct(ARCHIVE_TRACKER_BT2)
+        );
+        let extra = format!("&tr={}", pct("udp://t.example/a?b=c&d"));
+        let pos_archive = m.find(&archive).expect(&m);
+        let pos_extra = m.find(&extra).expect(&m);
+        assert!(pos_extra > pos_archive, "{m}");
+        assert!(m.find("&ws=").expect(&m) > pos_extra, "{m}");
+
+        let cleared = TorznabConfig {
+            archive_trackers: Vec::new(),
+            trackers: Vec::new(),
+            webseed: String::new(),
+            ..TorznabConfig::default()
+        };
+        let m = magnet(&rec("gd77"), &cleared);
+        assert!(!m.contains("&tr="), "{m}");
+        assert!(!m.contains("&ws="), "{m}");
+        assert!(m.contains("&xs="), "{m}");
+        assert!(m.starts_with("magnet:?xt=urn:btih:"), "{m}");
+    }
+
+    #[test]
+    fn identifier_is_encoded_twice_in_xs() {
+        let id = "a b&c";
+        let url = archive_torrent_url(id);
+        assert_eq!(
+            url,
+            "https://archive.org/download/a%20b%26c/a%20b%26c_archive.torrent"
+        );
+        // `.` and `..` are unreserved, so they stay and a URL parser may normalise them.
+        assert_eq!(
+            archive_torrent_url(".."),
+            "https://archive.org/download/../.._archive.torrent"
+        );
+        let m = magnet(&rec(id), &TorznabConfig::default());
+        assert!(m.contains(&format!("&xs={}", pct(&url))), "{m}");
+        assert!(m.contains("a%2520b%2526c"), "{m}");
+        let xml = feed_xml(
+            &[rec(id)],
+            0,
+            1,
+            "Thu, 01 Jan 1970 00:00:00 GMT",
+            &TorznabConfig::default(),
+        );
+        assert!(xml.contains(&format!("<link>{url}</link>")), "{xml}");
+        assert!(xml.contains(&format!("enclosure url=\"{url}\"")), "{xml}");
+        assert!(xml.contains("&amp;xs="), "{xml}");
+    }
+
+    #[test]
+    fn flags_replace_or_empty() {
+        #[derive(Parser)]
+        struct Probe {
+            #[command(flatten)]
+            t: TorznabArgs,
+        }
+        let defaults = Probe::try_parse_from(["p"]).unwrap().t.to_config();
+        assert_eq!(defaults.archive_trackers, default_archive_trackers());
+        assert_eq!(defaults.webseed, ARCHIVE_WEBSEED);
+        assert!(defaults.trackers.is_empty());
+
+        let cleared = Probe::try_parse_from([
+            "p",
+            "--torznab-archive-tracker",
+            "",
+            "--torznab-webseed",
+            "  ",
+        ])
+        .unwrap()
+        .t
+        .to_config();
+        assert!(cleared.archive_trackers.is_empty());
+        assert!(cleared.webseed.is_empty());
+
+        let replaced = Probe::try_parse_from([
+            "p",
+            "--torznab-archive-tracker",
+            "http://a.example/announce",
+            "--torznab-archive-tracker",
+            "  ",
+            "--torznab-archive-tracker",
+            "http://b.example/announce",
+            "--torznab-tracker",
+            "http://extra.example/announce",
+            "--torznab-webseed",
+            "https://mirror.example/d",
+        ])
+        .unwrap()
+        .t
+        .to_config();
+        assert_eq!(
+            replaced.archive_trackers,
+            vec![
+                "http://a.example/announce".to_string(),
+                "http://b.example/announce".to_string()
+            ]
+        );
+        assert_eq!(
+            replaced.trackers,
+            vec!["http://extra.example/announce".to_string()]
+        );
+        assert_eq!(replaced.webseed, "https://mirror.example/d");
     }
 }

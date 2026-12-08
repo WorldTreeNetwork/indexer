@@ -1,0 +1,83 @@
+{
+  "schema_version": "1.0",
+  "id": "pkt-indexer-gtx-act",
+  "node_id": "indexer-gtx",
+  "change_id": "update-torznab-archive-links",
+  "capability": "serve-torznab",
+  "role": "builder",
+  "requester": {
+    "id": "agt-grok-builder-indexer-gtx",
+    "kind": "model",
+    "harness": "grok",
+    "signing": {
+      "mode": "stand-in",
+      "stand_in_id": "agt-grok-builder-indexer-gtx"
+    }
+  },
+  "assignee": {
+    "id": "agt-grok-builder-indexer-gtx",
+    "kind": "model",
+    "harness": "grok",
+    "signing": {
+      "mode": "stand-in",
+      "stand_in_id": "agt-grok-builder-indexer-gtx"
+    }
+  },
+  "goal": "Implement accepted change update-torznab-archive-links: Torznab item link and enclosure are the Archive .torrent URL; magneturl carries xt, dn, Archive trackers, extra trackers, ws and xs. Archive trackers and webseed are defaults with flags to replace or empty them. --torznab-tracker appends. Item magnets do not copy tracker announce URLs. Tests are cargo test -p index-server and clippy -p index-server.",
+  "anchors": [
+    {
+      "symbol": "openspec/changes/update-torznab-archive-links/proposal.md",
+      "invariant": "Why and scope"
+    },
+    {
+      "symbol": "openspec/changes/update-torznab-archive-links/specs/serve-torznab/spec.md",
+      "invariant": "MODIFIED title search item shape"
+    },
+    {
+      "symbol": "openspec/changes/update-torznab-archive-links/specs/serve-tracker/spec.md",
+      "invariant": "announce URLs are not copied onto item magnets"
+    },
+    {
+      "symbol": "openspec/changes/update-torznab-archive-links/reviews/2026-12-08-advise.md",
+      "invariant": "accept by fable-arch-review"
+    },
+    {
+      "symbol": "crates/index-server/src/torznab.rs",
+      "invariant": "magnet, enclosure, and tracker flags"
+    }
+  ],
+  "acceptance": {
+    "kind": "command",
+    "command": "cargo test -p index-server && cargo clippy -p index-server --all-targets -- -D warnings"
+  },
+  "out_of_scope": [
+    {
+      "item": "site download buttons",
+      "tracked_as": "indexer-1u3"
+    },
+    {
+      "item": "deploy unit files and the tracker module",
+      "tracked_as": "none"
+    }
+  ],
+  "constraints": {
+    "permission": "write",
+    "paths": [
+      "crates/index-server/src/torznab.rs",
+      "crates/index-server/tests/torznab.rs",
+      "crates/index-server/tests/tracker.rs",
+      "openspec/changes/update-torznab-archive-links",
+      "groups/indexer-gtx"
+    ],
+    "do_not": [
+      "push",
+      "fold",
+      "edit src",
+      "edit deploy",
+      "edit the tracker module",
+      "bump wasm-bindgen"
+    ]
+  },
+  "load_class": "intention-critical",
+  "rigor": "architecture"
+}
