@@ -22,13 +22,28 @@
 	args={{ query: { q: 'film', mediatype: 'movies', page: 12, perPage: 25 }, total: 2400 }}
 />
 
-<!-- The total is a lower bound: the index stopped counting. -->
+<!-- The total is a lower bound: the scan stopped counting. -->
 <Story
 	name="Lower-bound total"
 	args={{
 		query: { q: 'a', mediatype: 'all', page: 3, perPage: 100 },
 		total: 10000,
 		totalIsLowerBound: true
+	}}
+/>
+
+<!-- A ranked search with exact totals: only the first 10,000 can be paged through. -->
+<Story
+	name="Ranked depth"
+	args={{
+		query: { q: 'the', mediatype: 'all', page: 400, perPage: 25 },
+		total: 16000000,
+		depth: 10000
+	}}
+	play={async ({ canvas }) => {
+		await expect(canvas.getByText(/of 16,000,000/)).toBeVisible();
+		await expect(canvas.getByText('Next ›')).toHaveAttribute('aria-disabled', 'true');
+		await expect(canvas.getByText(/–10,000/)).toBeVisible();
 	}}
 />
 

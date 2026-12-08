@@ -25,3 +25,10 @@ export const ENDPOINTS = {
 export const TRACKERS = [ENDPOINTS.announceUdp, ENDPOINTS.announceHttp];
 
 export const ARCHIVE = 'https://archive.org';
+
+/**
+ * How many ranked matches a search can page through (the catalog's
+ * `--search-max-depth` default). Past it the catalog answers with exact
+ * totals and no records.
+ */
+export const RANKED_DEPTH = 10_000;

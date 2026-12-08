@@ -12,16 +12,19 @@
 	interface Props {
 		query: SearchQuery;
 		total: number;
-		/** The total is a lower bound (Torznab cut the scan at its window). */
+		/** The total is a lower bound (the scan was cut at its window). */
 		totalIsLowerBound?: boolean;
+		/** Only this many matches can be paged through (the ranked depth); the total stays exact. */
+		depth?: number;
 	}
 
-	let { query, total, totalIsLowerBound = false }: Props = $props();
+	let { query, total, totalIsLowerBound = false, depth }: Props = $props();
 
-	const pages = $derived(Math.max(1, Math.ceil(total / query.perPage)));
+	const reachable = $derived(depth === undefined ? total : Math.min(total, depth));
+	const pages = $derived(Math.max(1, Math.ceil(reachable / query.perPage)));
 	const page = $derived(Math.min(query.page, pages));
 	const first = $derived(total === 0 ? 0 : (page - 1) * query.perPage + 1);
-	const last = $derived(Math.min(page * query.perPage, total));
+	const last = $derived(Math.min(page * query.perPage, reachable));
 
 	/** 1 … 4 5 [6] 7 8 … 20 */
 	const numbers = $derived.by(() => {
@@ -96,6 +99,7 @@
 				value={query.mediatype === '' ? 'unclassified' : query.mediatype}
 			/>
 		{/if}
+		{#if query.sort === 'identifier'}<input type="hidden" name="sort" value="identifier" />{/if}
 		<label for="per-page">Per page</label>
 		<select
 			id="per-page"

@@ -38,14 +38,25 @@ interface SearchJson {
 	limit: number;
 	counts: Record<string, number>;
 	exact: 'infohash' | 'identifier' | null;
-	truncated: 'window' | 'budget' | 'busy' | null;
+	truncated: 'window' | 'budget' | 'busy' | 'depth' | null;
+	/** True when the title index answered; false for the scan and exact lookups. */
+	ranked?: boolean;
+	/** The manifest sequence the ranking reflects. */
+	search_sequence?: number | null;
 }
 
 export interface CatalogSearch extends SearchResult {
-	/** Matches per mediatype in the scanned window; key `all` is their sum. */
+	/** Matches per mediatype (exact when ranked, else within the scanned window); key `all` is their sum. */
 	counts: Record<string, number>;
-	/** Why the answer may be incomplete. */
-	truncated?: 'window' | 'budget' | 'busy';
+	/**
+	 * Why the answer may be incomplete: `window` (scan cut), `budget` or `busy`
+	 * (refused), `depth` (the page is past the ranked depth; totals are exact).
+	 */
+	truncated?: 'window' | 'budget' | 'busy' | 'depth';
+	/** Relevance order from the title index. False: catalogue order (scan or exact lookup). */
+	ranked: boolean;
+	/** The manifest sequence the index reflects. */
+	searchSequence?: number;
 }
 
 /** `GET /v1/search`, paged the way the site pages. */
@@ -69,7 +80,9 @@ export async function search(query: SearchQuery, f?: Fetch): Promise<CatalogSear
 		page: query.page,
 		perPage: query.perPage,
 		counts,
-		truncated: j.truncated ?? undefined
+		truncated: j.truncated ?? undefined,
+		ranked: j.ranked ?? false,
+		searchSequence: j.search_sequence ?? undefined
 	};
 }
 

@@ -1,12 +1,12 @@
 import { resolve } from '$app/paths';
 import type { ResolvedPathname } from '$app/types';
 import { mediatypeBySlug } from './mediatypes.ts';
-import type { Mediatype, SearchQuery } from './types.ts';
+import type { Mediatype, SearchQuery, SearchSort } from './types.ts';
 
 export const PER_PAGE_CHOICES = [10, 25, 50, 100] as const;
 export const DEFAULT_PER_PAGE = 25;
 
-/** Read a search from the URL: q, type, page, per. Bad values fall back to defaults. */
+/** Read a search from the URL: q, type, page, per, sort. Bad values fall back to defaults. */
 export function parseSearch(params: Pick<URLSearchParams, 'get'>): SearchQuery {
 	const type = params.get('type') ?? 'all';
 	const mediatype: Mediatype | 'all' =
@@ -17,7 +17,8 @@ export function parseSearch(params: Pick<URLSearchParams, 'get'>): SearchQuery {
 		q: params.get('q') ?? '',
 		mediatype,
 		page: Number.isFinite(page) && page > 0 ? page : 1,
-		perPage: (PER_PAGE_CHOICES as readonly number[]).includes(per) ? per : DEFAULT_PER_PAGE
+		perPage: (PER_PAGE_CHOICES as readonly number[]).includes(per) ? per : DEFAULT_PER_PAGE,
+		sort: (params.get('sort') as SearchSort | null) === 'identifier' ? 'identifier' : 'relevance'
 	};
 }
 
@@ -30,6 +31,7 @@ export function searchQueryString(query: Partial<SearchQuery>): string {
 	}
 	if (query.page && query.page > 1) p.set('page', String(query.page));
 	if (query.perPage && query.perPage !== DEFAULT_PER_PAGE) p.set('per', String(query.perPage));
+	if (query.sort === 'identifier') p.set('sort', 'identifier');
 	const s = p.toString();
 	return s ? `?${s}` : '';
 }

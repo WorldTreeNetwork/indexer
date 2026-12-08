@@ -4,10 +4,12 @@
 	import Pagination from '#lib/components/Pagination.svelte';
 	import ResultRow from '#lib/components/ResultRow.svelte';
 	import SearchBar from '#lib/components/SearchBar.svelte';
+	import SearchNotice from '#lib/components/SearchNotice.svelte';
+	import SortControl from '#lib/components/SortControl.svelte';
 	import { formatCount } from '#lib/indexer/format.ts';
 	import { MEDIATYPES, mediatypeInfo } from '#lib/indexer/mediatypes.ts';
 	import { search, type CatalogSearch } from '#lib/indexer/catalog.ts';
-	import { TRACKERS } from '#lib/indexer/config.ts';
+	import { RANKED_DEPTH, TRACKERS } from '#lib/indexer/config.ts';
 	import { parseSearch, searchHref } from '#lib/indexer/search-url.ts';
 	import type { Mediatype } from '#lib/indexer/types.ts';
 
@@ -18,13 +20,21 @@
 		totalIsLowerBound: false,
 		page: q.page,
 		perPage: q.perPage,
-		counts: {}
+		counts: {},
+		ranked: false
 	});
 
 	let result = $state<CatalogSearch>(empty(parseSearch(new URLSearchParams())));
 	let loading = $state(false);
 	let failure = $state<string | null>(null);
 	const counts = $derived(result.counts);
+	// Relevance is the catalogue's order. Identifier reorders the page in hand
+	// (the catalogue has no sort); a scan answer is already in identifier order.
+	const records = $derived(
+		query.sort === 'identifier' && result.ranked
+			? result.records.toSorted((a, b) => (a.identifier < b.identifier ? -1 : 1))
+			: result.records
+	);
 
 	// Ask the catalog whenever the URL's search changes; a newer search wins.
 	$effect(() => {
@@ -98,7 +108,7 @@
 	{@const active = query.mediatype === m.id}
 	{@const n = counts[m.id] ?? 0}
 	<a
-		href={searchHref({ q: query.q, mediatype: m.id, perPage: query.perPage })}
+		href={searchHref({ q: query.q, mediatype: m.id, perPage: query.perPage, sort: query.sort })}
 		aria-current={active ? 'true' : undefined}
 		class={[
 			'flex items-center gap-2',
@@ -163,6 +173,12 @@
 			</ul>
 		</nav>
 
+		{#if query.q && result.ranked && result.records.length > 0}
+			<div class="mt-3">
+				<SortControl {query} />
+			</div>
+		{/if}
+
 		<div class="mt-4">
 			{#if !query.q}
 				<div class="stone keyline flex flex-col items-center gap-4 px-6 py-14 text-center">
@@ -194,21 +210,11 @@
 					Searching the catalogue…
 				</p>
 			{:else}
-				{#if result.truncated === 'busy' || result.truncated === 'budget'}
-					<p class="mb-2 border-l-2 border-gilt-500 bg-gilt-300/20 px-4 py-2 text-sm text-ink-700">
-						{result.truncated === 'busy'
-							? 'The catalogue is busy. Try again in a moment.'
-							: 'This search reads too much of the catalogue at once. Add a word to narrow it.'}
-					</p>
-				{/if}
-				{#if result.exact}
-					<p class="mb-2 border-l-2 border-gilt-500 bg-gilt-300/20 px-4 py-2 text-sm text-ink-700">
-						{result.exact === 'infohash' ? 'Looked up by infohash.' : 'Exact identifier.'}
-						{result.total === 0 ? 'Nothing in the catalogue has it.' : ''}
-					</p>
-				{/if}
+				<SearchNotice {result} />
 
-				{#if result.records.length === 0}
+				{#if result.records.length === 0 && result.truncated === 'depth'}
+					<!-- Past the ranked depth: the notice above says so. -->
+				{:else if result.records.length === 0}
 					<div class="border-y border-stone-300 py-14 text-center">
 						<p class="font-serif text-xl text-ink-800">Nothing in the catalogue matches.</p>
 						<p class="mt-2 text-sm text-ink-500">
@@ -221,7 +227,7 @@
 									Search all media
 								</a>.
 							{:else}
-								Every word has to appear in the title. Try fewer words.
+								Every word has to appear in the title or identifier. Try fewer words.
 							{/if}
 						</p>
 					</div>
@@ -231,7 +237,7 @@
 						class={['transition-opacity', loading && 'opacity-50']}
 						aria-busy={loading}
 					>
-						{#each result.records as record, i (record.identifier)}
+						{#each records as record, i (record.identifier)}
 							<li>
 								<ResultRow
 									{record}
@@ -243,7 +249,12 @@
 					</ol>
 				{/if}
 				<div class="mt-8">
-					<Pagination {query} total={result.total} totalIsLowerBound={result.totalIsLowerBound} />
+					<Pagination
+						{query}
+						total={result.total}
+						totalIsLowerBound={result.totalIsLowerBound}
+						depth={result.ranked ? RANKED_DEPTH : undefined}
+					/>
 				</div>
 			{/if}
 		</div>
@@ -253,8 +264,16 @@
 				How search works
 			</summary>
 			<ul class="mt-3 max-w-prose list-disc space-y-1 pl-5 leading-relaxed">
-				<li>Every word you type must appear in the title. Fewer words find more.</li>
-				<li>Results are in catalogue order, by identifier.</li>
+				<li>
+					Every word you type must appear in the title or the identifier. Fewer words find more.
+				</li>
+				<li>
+					Results are ranked by relevance, best first, and the counts are exact. While the
+					catalogue's relevance index is starting they come in identifier order instead.
+				</li>
+				<li>
+					Sorting by identifier reorders the page you are on; the catalogue ranks only by relevance.
+				</li>
 				<li>Paste a 40-character infohash or an exact identifier to go straight to one item.</li>
 				<li>The catalogue answers searches; it does not yet list a whole hall at once.</li>
 			</ul>

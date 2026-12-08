@@ -62,11 +62,15 @@ export interface SearchQuery {
 	mediatype?: Mediatype | 'all';
 	page: number;
 	perPage: number;
+	/** `identifier` reorders the page on the client; the catalog only ranks by relevance. */
+	sort?: SearchSort;
 }
+
+export type SearchSort = 'relevance' | 'identifier';
 
 export interface SearchResult {
 	records: IndexRecord[];
-	/** Matches found. Torznab reports a lower bound when the scan was cut at its window. */
+	/** Matches found: exact when ranked; a lower bound when the scan was cut at its window. */
 	total: number;
 	totalIsLowerBound: boolean;
 	/** Set when the query was a 40-hex infohash or an exact identifier. */
