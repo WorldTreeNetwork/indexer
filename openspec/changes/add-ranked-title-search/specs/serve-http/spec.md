@@ -118,7 +118,16 @@ tombstone SHALL remove it; uncommitted updates from a superseded update
 SHALL be discarded before any other update is committed. After any other
 adoption, or when no usable index exists, the server SHALL build a new
 index from the newest visible entry of every identifier, committed once
-when complete, while the previous ready index keeps answering. A newly
+when complete, while the previous ready index keeps answering. Adopting a
+manifest that is an append of the one a rebuild is building (every segment
+of it still listed unchanged, every other segment at a higher seq) SHALL
+NOT abandon or restart that rebuild. Adopting any other newer manifest
+SHALL abandon the rebuild and start one for the newest manifest, except
+that after a rebuild has been abandoned this way no further rebuild SHALL
+be abandoned for a newer manifest until one has completed. A completed
+rebuild SHALL be published as reflecting the manifest it was built from,
+even when newer manifests have been adopted, and the server SHALL then
+bring the index to the newest manifest by the rules above. A newly
 ready index SHALL be warmed before it answers, and the index answering
 searches SHALL never move to an older sequence. A crash SHALL leave either
 a complete committed index state or none usable, never a partial one. With
@@ -144,6 +153,21 @@ directory.
 - GIVEN a ready index for sequence n
 - WHEN a manifest that drops a segment is adopted
 - THEN searches keep answering from the old index until the rebuild completes, then from the new one, and the old index is removed after its last reader ends
+
+#### Scenario: rebuild survives appends
+- GIVEN a first rebuild in progress for sequence n, with `/v1/search` answering by scan
+- WHEN appends are adopted as n+1 and n+2 before it completes
+- THEN that rebuild is not restarted, ranked search answers with `search_sequence` n when it completes, and the same index is then caught up in place to n+2 with no second rebuild
+
+#### Scenario: non-append abandons a rebuild
+- GIVEN a rebuild in progress for sequence n and none abandoned since the last completed one
+- WHEN a manifest that drops a segment of n is adopted
+- THEN the rebuild is abandoned, its files are removed and a rebuild for the new manifest starts
+
+#### Scenario: a second non-append does not abandon
+- GIVEN a rebuild started after one was abandoned for a newer manifest
+- WHEN another manifest that drops a segment of its manifest is adopted
+- THEN it completes and is published for its own manifest, and a rebuild for the newest manifest follows
 
 #### Scenario: restart during a non-append rebuild
 - GIVEN an old index answering while a rebuild runs after a manifest that dropped a segment

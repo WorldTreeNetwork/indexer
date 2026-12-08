@@ -128,11 +128,11 @@ production records, manifest sequence 2).
    - *Unusable or none:* full rebuild into a new `g-<n+1>` from a
      streaming newest-wins merge of the target snapshot's segments
      (identifier-sorted; newest seq wins; tombstones omitted). One
-     commit at the end. Superseded mid-rebuild: drop the writer, delete
-     the directory, start over for the newest snapshot (a rebuild is
-     never retargeted). An unpublished build is discarded by deleting its
-     directory directly; nothing else can hold it. On completion: reader,
-     warm, publish.
+     commit at the end. A rebuild is never retargeted. Whether a newer
+     snapshot abandons it is decision 12; abandoning means drop the
+     writer, delete the directory, start over for the newest snapshot. An
+     unpublished build is discarded by deleting its directory directly;
+     nothing else can hold it. On completion: reader, warm, publish.
    - *Generation ownership (R2-B):* each generation directory has exactly
      one `Arc<Generation>`, shared by its writer (and so its merge
      threads) and every `RankedReader` built from it, including
@@ -154,6 +154,40 @@ production records, manifest sequence 2).
     `--search-index-threads` (default 4), Tantivy's default log merge
     policy on, so physical segment count stays bounded after many
     appends.
+12. **Publishing cannot starve a rebuild (`indexer-7nd.5`).** A full
+    rebuild takes 12 to 15 minutes at 129M; a new edition can be adopted
+    every 60 s. While it adds documents, and once more before its commit,
+    a rebuild compares its target with the newest adopted snapshot:
+    - **append of the target** (decision 3's append-ancestor relation,
+      with the target as the held state): keep building;
+    - **anything else:** abandon and start over for the newest snapshot,
+      **unless** an earlier rebuild was already abandoned this way and
+      none has completed since; then keep building.
+    A completed rebuild commits and publishes its own target, even though
+    the served snapshot is newer (the publish gate of decision 7 allows
+    it; stale-membership rules apply). The next job then runs for the
+    newest snapshot: an append is caught up in place, anything else is a
+    new rebuild, which may again be abandoned once.
+    - The bound is one in-memory flag: set when a rebuild is abandoned for
+      a newer snapshot, cleared when a rebuild is published (a completed
+      rebuild is a published one). A failed job leaves it as it was. It is not persisted: a restart loses the
+      unfinished build anyway. Shutdown abandons any rebuild.
+    - The relation is evaluated at most once per newly seen manifest id,
+      not at every check: it hashes every segment descriptor.
+    - The pinned target keeps its packs mapped, and a published seq is
+      never rewritten, so a rebuild can read its target to the end after
+      later manifests have dropped those segments.
+    - Why appends never abandon: the result is exactly one catch-up behind.
+    - Why other manifests abandon at all: after a `full` crawl or a
+      rollup of segments the target holds, the finished index could only
+      be replaced by another full rebuild.
+    - Why only once: `index-crawler refresh` rolls the delta segments up
+      after every 8 (`--rollup-after`), which is not an append for any
+      target that holds one of them. At a short refresh cadence those
+      rollups alone would starve the build. With the bound, at most one
+      build is thrown away between two completed ones, so a needed
+      rebuild publishes within about two build times, whatever is
+      published (failures and restarts aside).
 
 ## One order, every path
 
@@ -171,7 +205,10 @@ directories when their readers drop**.
 | Startup, no or unusable generation | served at once | scan | ranked after rebuild |
 | Append reload | new edition at once | ranked from the old reader, stale membership (decision 7) | ranked, equal sequences |
 | Non-append reload | new edition at once | ranked from the old generation, stale membership | ranked from the new generation |
-| Job superseded | unchanged | unchanged | next job for the newest snapshot |
+| Catch-up superseded (non-append) | unchanged | unchanged | uncommitted work discarded, next job for the newest snapshot |
+| Rebuild, appends adopted | new edition at once | old reader (stale membership) or scan | publishes its target, then catches up in place |
+| Rebuild, non-append adopted, none abandoned since the last completed one | new edition at once | old reader or scan | abandoned, rebuild for the newest snapshot |
+| Rebuild, non-append adopted, one already abandoned | new edition at once | old reader or scan | publishes its target, then rebuilds for the newest snapshot |
 | Indexer error | unchanged | last published reader, or scan | retried at next adoption |
 | Crash or restart | — | scan until a reader is warm | newest update-eligible generation, else rebuild; others deleted |
 | Search off | served | scan | scan |
@@ -201,6 +238,15 @@ null unless `busy`, `budget` or `depth`.
   concurrent load the existing admission limits bound it.
 - A full rebuild at 129M needs about 15 minutes and about 12 GB extra
   disk on the measured hardware.
+- A rebuild that finishes after appends is published up to a build time
+  behind, until the catch-up commits. A rebuild that finishes after a
+  non-append (decision 12) is published knowing another rebuild follows;
+  if the server restarts in between, that index is not opened (decision
+  3) and search scans.
+- An in-place catch-up commits only once it has caught up with the newest
+  append (decision 9). It assumes deltas are applied faster than they
+  arrive; the spike applied 60k changes at 129M in under 10 s. This
+  amendment does not change that.
 
 ## Unverified hypotheses
 

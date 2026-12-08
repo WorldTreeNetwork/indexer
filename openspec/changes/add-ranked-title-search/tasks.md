@@ -25,3 +25,9 @@
 - [x] R2-A: Separate recovery/incremental-update eligibility from continued stale serving after non-append adoption; reconcile the ADDED use/discard rule with old-reader availability, define restart behavior, and test non-append serving plus restart during rebuild (reviews/2026-12-06-advise-r2.md).
 - [x] R2-B: Define shared generation ownership and explicit retirement before directory deletion; preserve the active committed generation on shutdown, wait for all reader/writer users before deleting retired generations, and test shutdown/restart, in-place reader replacement, and retirement with an in-flight request (reviews/2026-12-06-advise-r2.md).
 - [x] Tests for round 2: non-append adoption while the old reader serves, then restart during the rebuild (scan, old generation deleted); graceful shutdown and restart reuses the generation; two successive readers of one in-place generation keep the directory; a request holding the old reader across replacement completes before deletion
+
+## Rebuild starvation amendment (indexer-7nd.5)
+
+- [x] Fresh advise after preparation (grok-arch-review, reviews/2026-12-08-advise.md, decision 12)
+- [ ] Rebuild abandonment per design decision 12: appends never abandon, a non-append abandons at most once between completed rebuilds; relation evaluated once per newly seen manifest id
+- [ ] Tests: appends during a first rebuild (published for n, caught up in place, one rebuild, none abandoned), during the add loop and before commit; non-append abandons; a second non-append does not, then the newest is rebuilt; a rebuild after a completed one may be abandoned again

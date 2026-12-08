@@ -9,6 +9,17 @@ engine stays in `index-server`; no signed-format change; no enrichment,
 Postgres or Bun backend; no deploy; no commit without the human. Advise
 is owed before act (architecture rigor).
 
+## Amendment: rebuild starvation (`indexer-7nd.5`)
+Added 2026-12-08, after the first build landed (2a210c3). Under the
+accepted design any newer adoption abandoned a running full rebuild. A
+build at 129M takes 12 to 15 minutes and the production server re-reads
+the manifest every 60 s, so a catalogue that keeps publishing could keep
+search on the scan for ever. The amendment (design decision 12) lets a
+rebuild finish through appends and bounds how often other manifests may
+abandon it. Authority: the human invoked `orchestrate` on `indexer-7nd`
+on 2026-12-08 (run the whole intention); bounds as above, commits by the
+conductor.
+
 ## Why
 `/v1/search` today is the Torznab title scan: every query token must
 appear in the title, results come in identifier order, the scan stops
