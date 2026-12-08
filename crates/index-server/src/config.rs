@@ -30,6 +30,8 @@ pub struct Config {
     pub index_torrent: crate::index_torrent::IndexTorrentConfig,
     /// Mesh signalling (`GET /mesh/v1`). The server only relays offers.
     pub mesh: crate::mesh::MeshSignalConfig,
+    /// Ranked title index for `/v1/search` (`--search*` flags).
+    pub search: crate::ranked::SearchConfig,
 }
 
 impl Config {
@@ -50,6 +52,7 @@ impl Config {
             tracker: Default::default(),
             index_torrent: Default::default(),
             mesh: Default::default(),
+            search: Default::default(),
         }
     }
 }

@@ -1,4 +1,5 @@
-//! Shared server state: the adopted manifest snapshot, swapped atomically.
+//! Shared server state: the adopted manifest snapshot and the published
+//! ranked reader, swapped together atomically as one [`Edition`].
 
 use std::cell::Cell;
 use std::collections::HashMap;
@@ -13,6 +14,7 @@ use index_format::{
     ChunkId, ChunkSource, Index, Manifest, ManifestId, SignedManifest, VerifyingKey,
 };
 
+use crate::ranked::{Edition, RankedReader};
 use crate::store::{self, ChunkFault, Pack};
 
 /// One adopted manifest and everything needed to serve it. Immutable; a
@@ -233,12 +235,16 @@ struct Inner {
     data: PathBuf,
     key: VerifyingKey,
     lookup_cache_chunks: usize,
-    current: ArcSwap<Snapshot>,
+    /// The served edition: one snapshot and at most one ranked reader.
+    current: ArcSwap<Edition>,
+    /// Compose-and-store gate for `current`; never held during index work.
+    edition_gate: Mutex<()>,
     reload_lock: Mutex<()>,
     torznab: crate::torznab::Runtime,
     tracker: crate::tracker::Runtime,
     index_torrent: crate::index_torrent::Runtime,
     mesh: crate::mesh::Runtime,
+    ranked: crate::ranked::Runtime,
 }
 
 /// Cheap-to-clone handle every protocol module shares.
@@ -265,22 +271,69 @@ impl AppState {
         tracing::info!(sequence = snap.sequence(), manifest = %snap.id_hex(), segments = snap.manifest().segments.len(), "manifest adopted");
         let mesh = crate::mesh::Runtime::new(cfg.mesh.clone());
         mesh.note_manifest(*snap.id());
+        let snap = Arc::new(snap);
+        let ranked = crate::ranked::Runtime::new(cfg.search.clone(), data, snap.clone());
         Ok(AppState(Arc::new(Inner {
             data: data.to_path_buf(),
             key,
             lookup_cache_chunks,
-            current: ArcSwap::from_pointee(snap),
+            current: ArcSwap::from_pointee(Edition {
+                snapshot: snap,
+                ranked: None,
+            }),
+            edition_gate: Mutex::new(()),
             reload_lock: Mutex::new(()),
             torznab: crate::torznab::Runtime::new(cfg.torznab.clone()),
             tracker: crate::tracker::Runtime::new(cfg.tracker.clone())?,
             index_torrent: crate::index_torrent::Runtime::new(cfg.index_torrent.clone()),
             mesh,
+            ranked,
         })))
     }
 
     /// The snapshot to serve this request from (lock-free).
     pub fn current(&self) -> Arc<Snapshot> {
+        self.0.current.load().snapshot.clone()
+    }
+
+    /// The snapshot and ranked reader to serve one search from (lock-free).
+    /// Load it once per request and use only that pair.
+    pub fn edition(&self) -> Arc<Edition> {
         self.0.current.load_full()
+    }
+
+    pub fn ranked(&self) -> &crate::ranked::Runtime {
+        &self.0.ranked
+    }
+
+    /// Publish a ranked reader under the edition gate. Refused unless its
+    /// sequence is greater than the published reader's and not greater than
+    /// the served snapshot's. Publishing a reader of a different generation
+    /// retires the previous reader's generation (deleted when its last user
+    /// drops it).
+    pub(crate) fn publish_ranked(&self, r: Arc<RankedReader>) -> bool {
+        let _g = self
+            .0
+            .edition_gate
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        let cur = self.0.current.load_full();
+        if r.sequence() > cur.snapshot.sequence() {
+            return false;
+        }
+        if let Some(old) = &cur.ranked {
+            if r.sequence() <= old.sequence() {
+                return false;
+            }
+            if !Arc::ptr_eq(old.generation(), r.generation()) {
+                old.generation().retire();
+            }
+        }
+        self.0.current.store(Arc::new(Edition {
+            snapshot: cur.snapshot.clone(),
+            ranked: Some(r),
+        }));
+        true
     }
 
     pub fn torznab(&self) -> &crate::torznab::Runtime {
@@ -382,8 +435,22 @@ impl AppState {
                 // after this store. poke is notify_one, only on adopt.
                 // Mesh keeps the last eight adopted ids and does not drop members.
                 self.0.mesh.note_manifest(*snap.id());
+                let snap = Arc::new(snap);
                 let _gate = self.0.index_torrent.publish_gate();
-                self.0.current.store(Arc::new(snap));
+                {
+                    // Adoption never waits on indexing: compose, store, notify.
+                    let _eg = self
+                        .0
+                        .edition_gate
+                        .lock()
+                        .unwrap_or_else(|e| e.into_inner());
+                    let ranked = self.0.current.load().ranked.clone();
+                    self.0.current.store(Arc::new(Edition {
+                        snapshot: snap.clone(),
+                        ranked,
+                    }));
+                }
+                self.0.ranked.adopted(snap);
                 self.0.index_torrent.poke();
                 ReloadOutcome::Adopted { sequence }
             }

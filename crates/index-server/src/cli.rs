@@ -58,6 +58,8 @@ pub struct ServeArgs {
     pub index_torrent: crate::index_torrent::IndexTorrentArgs,
     #[command(flatten)]
     pub mesh: crate::mesh::MeshSignalArgs,
+    #[command(flatten)]
+    pub search: crate::ranked::SearchArgs,
 }
 
 #[derive(Args, Debug)]
@@ -103,6 +105,7 @@ impl ServeArgs {
             tracker: self.tracker.to_config(),
             index_torrent: self.index_torrent.to_config(),
             mesh: self.mesh.to_config(),
+            search: self.search.to_config(),
             ..Config::new(&self.data, parse_key(&self.publisher_key)?)
         })
     }

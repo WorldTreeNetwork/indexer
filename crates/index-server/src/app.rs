@@ -128,6 +128,7 @@ pub async fn start(cfg: Config) -> Result<RunningServer> {
     crate::tracker::spawn(&cfg, state.clone(), rx.clone(), &mut tasks).await?;
     crate::index_torrent::spawn(&cfg, state.clone(), http_addr, rx.clone(), &mut tasks);
     crate::mesh::spawn(&cfg, state.clone(), rx.clone(), &mut tasks);
+    crate::ranked::spawn(state.clone(), rx.clone(), &mut tasks);
 
     Ok(RunningServer {
         http_addr,

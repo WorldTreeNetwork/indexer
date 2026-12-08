@@ -21,6 +21,7 @@ pub mod config;
 pub mod http;
 pub mod index_torrent;
 pub mod mesh;
+pub mod ranked;
 pub mod search;
 pub mod state;
 pub mod store;
@@ -30,5 +31,6 @@ pub mod tracker;
 
 pub use app::{router, start, RunningServer};
 pub use config::Config;
+pub use ranked::Edition;
 pub use state::{AppState, ChunkHandle, ReloadOutcome, Snapshot};
 pub use tracker::ExtraCapFull;

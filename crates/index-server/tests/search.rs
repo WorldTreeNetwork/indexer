@@ -46,13 +46,34 @@ fn fixture(dir: &std::path::Path) -> Fixture {
     Fixture::create(dir, test_key(9), CS, 1000, live(rs)).unwrap()
 }
 
+/// A server whose ranked index is ready (the default search path).
 async fn serve_with(f: &Fixture, window: usize) -> RunningServer {
+    let s = serve_cfg(f, window, search_cfg()).await;
+    wait_ranked(&s, 1).await;
+    s
+}
+
+/// A server with search indexing off: `/v1/search` is the title scan.
+async fn serve_scan(f: &Fixture, window: usize) -> RunningServer {
+    let off = index_server::ranked::SearchConfig {
+        enabled: false,
+        ..search_cfg()
+    };
+    serve_cfg(f, window, off).await
+}
+
+async fn serve_cfg(
+    f: &Fixture,
+    window: usize,
+    search: index_server::ranked::SearchConfig,
+) -> RunningServer {
     let mut cfg = Config {
         reload_interval: None,
         reload_on_sighup: false,
         ..Config::new(&f.dir, f.public_key())
     };
     cfg.torznab.max_window = window;
+    cfg.search = search;
     start(cfg).await.unwrap()
 }
 
@@ -70,10 +91,12 @@ fn ids(j: &SearchJson) -> Vec<&str> {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn title_search_pages_in_identifier_order() {
+async fn scan_pages_in_identifier_order() {
     let d = tempfile::tempdir().unwrap();
-    let s = serve_with(&fixture(d.path()), 1000).await;
+    let s = serve_scan(&fixture(d.path()), 1000).await;
     let j = get(&s, "q=shadow&limit=2").await;
+    assert!(!j.ranked);
+    assert_eq!(j.search_sequence, None);
     assert_eq!(ids(&j), ["misc_upload", "otr_shadow_e001"]);
     assert_eq!(j.total, 4);
     assert!(!j.total_is_lower_bound);
@@ -84,6 +107,37 @@ async fn title_search_pages_in_identifier_order() {
     assert_eq!(j.counts.get(""), Some(&1));
     let j = get(&s, "q=shadow&limit=2&offset=2").await;
     assert_eq!(ids(&j), ["otr_shadow_e002", "shadow_book"]);
+    s.shutdown().await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn ranked_title_search_pages_by_relevance() {
+    let d = tempfile::tempdir().unwrap();
+    let s = serve_with(&fixture(d.path()), 1000).await;
+    let j = get(&s, "q=shadow&limit=2").await;
+    assert!(j.ranked);
+    assert_eq!(j.search_sequence, Some(1));
+    // BM25 over title and identifier components (shorter fields score
+    // higher), not identifier order.
+    assert_eq!(ids(&j), ["otr_shadow_e002", "shadow_book"]);
+    assert_eq!(j.total, 4);
+    assert!(!j.total_is_lower_bound);
+    assert_eq!(j.truncated, None);
+    assert_eq!(j.counts.get("audio"), Some(&2));
+    assert_eq!(j.counts.get("texts"), Some(&1));
+    assert_eq!(j.counts.get(""), Some(&1));
+    let j2 = get(&s, "q=shadow&limit=2&offset=2").await;
+    let mut all: Vec<&str> = ids(&j).into_iter().chain(ids(&j2)).collect();
+    all.sort();
+    assert_eq!(
+        all,
+        [
+            "misc_upload",
+            "otr_shadow_e001",
+            "otr_shadow_e002",
+            "shadow_book"
+        ]
+    );
     s.shutdown().await.unwrap();
 }
 
@@ -143,7 +197,7 @@ async fn empty_query_and_limits() {
 #[tokio::test(flavor = "multi_thread")]
 async fn window_gives_a_lower_bound() {
     let d = tempfile::tempdir().unwrap();
-    let s = serve_with(&fixture(d.path()), 10).await;
+    let s = serve_scan(&fixture(d.path()), 10).await;
     let j = get(&s, "q=common&limit=5").await;
     assert_eq!(j.records.len(), 5);
     assert_eq!(j.total, 10);

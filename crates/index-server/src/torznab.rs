@@ -431,6 +431,72 @@ impl Drop for Running {
     }
 }
 
+/// An admitted search: holds its owned permit until [`Admission::enter`]'s
+/// guard drops, inside the blocking closure that does the search's work.
+pub(crate) struct Admission {
+    permit: tokio::sync::OwnedSemaphorePermit,
+    running: Arc<AtomicUsize>,
+    peak: Arc<AtomicUsize>,
+}
+
+/// Guard of a running search: permit plus the running count.
+pub(crate) struct Entered {
+    _running: Running,
+    _permit: tokio::sync::OwnedSemaphorePermit,
+}
+
+impl Admission {
+    /// Call first thing in the blocking closure; drop at its end.
+    pub(crate) fn enter(self) -> Entered {
+        let now = self.running.fetch_add(1, Ordering::SeqCst) + 1;
+        self.peak.fetch_max(now, Ordering::SeqCst);
+        Entered {
+            _running: Running(self.running),
+            _permit: self.permit,
+        }
+    }
+}
+
+impl Runtime {
+    /// Admission shared by Torznab, the JSON scan and ranked search: a bounded
+    /// queue, then one owned permit per executing search.
+    pub(crate) async fn admit(&self) -> Result<Admission, ScanFail> {
+        if self.waiting.fetch_add(1, Ordering::SeqCst) >= self.cfg.max_queued_searches
+            && self.sem.available_permits() == 0
+        {
+            self.waiting.fetch_sub(1, Ordering::SeqCst);
+            return Err(ScanFail::Busy);
+        }
+        let permit = {
+            let _w = Waiting(&self.waiting);
+            match self.sem.clone().acquire_owned().await {
+                Ok(p) => p,
+                Err(_) => return Err(ScanFail::ShuttingDown),
+            }
+        };
+        Ok(Admission {
+            permit,
+            running: self.running.clone(),
+            peak: self.peak.clone(),
+        })
+    }
+
+    /// Searches waiting for a permit now.
+    pub fn waiting(&self) -> usize {
+        self.waiting.load(Ordering::SeqCst)
+    }
+
+    /// Test hook: take one search permit and hold it until the guard drops.
+    #[doc(hidden)]
+    pub async fn test_hold_permit(&self) -> tokio::sync::OwnedSemaphorePermit {
+        self.sem
+            .clone()
+            .acquire_owned()
+            .await
+            .expect("semaphore open")
+    }
+}
+
 /// Why a title scan returned nothing.
 #[derive(Debug)]
 pub(crate) enum ScanFail {
@@ -454,27 +520,10 @@ pub(crate) async fn scan_titles(
     n: usize,
 ) -> Result<(Vec<Record>, bool), ScanFail> {
     let rt = st.torznab();
-    // Admission: bounded queue, then an owned permit that the blocking work keeps.
-    if rt.waiting.fetch_add(1, Ordering::SeqCst) >= rt.cfg.max_queued_searches
-        && rt.sem.available_permits() == 0
-    {
-        rt.waiting.fetch_sub(1, Ordering::SeqCst);
-        return Err(ScanFail::Busy);
-    }
-    let permit = {
-        let _w = Waiting(&rt.waiting);
-        match rt.sem.clone().acquire_owned().await {
-            Ok(p) => p,
-            Err(_) => return Err(ScanFail::ShuttingDown),
-        }
-    };
+    let admission = rt.admit().await?;
     let budget = rt.cfg.search_budget_chunks;
-    let (running, peak) = (rt.running.clone(), rt.peak.clone());
     let res = tokio::task::spawn_blocking(move || {
-        let _permit = permit; // released only when this closure ends
-        let now = running.fetch_add(1, Ordering::SeqCst) + 1;
-        peak.fetch_max(now, Ordering::SeqCst);
-        let _running = Running(running);
+        let _entered = admission.enter(); // permit released only when this closure ends
         let delay = TEST_SEARCH_DELAY_MS.load(Ordering::Relaxed);
         if delay > 0 {
             std::thread::sleep(std::time::Duration::from_millis(delay));
