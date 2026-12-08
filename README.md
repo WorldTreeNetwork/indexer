@@ -14,7 +14,7 @@ JSON:
 - `GET /v1/catalog` — an unsigned JSON summary of the manifest in service: sequence, id, publisher key, chunk size, and segments.
 - `GET /chunks/{root}` — one content-addressed chunk of the catalogue.
 
-Torznab is `GET /api`. `t=caps` returns capabilities. `t=search`, `tvsearch`, `movie`, `music`, and `book` search on `q` and return a magnet per hit. The handler does not read an API key. `t=audio` is listed in the caps document and is not accepted.
+Torznab is `GET /api`. `t=caps` returns capabilities. `t=search`, `tvsearch`, `movie`, `music`, and `book` search on `q`. Each hit links to the Archive's own `.torrent` for the item and also carries a magnet with the Archive's trackers and webseed. The handler does not read an API key. `t=audio` is listed in the caps document and is not accepted.
 
 The catalogue is also a torrent:
 
