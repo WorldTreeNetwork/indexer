@@ -1,7 +1,9 @@
 <script module lang="ts">
+	import { expect } from 'storybook/test';
 	import preview from '../../../.storybook/preview';
 	import ResultRow from './ResultRow.svelte';
-	import { getRecord, TRACKERS } from '#lib/indexer/mock.ts';
+	import { magnetUri } from '#lib/indexer/format.ts';
+	import { getRecord } from '#lib/indexer/mock.ts';
 
 	const { Story } = preview.meta({ component: ResultRow });
 	const episode = getRecord('otr_the_shadow_e001')!;
@@ -9,11 +11,20 @@
 	const film = getRecord('nosferatu_1922')!;
 </script>
 
-<!-- A result in a list, with its ordinal and trackers on the magnet. -->
-<Story name="Audio episode" args={{ record: episode, ordinal: 2, trackers: TRACKERS }} />
+<!-- A result in a list, with its ordinal. The magnet uses the Archive. -->
+<Story
+	name="Audio episode"
+	args={{ record: episode, ordinal: 2 }}
+	play={async ({ canvas }) => {
+		await expect(canvas.getByRole('link', { name: 'Magnet' })).toHaveAttribute(
+			'href',
+			magnetUri(episode.infohash, episode.title, episode.identifier)
+		);
+	}}
+/>
 
 <!-- A film. -->
-<Story name="Film" args={{ record: film, ordinal: 1, trackers: TRACKERS }} />
+<Story name="Film" args={{ record: film, ordinal: 1 }} />
 
 <!-- An item with no mediatype and no collections. -->
 <Story name="Unclassified" args={{ record: { ...unclassified, collections: [] } }} />

@@ -1,3 +1,5 @@
+import { ARCHIVE_TRACKERS, ARCHIVE_WEBSEED } from './config.ts';
+
 /** Bytes in binary units, the way the index reports sizes. */
 export function formatBytes(bytes: number): string {
 	if (!Number.isFinite(bytes) || bytes < 0) return '—';
@@ -32,10 +34,29 @@ export function shortHash(hex: string, keep = 8): string {
 	return hex.length <= keep * 2 + 1 ? hex : `${hex.slice(0, keep)}…${hex.slice(-keep)}`;
 }
 
-/** The magnet a Torznab result carries: btih, display name, then trackers in order. */
-export function magnetUri(infohash: string, title: string, trackers: string[] = []): string {
-	const parts = [`xt=urn:btih:${infohash}`, `dn=${encodeURIComponent(title)}`];
-	for (const t of trackers) parts.push(`tr=${encodeURIComponent(t)}`);
+/**
+ * The .torrent the Archive publishes for an item.
+ * `https://archive.org/download/<identifier>/<identifier>_archive.torrent`
+ */
+export function archiveTorrentUrl(identifier: string): string {
+	const id = encodeURIComponent(identifier);
+	return `${ARCHIVE_WEBSEED}${id}/${id}_archive.torrent`;
+}
+
+/**
+ * Magnet for one Archive item, in this order: `xt`, `dn`, the two Archive
+ * trackers, `ws` (the Archive webseed), `xs` (the .torrent URL).
+ * A webseed cannot supply torrent metadata, so clients that find no peer
+ * still need the .torrent. Values are percent-encoded.
+ */
+export function magnetUri(infohash: string, title: string, identifier: string): string {
+	const parts = [
+		`xt=urn:btih:${infohash}`,
+		`dn=${encodeURIComponent(title)}`,
+		...ARCHIVE_TRACKERS.map((tracker) => `tr=${encodeURIComponent(tracker)}`),
+		`ws=${encodeURIComponent(ARCHIVE_WEBSEED)}`,
+		`xs=${encodeURIComponent(archiveTorrentUrl(identifier))}`
+	];
 	return `magnet:?${parts.join('&')}`;
 }
 

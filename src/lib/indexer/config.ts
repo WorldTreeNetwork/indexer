@@ -14,17 +14,26 @@ export const CATALOG_URL: string =
 export const ENDPOINTS = {
 	origin: PUBLIC_ORIGIN,
 	torznab: `${PUBLIC_ORIGIN}/api`,
-	announceHttp: `${PUBLIC_ORIGIN}/announce`,
+	// TODO remove with indexer-scy — home page still lists this tracker endpoint
 	announceUdp: 'udp://catalog.worldtree.network:6969/announce',
 	indexTorrent: `${PUBLIC_ORIGIN}/index.torrent`,
 	indexMagnet: `${PUBLIC_ORIGIN}/index.magnet`,
 	mesh: 'wss://catalog.worldtree.network/mesh/v1'
 } as const;
 
-/** Trackers a magnet carries, in order. */
-export const TRACKERS = [ENDPOINTS.announceUdp, ENDPOINTS.announceHttp];
-
 export const ARCHIVE = 'https://archive.org';
+
+/**
+ * Announce URLs on an Archive item torrent, in the order an item magnet lists them.
+ * The Archive seeds by webseed; these trackers are the Archive's, not ours.
+ */
+export const ARCHIVE_TRACKERS = [
+	'http://bt1.archive.org:6969/announce',
+	'http://bt2.archive.org:6969/announce'
+] as const;
+
+/** `url-list` webseed the Archive puts on item torrents. The trailing slash is part of it. */
+export const ARCHIVE_WEBSEED = `${ARCHIVE}/download/`;
 
 /**
  * How many ranked matches a search can page through (the catalog's

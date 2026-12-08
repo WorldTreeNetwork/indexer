@@ -14,10 +14,9 @@
 		record: IndexRecord;
 		/** Ordinal in the whole result list, shown in the margin. */
 		ordinal?: number;
-		trackers?: string[];
 	}
 
-	let { record, ordinal, trackers = [] }: Props = $props();
+	let { record, ordinal }: Props = $props();
 
 	const info = $derived(mediatypeInfo(record.mediatype));
 	const href = $derived(resolve('/item/[identifier]', { identifier: record.identifier }));
@@ -66,7 +65,7 @@
 		</a>
 		<a
 			rel="external"
-			href={magnetUri(record.infohash, record.title, trackers)}
+			href={magnetUri(record.infohash, record.title, record.identifier)}
 			class="inscription border border-gilt-600 px-3 py-1.5 text-[0.65rem] text-gilt-700 hover:bg-gilt-500 hover:text-ink-950"
 		>
 			Magnet

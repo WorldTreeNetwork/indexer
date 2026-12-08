@@ -35,14 +35,6 @@
 				['Endpoint', ENDPOINTS.torznab],
 				['Capabilities', `${ENDPOINTS.torznab}?t=caps`]
 			]
-		},
-		{
-			title: 'The tracker',
-			body: 'An open tracker for every infohash in the catalogue, over UDP and HTTP. Peer addresses stay in memory and are not logged by default.',
-			rows: [
-				['UDP', ENDPOINTS.announceUdp],
-				['HTTP', ENDPOINTS.announceHttp]
-			]
 		}
 	];
 </script>
@@ -82,7 +74,7 @@
 
 	<section aria-labelledby="services-h">
 		<h2 id="services-h" class="inscription text-lg text-ink-900">Ways in</h2>
-		<ul class="mt-6 grid gap-6 lg:grid-cols-3">
+		<ul class="mt-6 grid gap-6 lg:grid-cols-2">
 			{#each services as s (s.title)}
 				<li class="stone keyline flex flex-col p-6">
 					<h3 class="inscription text-sm text-ink-900">{s.title}</h3>

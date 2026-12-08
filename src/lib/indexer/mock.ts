@@ -7,7 +7,7 @@
  *   byInfohash  → GET /v1/infohash/{hex}
  *   getDetail   → record + https://archive.org/metadata/{identifier}
  *   getLedger   → GET /healthz + GET /manifest
- *   getSwarm    → tracker scrape
+ *   getSwarm    → made-up peer counts, not shown on the site
  */
 import { INFOHASH_RE } from './format.ts';
 import type {
@@ -701,11 +701,7 @@ export const MESH_JOINED: MeshStatus = {
 export const ENDPOINTS = {
 	origin: 'https://catalog.worldtree.network',
 	torznab: 'https://catalog.worldtree.network/api',
-	announceHttp: 'https://catalog.worldtree.network/announce',
-	announceUdp: 'udp://catalog.worldtree.network:6969/announce',
 	indexTorrent: 'https://catalog.worldtree.network/index.torrent',
 	indexMagnet: 'https://catalog.worldtree.network/index.magnet',
 	mesh: 'wss://catalog.worldtree.network/mesh/v1'
 };
-
-export const TRACKERS = [ENDPOINTS.announceUdp, ENDPOINTS.announceHttp];

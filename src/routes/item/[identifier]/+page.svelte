@@ -8,7 +8,6 @@
 	import { formatBytes } from '#lib/indexer/format.ts';
 	import { mediatypeInfo } from '#lib/indexer/mediatypes.ts';
 	import { itemPageUrl } from '#lib/indexer/archive.ts';
-	import { TRACKERS } from '#lib/indexer/config.ts';
 	import { searchHref } from '#lib/indexer/search-url.ts';
 	import type { PageProps } from './$types';
 
@@ -136,7 +135,7 @@
 
 	<aside class="space-y-6">
 		{#if detail.mediatype !== 'collection'}
-			<SwarmPanel record={detail} trackers={TRACKERS} />
+			<SwarmPanel record={detail} />
 		{/if}
 		<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- archive.org item page -->
 		<a

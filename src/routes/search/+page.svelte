@@ -9,7 +9,7 @@
 	import { formatCount } from '#lib/indexer/format.ts';
 	import { MEDIATYPES, mediatypeInfo } from '#lib/indexer/mediatypes.ts';
 	import { search, type CatalogSearch } from '#lib/indexer/catalog.ts';
-	import { RANKED_DEPTH, TRACKERS } from '#lib/indexer/config.ts';
+	import { RANKED_DEPTH } from '#lib/indexer/config.ts';
 	import { parseSearch, searchHref } from '#lib/indexer/search-url.ts';
 	import type { Mediatype } from '#lib/indexer/types.ts';
 
@@ -239,11 +239,7 @@
 					>
 						{#each records as record, i (record.identifier)}
 							<li>
-								<ResultRow
-									{record}
-									ordinal={(query.page - 1) * query.perPage + i + 1}
-									trackers={TRACKERS}
-								/>
+								<ResultRow {record} ordinal={(query.page - 1) * query.perPage + i + 1} />
 							</li>
 						{/each}
 					</ol>

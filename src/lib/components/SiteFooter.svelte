@@ -29,7 +29,6 @@
 			<p class="inscription text-xs text-gilt-400">For machines</p>
 			<ul class="mt-3 space-y-1.5 font-mono text-xs break-all text-stone-300">
 				<li>Torznab {ENDPOINTS.torznab}</li>
-				<li>Tracker {ENDPOINTS.announceUdp}</li>
 				<li>Catalogue {ENDPOINTS.indexTorrent}</li>
 			</ul>
 		</div>
