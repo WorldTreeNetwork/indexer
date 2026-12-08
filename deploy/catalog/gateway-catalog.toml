@@ -1,0 +1,9 @@
+# /etc/mjolnir/gateway.d/catalog.toml
+# catalog.worldtree.network -> index-server in the catalog VM
+# (L8fUCdVsECbp8MKoeFvMXw; its guest IP is derived from the VM id and is
+# stable across restarts). Before 2026-12-06 this pointed at 127.0.0.1:8097,
+# the host service.
+[[route]]
+apex = "worldtree.network"
+subdomain = "catalog"
+backend = "10.201.138.138:8097"

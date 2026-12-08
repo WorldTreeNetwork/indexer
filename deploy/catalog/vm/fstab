@@ -1,0 +1,3 @@
+# virtio-fs shares from the Mjolnir host (spawn extra_mounts tags).
+catalog-data   /var/lib/catalog/data   virtiofs  defaults,nofail  0 0
+catalog-state  /var/lib/catalog/state  virtiofs  defaults,nofail  0 0

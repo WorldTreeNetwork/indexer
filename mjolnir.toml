@@ -1,0 +1,24 @@
+# Mjolnir configuration for the WorldTree catalogue website.
+#
+# The website is a static SvelteKit build published to IdentiKey Sites:
+#
+#   bun run build
+#   mj sites publish ./build --site worldtree-catalog \
+#     --identikey-fp "$FP" --keypair-file ~/.config/mjolnir/identikey.json \
+#     --sequence "$(date +%s)000"
+#
+# `mj sites publish ./build` reads this file from the parent of ./build.
+#
+# The catalogue backend (catalog.worldtree.network) is NOT deployed from this
+# file: it is a systemd service on the Mjolnir host. See deploy/catalog/ and
+# `bun run deploy:catalog`.
+#
+# There are no top-level `start_command`/`port` keys on purpose: this repo is
+# not an `mj deploy` VM app.
+
+[site]
+# Item pages (/item/<identifier>) are rendered in the browser. Sites can only
+# fall back to "index.html" (the prerendered home page, wrong for item links)
+# or "404.html" (renders, but answers HTTP 404). Undecided: move items to a
+# prerendered /item?id=<identifier>, or teach Sites a "200.html" fallback.
+fallback = false

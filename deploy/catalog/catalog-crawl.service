@@ -1,0 +1,21 @@
+[Unit]
+StartLimitIntervalSec=3600
+StartLimitBurst=20
+Description=WorldTree Catalog Internet Archive crawl
+After=network-online.target catalog.service
+Wants=network-online.target
+
+[Service]
+User=catalog
+Group=catalog
+ExecStart=/usr/local/bin/index-crawler full --data /var/lib/catalog/data --state /var/lib/catalog/state --signing-key /var/lib/catalog/keys/signing.key
+Restart=on-failure
+RestartSec=30
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ReadWritePaths=/var/lib/catalog
+
+[Install]
+WantedBy=multi-user.target
