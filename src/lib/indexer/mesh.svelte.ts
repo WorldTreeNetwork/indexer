@@ -1,6 +1,7 @@
 /**
- * The browser's place in the mesh, simulated for the mockup. The real one wraps
- * mesh-core (wasm) over WebRTC, signalled through `/mesh/v1`, and fetches a
+ * A preview of the browser's place in the mesh. The figures are made up.
+ * Nothing here connects to a peer or to `/mesh/v1`. The real mesh will wrap
+ * mesh-core (wasm) over WebRTC, signal through that route, and fetch a
  * chunk from the server only when no peer holds it.
  */
 import { MESH_IDLE } from './mock.ts';
@@ -10,7 +11,8 @@ export class MeshPeer {
 	status = $state<MeshStatus>({ ...MESH_IDLE });
 	#timer: ReturnType<typeof setInterval> | undefined;
 
-	join() {
+	/** Start the made-up figures. This does not join a network. */
+	preview() {
 		if (this.status.state !== 'off') return;
 		this.status = { ...MESH_IDLE, state: 'connecting' };
 		setTimeout(() => {
@@ -20,7 +22,8 @@ export class MeshPeer {
 		}, 1200);
 	}
 
-	leave() {
+	/** Stop the preview and clear the figures. */
+	stop() {
 		clearInterval(this.#timer);
 		this.#timer = undefined;
 		this.status = { ...MESH_IDLE };

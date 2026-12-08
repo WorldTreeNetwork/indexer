@@ -4,9 +4,10 @@
 	import { searchHref } from '#lib/indexer/search-url.ts';
 
 	const formatCount = MEDIATYPES.reduce((n, m) => n + m.formats.length, 0);
-	const mocked = VIEWERS.filter((v) => v.mocked).length;
+	const openHere = VIEWERS.filter((v) => v.mocked).length;
 	const viewerLabel = (kind: string) => VIEWERS.find((v) => v.kind === kind)?.label ?? kind;
-	const viewerMocked = (kind: string) => VIEWERS.find((v) => v.kind === kind)?.mocked ?? false;
+	/** The flag marks a viewer that opens on this site. The others are not built yet. */
+	const viewerOpens = (kind: string) => VIEWERS.find((v) => v.kind === kind)?.mocked ?? false;
 	const via = {
 		native: 'In the browser',
 		library: 'Through a viewer library',
@@ -26,10 +27,11 @@
 		</h1>
 		<p class="mt-4 max-w-2xl text-lg text-stone-300">
 			The catalogue holds {MEDIATYPES.length} media types. Between them the archive keeps {formatCount}
-			formats that matter. This page is the checklist: each format and the viewer that shows it.
+			formats that matter. This page is the checklist: each format, and whether a viewer opens it here.
+			A viewer marked Planned is not built yet. Those files are a download.
 		</p>
 		<dl class="mt-8 flex flex-wrap gap-x-10 gap-y-4">
-			{#each [['Media types', MEDIATYPES.length], ['Formats', formatCount], ['Viewers in the mockup', `${mocked} of ${VIEWERS.length}`]] as [k, v] (k)}
+			{#each [['Media types', MEDIATYPES.length], ['Formats', formatCount], ['Open here', `${openHere} of ${VIEWERS.length}`]] as [k, v] (k)}
 				<div class="flex flex-col-reverse">
 					<dt class="inscription mt-1 text-[0.6rem] text-stone-400">{k}</dt>
 					<dd class="font-display text-3xl text-gilt-300">{v}</dd>
@@ -49,12 +51,12 @@
 					<span
 						class={[
 							'inscription border px-1.5 py-0.5 text-[0.55rem]',
-							v.mocked
+							viewerOpens(v.kind)
 								? 'border-verdigris-600 text-verdigris-600'
 								: 'border-stone-400 text-stone-500'
 						]}
 					>
-						{v.mocked ? 'Mocked' : 'Planned'}
+						{viewerOpens(v.kind) ? 'Opens here' : 'Planned'}
 					</span>
 				</div>
 				<p class="text-sm text-ink-500">{v.summary}</p>
@@ -106,7 +108,7 @@
 								<td class="py-2 pr-4 font-mono text-xs text-ink-500">{f.extensions}</td>
 								<td class="py-2 pr-4">
 									{viewerLabel(f.viewer)}
-									{#if !viewerMocked(f.viewer)}<span class="text-xs text-stone-500 italic">
+									{#if !viewerOpens(f.viewer)}<span class="text-xs text-stone-500 italic">
 											(planned)
 										</span>{/if}
 								</td>

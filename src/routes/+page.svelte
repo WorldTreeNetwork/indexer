@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import Epigraph from '#lib/components/Epigraph.svelte';
 	import Facade from '#lib/components/Facade.svelte';
 	import LedgerPanel from '#lib/components/LedgerPanel.svelte';
 	import MediaPortal from '#lib/components/MediaPortal.svelte';
@@ -23,17 +24,29 @@
 
 	const tenets = [
 		{
+			numeral: 'I',
 			title: 'Open to all',
-			body: 'No account, no fee, no reading list kept. The catalogue answers anyone who asks, and its whole contents can be carried away as one torrent.'
+			coming: false,
+			body: 'No account, no fee, and no reading list kept by this site. The catalogue answers anyone who asks, and its contents can be carried away as one torrent.'
 		},
 		{
+			numeral: 'II',
 			title: 'Kept by its readers',
-			body: 'Every browser that joins the mesh holds pieces of the catalogue and passes them on. The more people read, the less the library has to serve.'
+			coming: true,
+			body: "Readers' devices and home servers on the Lightning Mesh will hold pieces of the catalogue and pass them on. The more people read, the less the library will have to serve."
 		},
 		{
+			numeral: 'III',
 			title: 'Signed and verifiable',
-			body: 'Each edition of the catalogue is signed by its publisher. Every piece, from any source, is checked against that signature before it is used.'
+			coming: false,
+			body: 'Each edition of the catalogue is signed by its publisher. A piece is served only when it matches that signed manifest.'
 		}
+	];
+
+	const doors: { label: string; value: string; soon?: boolean }[] = [
+		{ label: 'Torznab', value: ENDPOINTS.torznab },
+		{ label: 'Catalogue torrent', value: ENDPOINTS.indexTorrent },
+		{ label: 'Mesh signalling', value: 'Coming soon', soon: true }
 	];
 </script>
 
@@ -42,9 +55,9 @@
 	<meta name="description" content="A free, open catalogue of the Internet Archive's torrents." />
 </svelte:head>
 
-<Facade inscription="Free to all" kicker="The open stacks of the Internet Archive">
+<Facade inscription="Free to all" kicker="Internet Archive torrents">
 	<h1 class="max-w-3xl font-serif text-4xl leading-tight text-stone-50 sm:text-5xl md:text-6xl">
-		Every work in the archive, <em class="text-gilt-300">catalogued in the open.</em>
+		A public catalogue, <em class="text-gilt-300">in the open.</em>
 	</h1>
 	<SearchBar size="grand" ground="nave" />
 	<p class="text-sm text-stone-400">
@@ -92,15 +105,28 @@
 
 <section class="mx-auto mt-20 max-w-6xl px-4 sm:px-8" aria-labelledby="charter">
 	<h2 id="charter" class="sr-only">Charter</h2>
-	<ol class="grid gap-px border border-stone-300 bg-stone-300 md:grid-cols-3">
-		{#each tenets as t, i (t.title)}
-			<li class="stone flex flex-col gap-3 p-8">
-				<span class="font-display text-4xl text-gilt-500">{['I', 'II', 'III'][i]}</span>
+	<div class="grid gap-px border border-stone-300 bg-stone-300 md:grid-cols-2">
+		<article class="stone flex flex-col gap-3 p-8">
+			<span class="font-display text-4xl text-gilt-500">{tenets[0].numeral}</span>
+			<h3 class="inscription text-base text-ink-900">{tenets[0].title}</h3>
+			<p class="leading-relaxed text-ink-700">{tenets[0].body}</p>
+		</article>
+		<Epigraph
+			quote="Those who would give up Essential Liberty to purchase a little Temporary Safety, deserve neither Liberty nor Safety."
+			attribution="Benjamin Franklin, 1755"
+			caption="These words hang on the wall at the Internet Archive."
+		/>
+		{#each tenets.slice(1) as t (t.title)}
+			<article class="stone flex flex-col gap-3 p-8">
+				<span class="font-display text-4xl text-gilt-500">{t.numeral}</span>
 				<h3 class="inscription text-base text-ink-900">{t.title}</h3>
+				{#if t.coming}
+					<p class="inscription text-[0.6rem] text-gilt-700">Coming</p>
+				{/if}
 				<p class="leading-relaxed text-ink-700">{t.body}</p>
-			</li>
+			</article>
 		{/each}
-	</ol>
+	</div>
 </section>
 
 <section class="mx-auto mt-20 max-w-6xl px-4 sm:px-8" aria-labelledby="machines">
@@ -108,8 +134,7 @@
 		<div>
 			<h2 id="machines" class="inscription text-xl text-gilt-300">For your own software</h2>
 			<p class="mt-3 text-stone-300">
-				The same catalogue speaks Torznab to media managers, runs a BitTorrent tracker, and is
-				itself a torrent you can seed.
+				The same catalogue speaks Torznab to media managers, and is itself a torrent you can seed.
 			</p>
 			<a
 				href={resolve('/ledger')}
@@ -119,10 +144,14 @@
 			</a>
 		</div>
 		<dl class="grid gap-3 font-mono text-xs text-stone-200">
-			{#each [['Torznab', ENDPOINTS.torznab], ['Tracker', ENDPOINTS.announceUdp], ['Catalogue torrent', ENDPOINTS.indexTorrent], ['Mesh signalling', ENDPOINTS.mesh]] as [k, v] (k)}
+			{#each doors as door (door.label)}
 				<div class="border-b border-gilt-700/40 pb-2">
-					<dt class="inscription font-display text-[0.6rem] text-gilt-400">{k}</dt>
-					<dd class="mt-1 break-all">{v}</dd>
+					<dt class="inscription font-display text-[0.6rem] text-gilt-400">{door.label}</dt>
+					<dd
+						class={door.soon ? 'inscription mt-1 text-[0.6rem] text-stone-400' : 'mt-1 break-all'}
+					>
+						{door.value}
+					</dd>
 				</div>
 			{/each}
 		</dl>

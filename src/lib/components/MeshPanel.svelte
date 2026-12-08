@@ -1,6 +1,6 @@
 <!--
-	This browser as a peer: it holds pieces of the catalogue and shares them
-	with other readers, so the server only seeds what nobody else has.
+	A preview of this browser as a peer. The figures are made up. Nothing
+	here joins a mesh or contacts another reader.
 -->
 <script lang="ts">
 	import { formatBytes, formatCount } from '#lib/indexer/format.ts';
@@ -8,13 +8,13 @@
 
 	interface Props {
 		status: MeshStatus;
-		onjoin?: () => void;
-		onleave?: () => void;
+		onpreview?: () => void;
+		onstop?: () => void;
 		/** `full` on the ledger page; `inline` as a strip. */
 		variant?: 'full' | 'inline';
 	}
 
-	let { status, onjoin, onleave, variant = 'full' }: Props = $props();
+	let { status, onpreview, onstop, variant = 'full' }: Props = $props();
 
 	const fromPeers = $derived(Math.max(0, status.bytesDown - status.bytesFromSeed));
 	const share = $derived(
@@ -22,66 +22,69 @@
 	);
 	const stateLabel = $derived(
 		status.state === 'joined'
-			? 'Sharing'
+			? 'Preview running'
 			: status.state === 'connecting'
-				? 'Finding peers…'
-				: 'Not sharing'
+				? 'Starting the preview…'
+				: 'Not previewing'
 	);
 </script>
 
 <section
-	class={['nave keyline text-stone-100', variant === 'full' ? 'p-6' : 'px-5 py-4']}
-	aria-label="Your browser in the mesh"
+	class={[
+		'border border-dashed border-stone-400 text-ink-700',
+		variant === 'full' ? 'stone p-6' : 'bg-stone-100 px-5 py-4'
+	]}
+	aria-label="Coming soon. A preview of the reading room mesh. These figures are not live."
 >
 	<div class="flex flex-wrap items-center justify-between gap-4">
 		<div class="flex items-center gap-3">
 			<span
 				class={[
-					'size-3 rounded-full',
-					status.state === 'joined' && 'bg-verdigris-600 shadow-[0_0_0_4px_rgb(63_116_104/0.3)]',
-					status.state === 'connecting' && 'animate-pulse bg-gilt-400',
-					status.state === 'off' && 'border border-stone-400'
+					'size-3 rounded-full border border-stone-400',
+					status.state === 'off' ? 'bg-transparent' : 'bg-stone-400'
 				]}
 				aria-hidden="true"
 			></span>
 			<div>
-				<p class="inscription text-sm text-gilt-300">The reading room mesh</p>
-				<p class="text-sm text-stone-300" role="status">{stateLabel}</p>
+				<p class="inscription text-[0.6rem] text-ink-800">Coming soon</p>
+				<p class="inscription text-sm text-stone-500">The reading room mesh</p>
+				<p class="text-sm text-stone-500" role="status">{stateLabel}</p>
 			</div>
 		</div>
 		{#if status.state === 'off'}
 			<button
 				type="button"
-				onclick={onjoin}
-				class="inscription border border-gilt-500 bg-gilt-500 px-4 py-2 text-xs text-ink-950 hover:bg-gilt-300"
+				onclick={onpreview}
+				class="inscription border border-stone-400 px-4 py-2 text-xs text-stone-600 hover:border-ink-800 hover:text-ink-800"
 			>
-				Join and share
+				Preview
 			</button>
 		{:else}
 			<button
 				type="button"
-				onclick={onleave}
-				class="inscription border border-stone-400 px-4 py-2 text-xs text-stone-200 hover:border-gilt-300 hover:text-gilt-300"
+				onclick={onstop}
+				class="inscription border border-stone-400 px-4 py-2 text-xs text-stone-600 hover:border-ink-800 hover:text-ink-800"
 			>
-				Leave
+				Stop preview
 			</button>
 		{/if}
 	</div>
 
+	<p class="mt-4 text-sm text-ink-700">These figures are a preview and are not live.</p>
+	<p class="sr-only">Preview does not join a mesh or contact another reader.</p>
+
 	{#if variant === 'full'}
-		<dl class="mt-6 grid grid-cols-2 gap-px bg-gilt-700/40 sm:grid-cols-4">
+		<dl class="mt-6 grid grid-cols-2 gap-px bg-stone-300 opacity-70 sm:grid-cols-4">
 			{#each [['Peers', formatCount(status.peers)], ['Pieces held', formatCount(status.chunksHeld)], ['Shared up', formatBytes(status.bytesUp)], ['From readers', `${share}%`]] as [label, value] (label)}
-				<div class="flex flex-col-reverse bg-ink-900 px-4 py-4">
-					<dt class="inscription mt-1 text-[0.6rem] text-stone-400">{label}</dt>
-					<dd class="font-display text-2xl text-stone-50">{value}</dd>
+				<div class="flex flex-col-reverse bg-stone-100 px-4 py-4">
+					<dt class="inscription mt-1 text-[0.6rem] text-stone-500">{label}</dt>
+					<dd class="font-display text-2xl text-stone-500">{value}</dd>
 				</div>
 			{/each}
 		</dl>
-		<p class="mt-4 text-sm leading-relaxed text-stone-300">
-			Sharing holds pieces of the catalogue in this tab and passes them to other readers over
-			WebRTC. Every piece is checked against the signed manifest before it is used. The library
-			sends a piece itself only when no reader has it. Other peers can see your IP address while you
-			share.
+		<p class="text-ink-600 mt-4 text-sm leading-relaxed">
+			Readers' devices and home servers on the Lightning Mesh will hold verified pieces of the
+			catalogue and pass them to each other, so the library serves less itself.
 		</p>
 	{/if}
 </section>

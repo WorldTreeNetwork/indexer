@@ -68,8 +68,13 @@
 	{/if}
 
 	<section id="mesh" class="scroll-mt-6" aria-labelledby="mesh-h">
-		<h2 id="mesh-h" class="sr-only">The mesh</h2>
-		<MeshPanel status={mesh.status} onjoin={() => mesh.join()} onleave={() => mesh.leave()} />
+		<h2 id="mesh-h" class="inscription text-lg text-ink-900">The mesh</h2>
+		<p class="mt-2 max-w-2xl text-ink-500">
+			Not connected. What follows is a preview of a mesh that is still to come.
+		</p>
+		<div class="mt-6">
+			<MeshPanel status={mesh.status} onpreview={() => mesh.preview()} onstop={() => mesh.stop()} />
+		</div>
 	</section>
 
 	<section aria-labelledby="services-h">
