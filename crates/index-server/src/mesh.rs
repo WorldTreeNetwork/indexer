@@ -1,9 +1,9 @@
 //! Mesh signalling on `GET /mesh/v1`.
 //!
-//! The hub is sans-IO. This module draws the connection id, reads the TCP
-//! peer address (never a forwarded header), and moves bytes. The lock is not
-//! held across `.await`. SDP, ICE candidates, and socket addresses are not
-//! logged.
+//! The hub is sans-IO. This module draws the connection id, resolves the
+//! observed source with the tracker trusted-proxy rule, and moves bytes.
+//! The lock is not held across `.await`. SDP, ICE candidates, and socket
+//! addresses are not logged.
 
 use std::collections::{HashMap, VecDeque};
 use std::net::{IpAddr, SocketAddr};
@@ -12,6 +12,7 @@ use std::time::{Duration, Instant};
 
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
 use axum::extract::{ConnectInfo, State};
+use axum::http::HeaderMap;
 use axum::response::IntoResponse;
 use axum::routing::get;
 use axum::Router;
@@ -293,11 +294,22 @@ pub fn routes(enabled: bool) -> Router<AppState> {
 
 async fn upgrade(
     ws: WebSocketUpgrade,
+    headers: HeaderMap,
     ConnectInfo(peer): ConnectInfo<SocketAddr>,
     State(state): State<AppState>,
 ) -> impl IntoResponse {
     let mesh = state.mesh().clone();
-    let ip = peer.ip();
+    let forwarded = crate::client_addr::join_forwarded(
+        headers
+            .get_all("x-forwarded-for")
+            .iter()
+            .map(|value| value.to_str().ok()),
+    );
+    let ip = crate::client_addr::client_ip(
+        peer,
+        forwarded.as_deref(),
+        &state.tracker().cfg.trusted_proxies,
+    );
     ws.max_message_size(FRAME)
         .max_frame_size(FRAME)
         .on_upgrade(move |socket| mesh.serve(socket, ip))

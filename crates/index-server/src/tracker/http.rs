@@ -4,7 +4,7 @@
 use std::net::{IpAddr, SocketAddr};
 
 use axum::extract::{ConnectInfo, State};
-use axum::http::{header, HeaderMap, StatusCode};
+use axum::http::{header, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use axum::Router;
@@ -32,17 +32,22 @@ async fn announce(
         Ok(v) => v,
         Err(()) => return failure("invalid request"),
     };
-    let input = match announce_from(
-        &parsed,
+    let forwarded = crate::client_addr::join_forwarded(
+        req.headers()
+            .get_all("x-forwarded-for")
+            .iter()
+            .map(|value| value.to_str().ok()),
+    );
+    let client = crate::client_addr::client_ip(
         peer,
-        req.headers(),
-        st.tracker().cfg.trust_forwarded_for,
-    ) {
+        forwarded.as_deref(),
+        &st.tracker().cfg.trusted_proxies,
+    );
+    let input = match announce_from(&parsed, client) {
         Ok(v) => v,
         Err(()) => return failure("invalid request"),
     };
-    let source = super::membership::socket_ip(peer);
-    match st.tracker().announce(&st, input, source).await {
+    match st.tracker().announce(&st, input, client).await {
         Outcome::Peers(v) => ok(announce_body(&v, compact_mode(&parsed))),
         Outcome::Failure(reason) => failure(reason),
     }
@@ -219,12 +224,7 @@ fn from_hex(b: u8) -> Option<u8> {
     }
 }
 
-fn announce_from(
-    q: &Query,
-    peer: SocketAddr,
-    headers: &HeaderMap,
-    trust_forwarded: bool,
-) -> Result<AnnounceIn, ()> {
+fn announce_from(q: &Query, ip: IpAddr) -> Result<AnnounceIn, ()> {
     for key in [
         "peer_id",
         "port",
@@ -265,7 +265,6 @@ fn announce_from(
         None => 50,
         Some(v) => parse_numwant(v)?,
     };
-    let ip = source_ip(peer, headers, trust_forwarded);
     Ok(AnnounceIn {
         infohash,
         peer_id,
@@ -335,32 +334,6 @@ fn parse_numwant(v: &[u8]) -> Result<usize, ()> {
     }
 }
 
-fn source_ip(peer: SocketAddr, headers: &HeaderMap, trust: bool) -> IpAddr {
-    let socket = match peer.ip() {
-        IpAddr::V6(v) => v.to_ipv4_mapped().map(IpAddr::V4).unwrap_or(IpAddr::V6(v)),
-        v4 => v4,
-    };
-    if !trust {
-        return socket;
-    }
-    let Some(raw) = headers.get("x-forwarded-for") else {
-        return socket;
-    };
-    let Ok(text) = raw.to_str() else {
-        return socket;
-    };
-    for part in text.split(',') {
-        let p = part.trim().trim_matches(|c| c == '[' || c == ']');
-        if let Ok(ip) = p.parse::<IpAddr>() {
-            return match ip {
-                IpAddr::V6(v) => v.to_ipv4_mapped().map(IpAddr::V4).unwrap_or(IpAddr::V6(v)),
-                v4 => v4,
-            };
-        }
-    }
-    socket
-}
-
 fn ok(body: Vec<u8>) -> Response {
     (
         StatusCode::OK,
@@ -377,7 +350,6 @@ fn failure(reason: &str) -> Response {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::net::Ipv4Addr;
 
     #[test]
     fn plus_is_space_and_bad_percent_is_rejected() {
@@ -387,39 +359,5 @@ mod tests {
         assert!(pct("%a").is_err());
         assert!(pct("%zz").is_err());
         assert!(pct("%0g").is_err());
-    }
-
-    #[test]
-    fn forwarded_for_uses_the_first_parseable_address() {
-        let sock = SocketAddr::from((Ipv4Addr::LOCALHOST, 9));
-        let mut headers = HeaderMap::new();
-        headers.insert(
-            "x-forwarded-for",
-            axum::http::HeaderValue::from_static("203.0.113.9, 198.51.100.1"),
-        );
-        assert_eq!(
-            source_ip(sock, &headers, false),
-            IpAddr::from(Ipv4Addr::LOCALHOST)
-        );
-        assert_eq!(
-            source_ip(sock, &headers, true),
-            IpAddr::from([203, 0, 113, 9])
-        );
-        headers.insert(
-            "x-forwarded-for",
-            axum::http::HeaderValue::from_static("nope, [2001:db8::1]"),
-        );
-        assert_eq!(
-            source_ip(sock, &headers, true),
-            "2001:db8::1".parse::<IpAddr>().unwrap()
-        );
-        let mapped = SocketAddr::new(
-            IpAddr::V6(Ipv4Addr::new(198, 51, 100, 4).to_ipv6_mapped()),
-            9,
-        );
-        assert_eq!(
-            source_ip(mapped, &HeaderMap::new(), false),
-            IpAddr::from([198, 51, 100, 4])
-        );
     }
 }

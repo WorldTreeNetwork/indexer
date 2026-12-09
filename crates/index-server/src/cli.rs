@@ -55,6 +55,8 @@ pub struct ServeArgs {
     #[command(flatten)]
     pub tracker: crate::tracker::TrackerArgs,
     #[command(flatten)]
+    pub client_addr: crate::client_addr::ClientAddrArgs,
+    #[command(flatten)]
     pub index_torrent: crate::index_torrent::IndexTorrentArgs,
     #[command(flatten)]
     pub mesh: crate::mesh::MeshSignalArgs,
@@ -97,12 +99,15 @@ pub fn parse_key(s: &str) -> Result<VerifyingKey> {
 
 impl ServeArgs {
     pub fn to_config(&self) -> Result<Config> {
+        let mut tracker = self.tracker.to_config();
+        tracker.trusted_proxies =
+            crate::client_addr::TrustedProxies::from_cidrs(self.client_addr.trusted_proxy.clone());
         Ok(Config {
             http_addr: self.http,
             reload_interval: (self.reload_secs > 0).then(|| Duration::from_secs(self.reload_secs)),
             lookup_cache_chunks: self.lookup_cache_chunks,
             torznab: self.torznab.to_config(),
-            tracker: self.tracker.to_config(),
+            tracker,
             index_torrent: self.index_torrent.to_config(),
             mesh: self.mesh.to_config(),
             search: self.search.to_config(),

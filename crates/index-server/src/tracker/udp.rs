@@ -96,7 +96,7 @@ async fn announce(state: &AppState, pkt: &[u8], src: SocketAddr, txn: u32) -> Ve
     if port == 0 {
         return error(txn, "invalid request");
     }
-    let (ip, _) = connid::normalize(src);
+    let ip = super::membership::socket_ip(src);
     let family = if ip.is_ipv4() { Family::V4 } else { Family::V6 };
     let numwant = if num_want < 0 {
         50

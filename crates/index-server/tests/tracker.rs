@@ -57,6 +57,13 @@ fn client_bound(ip: IpAddr) -> reqwest::Client {
         .unwrap()
 }
 
+fn trust_loopback(cfg: &mut Config) {
+    cfg.tracker.trusted_proxies =
+        index_server::client_addr::TrustedProxies::from_cidrs(vec!["127.0.0.1/32"
+            .parse()
+            .unwrap()]);
+}
+
 async fn boot(edit: impl FnOnce(&mut Config)) -> (tempfile::TempDir, Fixture, RunningServer) {
     let dir = tempfile::tempdir().unwrap();
     let records = vec![record("alpha", 1, "Alpha"), record("bravo", 2, "Bravo")];
@@ -887,7 +894,7 @@ async fn full_ip_cap_refuses_without_evicting() {
     let _lock = lock().await;
     let (_dir, _fixture, server) = boot(|cfg| {
         cfg.tracker.max_peers_per_ip = 1;
-        cfg.tracker.trust_forwarded_for = true;
+        trust_loopback(cfg);
     })
     .await;
     let c = client();
@@ -1013,10 +1020,7 @@ async fn invalid_requests_fail_before_the_rate_bucket() {
         Some("invalid request")
     );
 
-    let (_dir, _fixture, server) = boot(|cfg| {
-        cfg.tracker.trust_forwarded_for = false;
-    })
-    .await;
+    let (_dir, _fixture, server) = boot(|_| {}).await;
     let ignored = fetch(
         &c,
         &server,
@@ -1441,7 +1445,7 @@ async fn magnets_prefer_torznab_and_logs_omit_peer_ips() {
 
     let (_dir, _fixture, server) = boot(|cfg| {
         cfg.tracker.announce_urls = vec!["udp://tracker.example:6969/announce".into()];
-        cfg.tracker.trust_forwarded_for = true;
+        trust_loopback(cfg);
     })
     .await;
     assert!(
@@ -1666,16 +1670,16 @@ async fn one_udp_address_cannot_spend_anothers_first_announce() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn forwarded_for_does_not_mint_a_membership_bucket() {
+async fn trusted_proxy_splits_membership_and_the_default_does_not() {
     let _reset = guard_reset();
     let _lock = lock().await;
+    let same = client();
+
     let (_dir, _fixture, server) = boot(|cfg| {
-        cfg.tracker.trust_forwarded_for = true;
         cfg.tracker.membership_per_sec = 64;
         cfg.tracker.membership_per_source_per_sec = 1;
     })
     .await;
-    let same = client();
     let first = same
         .get(url(
             &server,
@@ -1707,19 +1711,60 @@ async fn forwarded_for_does_not_mint_a_membership_bucket() {
     assert_eq!(
         failure_reason(&second).as_deref(),
         Some("retry later"),
-        "two forwarded addresses on one socket share a bucket"
+        "with no trusted proxy two forwarded addresses share the socket bucket"
+    );
+    server.shutdown().await.unwrap();
+
+    let (_dir, _fixture, server) = boot(|cfg| {
+        trust_loopback(cfg);
+        cfg.tracker.membership_per_sec = 64;
+        cfg.tracker.membership_per_source_per_sec = 1;
+    })
+    .await;
+    let first = same
+        .get(url(
+            &server,
+            &announce_path(&unknown_hash(0xE4, 1), &[0xC4; 20], 4104, "&event=started"),
+        ))
+        .header("x-forwarded-for", "203.0.113.10")
+        .send()
+        .await
+        .unwrap()
+        .bytes()
+        .await
+        .unwrap();
+    assert_eq!(
+        failure_reason(&first).as_deref(),
+        Some("unregistered torrent")
+    );
+    let second = same
+        .get(url(
+            &server,
+            &announce_path(&unknown_hash(0xE4, 2), &[0xC5; 20], 4105, "&event=started"),
+        ))
+        .header("x-forwarded-for", "203.0.113.11")
+        .send()
+        .await
+        .unwrap()
+        .bytes()
+        .await
+        .unwrap();
+    assert_eq!(
+        failure_reason(&second).as_deref(),
+        Some("unregistered torrent"),
+        "a trusted proxy gives each resolved client its own bucket"
     );
     let other = client_bound(IpAddr::V4(Ipv4Addr::new(127, 0, 0, 2)));
     let third = fetch(
         &other,
         &server,
-        &announce_path(&unknown_hash(0xE3, 3), &[0xC3; 20], 4103, "&event=started"),
+        &announce_path(&unknown_hash(0xE4, 3), &[0xC6; 20], 4106, "&event=started"),
     )
     .await;
     assert_eq!(
         failure_reason(&third).as_deref(),
         Some("unregistered torrent"),
-        "a second socket still has its own bucket"
+        "an untrusted socket still has its own bucket"
     );
     server.shutdown().await.unwrap();
 }

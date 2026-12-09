@@ -17,6 +17,7 @@
 
 pub mod app;
 pub mod cli;
+pub mod client_addr;
 pub mod config;
 pub mod http;
 pub mod index_torrent;

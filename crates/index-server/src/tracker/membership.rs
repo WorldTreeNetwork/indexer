@@ -16,8 +16,9 @@ pub(crate) fn source_payload_bound(cap: usize) -> usize {
     cap.saturating_add(1).saturating_mul(SOURCE_ENTRY_MAX_BYTES)
 }
 
-/// Socket address after IPv4-mapped IPv6 is folded to IPv4. Membership keys
-/// use this, never `X-Forwarded-For` or the UDP IP field.
+/// Socket address after IPv4-mapped IPv6 is folded to IPv4. UDP membership
+/// uses this. HTTP membership uses [`crate::client_addr::client_ip`], which
+/// is this fold when the header is not trusted. The UDP IP field is ignored.
 pub(crate) fn socket_ip(peer: SocketAddr) -> IpAddr {
     match peer.ip() {
         IpAddr::V6(v) => v.to_ipv4_mapped().map(IpAddr::V4).unwrap_or(IpAddr::V6(v)),

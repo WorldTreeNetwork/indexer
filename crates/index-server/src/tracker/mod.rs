@@ -37,7 +37,8 @@ const CAP: usize = 1_000_000;
 pub struct TrackerConfig {
     pub udp_addr: SocketAddr,
     pub announce_urls: Vec<String>,
-    pub trust_forwarded_for: bool,
+    /// Reverse proxies allowed to set `X-Forwarded-For`. Empty ignores it.
+    pub trusted_proxies: crate::client_addr::TrustedProxies,
     pub interval_secs: u64,
     pub min_interval_secs: u64,
     pub max_swarms: usize,
@@ -59,7 +60,7 @@ impl Default for TrackerConfig {
         TrackerConfig {
             udp_addr: SocketAddr::from(([127, 0, 0, 1], 0)),
             announce_urls: Vec::new(),
-            trust_forwarded_for: false,
+            trusted_proxies: crate::client_addr::TrustedProxies::default(),
             interval_secs: 1800,
             min_interval_secs: 60,
             max_swarms: 16_384,
@@ -113,9 +114,6 @@ pub struct TrackerArgs {
     /// Public announce URL clients should use (repeatable).
     #[arg(long = "tracker-announce")]
     pub announce: Vec<String>,
-    /// Trust the first parseable address in `X-Forwarded-For` on HTTP.
-    #[arg(long = "tracker-trust-forwarded-for", default_value_t = false)]
-    pub trust_forwarded_for: bool,
     #[arg(long = "tracker-interval-secs", default_value_t = 1800)]
     pub interval_secs: u64,
     #[arg(long = "tracker-max-swarms", default_value_t = 16_384)]
@@ -131,7 +129,6 @@ impl TrackerArgs {
         TrackerConfig {
             udp_addr: self.udp,
             announce_urls: self.announce.clone(),
-            trust_forwarded_for: self.trust_forwarded_for,
             interval_secs: self.interval_secs,
             max_swarms: self.max_swarms,
             max_peers_total: self.max_peers,

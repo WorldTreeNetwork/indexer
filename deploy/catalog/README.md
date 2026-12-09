@@ -81,6 +81,35 @@ Sizing, from the 129M-record spike
 Until the first build is published, search replies carry `ranked: false`; check
 `journalctl -u catalog` for the indexer's progress.
 
+## Client address
+
+`--trusted-proxy <cidr>` is repeatable and defaults to none. With no value,
+HTTP announces, membership, and mesh signalling use the TCP socket address
+and ignore `X-Forwarded-For`. That is production today: the unit does not
+set the flag, and the gateway sends `X-Forwarded-Proto` only.
+
+When the TCP peer is inside a trusted CIDR, the server walks
+`X-Forwarded-For` from the right and takes the first address that is not
+itself trusted. A token that does not parse, including an empty token,
+ends the walk and the socket address is used. The walk does not skip that
+token. A missing header, or a header whose every address is trusted, also
+keeps the socket. A token parses as an IP, `[ip]`, `ipv4:port`, or
+`[ipv6]:port`. The port is not stored. IPv4-mapped IPv6 is folded to IPv4.
+
+That one address is the HTTP tracker peer, the membership source (then one
+IPv4 address or one IPv6 /64), and the mesh observed source. The mesh
+per-IP cap and the QUIC rewrite of a private host address both use it.
+UDP announces stay on the datagram source. `ip`, `ipv4`, and `ipv6` query
+parameters stay ignored.
+
+A trusted CIDR can set any client address, so name the gateway as the
+guest sees it (the host side of the VM network, not `10.201.138.138`; the
+unit listens on `0.0.0.0:8097`). Do not set `0.0.0.0/0` or `::/0`. The
+orchestrator adds the flag when the gateway sends the header.
+
+`--tracker-udp 127.0.0.1:6969` stays on the unit. Omitting it binds
+`0.0.0.0:6969`. There is no switch that turns the UDP tracker off.
+
 ## Rebuild the VM
 
 Spawn with both drives (the CLI has no flag for `extra_mounts`):
