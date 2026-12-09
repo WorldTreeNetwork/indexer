@@ -38,5 +38,10 @@ export function searchQueryString(query: Partial<SearchQuery>): string {
 
 /** A link to a search, base path included. */
 export function searchHref(query: Partial<SearchQuery>): ResolvedPathname {
-	return (resolve('/search') + searchQueryString(query)) as ResolvedPathname;
+	return (resolve('/search') + '/' + searchQueryString(query)) as ResolvedPathname;
+}
+
+/** A link to an item's page, base path included. The identifier travels in the query. */
+export function itemHref(identifier: string): ResolvedPathname {
+	return `${resolve('/item')}/?id=${encodeURIComponent(identifier)}` as ResolvedPathname;
 }

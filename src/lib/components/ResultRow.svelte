@@ -3,9 +3,9 @@
 	(title, identifier, type, size, collections, infohash) and its magnet.
 -->
 <script lang="ts">
-	import { resolve } from '$app/paths';
 	import { formatBytes, magnetUri } from '#lib/indexer/format.ts';
 	import { mediatypeInfo } from '#lib/indexer/mediatypes.ts';
+	import { itemHref } from '#lib/indexer/search-url.ts';
 	import type { IndexRecord } from '#lib/indexer/types.ts';
 	import Hash from './Hash.svelte';
 	import MediaGlyph from './MediaGlyph.svelte';
@@ -19,7 +19,7 @@
 	let { record, ordinal }: Props = $props();
 
 	const info = $derived(mediatypeInfo(record.mediatype));
-	const href = $derived(resolve('/item/[identifier]', { identifier: record.identifier }));
+	const href = $derived(itemHref(record.identifier));
 </script>
 
 <article

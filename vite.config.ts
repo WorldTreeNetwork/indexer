@@ -30,8 +30,9 @@ export default defineConfig({
 					filename.split(/[/\\]/).includes('node_modules') ? undefined : true,
 				experimental: { async: true }
 			},
-			// Item pages render in the browser: 200.html serves any path not prerendered.
-			adapter: adapter({ fallback: '200.html' }),
+			// Every route is prerendered. 404.html is the page a static host shows
+			// for a path that is not in the build (mjolnir.toml: fallback = "404.html").
+			adapter: adapter({ fallback: '404.html' }),
 			experimental: { remoteFunctions: true, forkPreloads: true }
 		})
 	],

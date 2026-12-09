@@ -1,6 +1,6 @@
 <!-- A collection's shelf: its member items as spines, each opening that item. -->
 <script lang="ts">
-	import { resolve } from '$app/paths';
+	import { itemHref } from '#lib/indexer/search-url.ts';
 	import type { IndexRecord } from '#lib/indexer/types.ts';
 	import MediaGlyph from '../MediaGlyph.svelte';
 
@@ -23,7 +23,7 @@
 			{#each members as m (m.identifier)}
 				<li>
 					<a
-						href={resolve('/item/[identifier]', { identifier: m.identifier })}
+						href={itemHref(m.identifier)}
 						class="group stone flex h-full items-start gap-3 border border-l-4 border-stone-300 border-l-gilt-600 p-3 hover:border-gilt-500"
 					>
 						<MediaGlyph mediatype={m.mediatype} class="mt-0.5 size-6 shrink-0 text-gilt-600" />
