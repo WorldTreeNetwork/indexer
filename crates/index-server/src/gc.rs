@@ -406,7 +406,7 @@ mod tests {
         )
         .unwrap();
         assert_eq!(planned.len(), 1);
-        assert!(!link.symlink_metadata().is_ok());
+        assert!(link.symlink_metadata().is_err());
         assert_eq!(std::fs::read(&target).unwrap(), b"keep-me");
     }
 

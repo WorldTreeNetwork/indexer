@@ -48,7 +48,7 @@ pub(crate) fn machine_cores() -> usize {
 /// Default indexing workers for a machine with `cores` logical CPUs:
 /// half the cores, at least one, and at most Tantivy's cap.
 pub(crate) fn default_index_threads_for(cores: usize) -> usize {
-    (cores / 2).max(1).min(MAX_INDEX_THREADS)
+    (cores / 2).clamp(1, MAX_INDEX_THREADS)
 }
 
 /// Indexing workers this process uses when `--search-index-threads` is omitted.
@@ -65,7 +65,7 @@ pub(crate) fn default_index_threads() -> usize {
 /// cores, the sum is one over that floor.
 pub(crate) fn merge_threads_for(index_threads: usize, cores: usize) -> usize {
     let room = cores.saturating_sub(index_threads.max(1));
-    room.max(1).min(TANTIVY_MERGE_THREADS)
+    room.clamp(1, TANTIVY_MERGE_THREADS)
 }
 
 /// Points in the indexer and the ranked request path where a test hook runs
