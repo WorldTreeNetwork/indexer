@@ -1,8 +1,10 @@
 ## ADDED Requirements
 
 ### Requirement: Segment garbage collection
-`index-server gc` SHALL be the only way the server removes files from a
-data directory, and `serve` SHALL NOT run it. The command SHALL take the
+`index-server gc` SHALL be the only command that unlinks a pack file at
+its published name, and `serve` SHALL NOT run it. The command SHALL refuse,
+creating neither the data directory nor the publisher lock, when the data
+directory or the installed manifest is missing. Otherwise it SHALL take the
 publisher lock for the data directory and SHALL exit non-zero, deleting
 nothing, when that lock is already held. It SHALL read the installed
 manifest and SHALL exit non-zero, deleting nothing, when the manifest is

@@ -7,7 +7,9 @@ gate order that decision left to the implementation.
 
 One order for dry run and `--delete`:
 
-1. Take the publisher lock. If it is held, exit non-zero and delete nothing.
+1. Refuse, creating neither the data directory nor `.publish.lock`, when
+   the data directory or `manifest.ixsm` is missing. Otherwise take the
+   publisher lock. If it is held, exit non-zero and delete nothing.
 2. Read `manifest.ixsm` and verify it with `--publisher-key`. On failure,
    exit non-zero and delete nothing. The lock is released on the way out.
 3. The referenced set is the pack path of each segment sequence the verified
@@ -18,10 +20,18 @@ One order for dry run and `--delete`:
 5. Dry run prints the eligible list and exits zero. `--delete` unlinks those
    paths while the lock is still held, and does not follow a symlink.
 
-The grace period is what keeps a pack a running server may still open, and
-a pack a crawl just wrote. The lock is what keeps a publisher from adopting
-an old unreferenced pack into a new manifest while this command unlinks it.
-Grace alone does not close that race. The lock is not held by `serve`.
+`--grace` is the file's own age, not the time since a manifest stopped
+listing it. A pack written days ago is eligible as soon as the installed
+manifest no longer names it. A running server stays safe because it maps
+the packs of the manifest it loaded, and a restart reads the installed
+manifest, whose packs this command keeps. The lock is what keeps a
+publisher from adopting an old unreferenced pack into a new manifest while
+this command unlinks it. Grace alone does not close that race. `serve`
+does not hold the lock. Run the command on the machine that runs the
+crawler: the lock does not cross a virtio-fs mount. `--grace 0` is
+allowed. A modification time in the future is never eligible. An unlink
+is not synced: a crash can bring a collected file back, and the next run
+removes it.
 
 ## What stays true
 

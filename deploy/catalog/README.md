@@ -110,6 +110,39 @@ orchestrator adds the flag when the gateway sends the header.
 `--tracker-udp 127.0.0.1:6969` stays on the unit. Omitting it binds
 `0.0.0.0:6969`. There is no switch that turns the UDP tracker off.
 
+## Pack garbage collection
+
+`index-server gc` removes segment files the installed manifest no longer
+names. It is a separate command. `serve` and the crawler do not run it.
+
+```bash
+index-server gc --data /var/lib/catalog/data --publisher-key <64 hex>
+index-server gc --data /var/lib/catalog/data --publisher-key <64 hex> --delete
+```
+
+With no `--delete` the command lists each eligible file and its length, then
+a total, and removes nothing. `--delete` unlinks those files and prints the
+same totals. `--grace` defaults to `24h` (`Nh`, `Nm`, `Ns`, or a number of
+seconds). A file is eligible when it is a direct child of `segments/`, the
+verified manifest does not name it, and its own modification time is strictly
+older than the grace period.
+
+The command refuses when the data directory or `manifest.ixsm` is missing,
+when the publisher lock is held, or when the manifest does not verify with
+`--publisher-key`. It leaves the manifest, listed packs, `.publish.lock`,
+`<data>/search`, and every path outside `segments/` in place.
+
+Run it in the catalog VM (`L8fUCdVsECbp8MKoeFvMXw`), on
+`/var/lib/catalog/data`, where the crawler runs. The publisher lock is local
+to one kernel and does not cross the virtio-fs mount, so a collector on the
+host does not exclude a crawl in the guest.
+
+Resume or reset a crashed crawl before `--delete`. After a crash,
+`emit.json` names packs that no manifest lists. Once they are older than
+the grace period, `--delete` removes them. Resume then spends the rest of
+the crawl and fails at install because a pack is missing. The installed
+manifest and the packs it lists stay.
+
 ## Rebuild the VM
 
 Spawn with both drives (the CLI has no flag for `extra_mounts`):

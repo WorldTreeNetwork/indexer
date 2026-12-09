@@ -22,7 +22,8 @@ a new one.
   `refresh`, and `rollup` do not call it.
 - It verifies the installed manifest with `--publisher-key` and refuses,
   deleting nothing, when that verification fails or the publisher lock is
-  held.
+  held. When the data directory or the installed manifest is missing, it
+  refuses before creating either the directory or the publisher lock.
 - It considers only regular files and symlinks that are direct children of
   `<data>/segments`. A file the manifest lists (`segments/s{seq:020}.seg`
   for a listed sequence) stays. Any other child whose modification time is

@@ -32,6 +32,8 @@ pub enum Cmd {
     Import(ImportArgs),
     /// Write a small synthetic signed data directory (demo / smoke tests).
     Fixture(FixtureArgs),
+    /// List or delete segment files the installed manifest does not reference.
+    Gc(crate::gc::GcArgs),
 }
 
 #[derive(Args, Debug)]
@@ -165,5 +167,6 @@ pub fn main() -> Result<()> {
             println!("{}", hex(&f.public_key().to_bytes()));
             Ok(())
         }
+        Cmd::Gc(a) => crate::gc::run(&a),
     }
 }
