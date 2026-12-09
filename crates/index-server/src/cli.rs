@@ -114,6 +114,7 @@ impl ServeArgs {
             mesh: self.mesh.to_config(),
             search: self.search.to_config(),
             proxy_protocol: self.client_addr.proxy_protocol,
+            forwarded_for_scope: self.client_addr.forwarded_for_scope,
             ..Config::new(&self.data, parse_key(&self.publisher_key)?)
         })
     }

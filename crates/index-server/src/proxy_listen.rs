@@ -8,16 +8,19 @@
 use std::future::Future;
 use std::io::ErrorKind;
 use std::net::SocketAddr;
+use std::pin::Pin;
 use std::sync::{Arc, Mutex};
+use std::task::Poll;
 
 use anyhow::{anyhow, Context, Result};
 use axum::extract::connect_info::Connected;
 use axum::serve::{IncomingStream, Listener};
 use axum::Router;
+use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::{mpsc, watch, OwnedSemaphorePermit, Semaphore};
 use tokio::task::{JoinError, JoinHandle, JoinSet};
-use tokio::time::Duration;
+use tokio::time::{Duration, Sleep};
 
 use crate::client_addr::{ObservedPeer, TrustedProxies};
 use crate::proxy_protocol::{
@@ -27,6 +30,9 @@ use crate::proxy_protocol::{
 /// Sockets accepted but not yet handed to hyper, including a header read.
 pub(crate) const ACCEPT_BUDGET: usize = 128;
 
+/// First-head cap under `connection` scope. Counts the head only.
+const FIRST_HEAD_MAX: usize = 8192;
+
 struct Ready {
     stream: TcpStream,
     peer: ObservedPeer,
@@ -34,36 +40,44 @@ struct Ready {
 }
 
 /// Flag-off listener. `accept` is axum's, then the peer is wrapped.
+///
+/// `check_first_head` is `connection` scope with a non-empty trusted list.
+/// The check runs when hyper first reads the socket, on that connection's
+/// task, and only for a peer inside the trusted list.
 pub(crate) struct DirectListener {
     inner: TcpListener,
+    trusted: TrustedProxies,
+    check_first_head: bool,
+    refusals: Arc<Mutex<RefusalWindow>>,
 }
 
 impl DirectListener {
-    pub(crate) fn new(inner: TcpListener) -> Self {
-        Self { inner }
+    pub(crate) fn new(inner: TcpListener, trusted: TrustedProxies, check_first_head: bool) -> Self {
+        Self {
+            inner,
+            trusted,
+            check_first_head,
+            refusals: Arc::new(Mutex::new(RefusalWindow::default())),
+        }
     }
 }
 
 impl Listener for DirectListener {
-    type Io = TcpStream;
+    type Io = ConnIo;
     type Addr = ObservedPeer;
 
     async fn accept(&mut self) -> (Self::Io, Self::Addr) {
         let (io, addr) = <TcpListener as Listener>::accept(&mut self.inner).await;
-        (
-            io,
-            ObservedPeer {
-                socket: addr,
-                proxy_header: false,
-            },
-        )
+        let stream = if self.check_first_head && self.trusted.contains(addr.ip()) {
+            ConnIo::checked(io, Arc::clone(&self.refusals))
+        } else {
+            ConnIo::plain(io)
+        };
+        (stream, ObservedPeer::new(addr, false))
     }
 
     fn local_addr(&self) -> std::io::Result<Self::Addr> {
-        Ok(ObservedPeer {
-            socket: self.inner.local_addr()?,
-            proxy_header: false,
-        })
+        Ok(ObservedPeer::new(self.inner.local_addr()?, false))
     }
 }
 
@@ -87,22 +101,19 @@ impl Listener for QueueListener {
     }
 
     fn local_addr(&self) -> std::io::Result<Self::Addr> {
-        Ok(ObservedPeer {
-            socket: self.local,
-            proxy_header: false,
-        })
+        Ok(ObservedPeer::new(self.local, false))
     }
 }
 
 impl Connected<IncomingStream<'_, DirectListener>> for ObservedPeer {
     fn connect_info(stream: IncomingStream<'_, DirectListener>) -> Self {
-        *stream.remote_addr()
+        stream.remote_addr().clone()
     }
 }
 
 impl Connected<IncomingStream<'_, QueueListener>> for ObservedPeer {
     fn connect_info(stream: IncomingStream<'_, QueueListener>) -> Self {
-        *stream.remote_addr()
+        stream.remote_addr().clone()
     }
 }
 
@@ -295,10 +306,7 @@ impl AcceptLoop {
             return self
                 .enqueue(Ready {
                     stream,
-                    peer: ObservedPeer {
-                        socket: addr,
-                        proxy_header: false,
-                    },
+                    peer: ObservedPeer::new(addr, false),
                     _permit: permit,
                 })
                 .await;
@@ -316,14 +324,10 @@ impl AcceptLoop {
             match read_proxy_header(&stream, HEADER_TIMEOUT).await {
                 Ok(header) => {
                     let peer = match header {
-                        Header::Tcp { ip, port } => ObservedPeer {
-                            socket: SocketAddr::new(ip, port),
-                            proxy_header: true,
-                        },
-                        Header::NoAddress => ObservedPeer {
-                            socket: addr,
-                            proxy_header: true,
-                        },
+                        Header::Tcp { ip, port } => {
+                            ObservedPeer::new(SocketAddr::new(ip, port), true)
+                        }
+                        Header::NoAddress => ObservedPeer::new(addr, true),
                     };
                     if tx
                         .send(Ready {
@@ -382,16 +386,263 @@ async fn recv_dead(rx: &mut mpsc::UnboundedReceiver<()>) {
 }
 
 fn record_refusal(refusals: &Mutex<RefusalWindow>) {
+    if let Some(count) = note_window(refusals) {
+        tracing::warn!(refusals = count, "proxy protocol header refused");
+    }
+}
+
+fn record_head_refusal(refusals: &Mutex<RefusalWindow>) {
+    if let Some(count) = note_window(refusals) {
+        tracing::warn!(refusals = count, "forwarded-for first head refused");
+    }
+}
+
+fn note_window(refusals: &Mutex<RefusalWindow>) -> Option<u64> {
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| u64::try_from(d.as_millis()).unwrap_or(u64::MAX))
         .unwrap_or(0);
-    let count = {
-        let mut window = refusals.lock().unwrap_or_else(|err| err.into_inner());
-        note_refusal(&mut window, now)
-    };
-    if let Some(count) = count {
-        tracing::warn!(refusals = count, "proxy protocol header refused");
+    let mut window = refusals.lock().unwrap_or_else(|err| err.into_inner());
+    note_refusal(&mut window, now)
+}
+
+/// Bytes hyper will read. `Check` validates the first head before any of
+/// them are delivered. A refusal returns an error and drops later writes,
+/// so the client gets no HTTP response.
+pub(crate) struct ConnIo {
+    inner: TcpStream,
+    prefix: Vec<u8>,
+    head: Vec<u8>,
+    mode: IoMode,
+    deadline: Option<Pin<Box<Sleep>>>,
+    refusals: Option<Arc<Mutex<RefusalWindow>>>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum IoMode {
+    Check,
+    Pass,
+    Closed,
+}
+
+enum HeadScan {
+    NeedMore,
+    Done,
+    Bad,
+}
+
+impl ConnIo {
+    fn plain(inner: TcpStream) -> Self {
+        Self {
+            inner,
+            prefix: Vec::new(),
+            head: Vec::new(),
+            mode: IoMode::Pass,
+            deadline: None,
+            refusals: None,
+        }
+    }
+
+    fn checked(inner: TcpStream, refusals: Arc<Mutex<RefusalWindow>>) -> Self {
+        Self::checked_for(inner, refusals, HEADER_TIMEOUT)
+    }
+
+    fn checked_for(
+        inner: TcpStream,
+        refusals: Arc<Mutex<RefusalWindow>>,
+        timeout: Duration,
+    ) -> Self {
+        Self {
+            inner,
+            prefix: Vec::new(),
+            head: Vec::new(),
+            mode: IoMode::Check,
+            deadline: Some(Box::pin(tokio::time::sleep(timeout))),
+            refusals: Some(refusals),
+        }
+    }
+
+    fn refuse(&mut self) {
+        self.mode = IoMode::Closed;
+        self.deadline = None;
+        self.head.clear();
+        self.prefix.clear();
+        if let Some(refusals) = self.refusals.as_ref() {
+            record_head_refusal(refusals);
+        }
+    }
+}
+
+/// `Done` means `buf` begins with one CRLF head of at most [`FIRST_HEAD_MAX`]
+/// bytes and may continue with body bytes, which the caller replays.
+/// A head that begins with `\r\n` is `Bad`: hyper would skip that empty
+/// line and parse a later request this read did not check.
+fn scan_first_head(buf: &[u8]) -> HeadScan {
+    if buf.len() >= 2 && buf[0] == b'\r' && buf[1] == b'\n' {
+        return HeadScan::Bad;
+    }
+    let mut i = 0;
+    while i < buf.len() && i < FIRST_HEAD_MAX {
+        if buf[i] == b'\n' {
+            return HeadScan::Bad;
+        }
+        if buf[i] != b'\r' {
+            i += 1;
+            continue;
+        }
+        if i + 1 >= buf.len() {
+            return if buf.len() >= FIRST_HEAD_MAX {
+                HeadScan::Bad
+            } else {
+                HeadScan::NeedMore
+            };
+        }
+        if buf[i + 1] != b'\n' {
+            return HeadScan::Bad;
+        }
+        if i + 2 >= buf.len() {
+            return if buf.len() >= FIRST_HEAD_MAX {
+                HeadScan::Bad
+            } else {
+                HeadScan::NeedMore
+            };
+        }
+        if buf[i + 2] != b'\r' {
+            i += 2;
+            continue;
+        }
+        if i + 3 >= buf.len() {
+            return if buf.len() >= FIRST_HEAD_MAX {
+                HeadScan::Bad
+            } else {
+                HeadScan::NeedMore
+            };
+        }
+        if buf[i + 3] != b'\n' {
+            return HeadScan::Bad;
+        }
+        return if i + 4 <= FIRST_HEAD_MAX {
+            HeadScan::Done
+        } else {
+            HeadScan::Bad
+        };
+    }
+    if buf.len() >= FIRST_HEAD_MAX {
+        HeadScan::Bad
+    } else {
+        HeadScan::NeedMore
+    }
+}
+
+impl AsyncRead for ConnIo {
+    fn poll_read(
+        mut self: Pin<&mut Self>,
+        cx: &mut std::task::Context<'_>,
+        buf: &mut ReadBuf<'_>,
+    ) -> Poll<std::io::Result<()>> {
+        loop {
+            if self.mode == IoMode::Closed {
+                return Poll::Ready(Err(std::io::Error::new(
+                    ErrorKind::ConnectionAborted,
+                    "first head refused",
+                )));
+            }
+            if self.mode == IoMode::Pass {
+                if !self.prefix.is_empty() {
+                    let n = buf.remaining().min(self.prefix.len());
+                    buf.put_slice(&self.prefix[..n]);
+                    self.prefix.drain(..n);
+                    return Poll::Ready(Ok(()));
+                }
+                return Pin::new(&mut self.inner).poll_read(cx, buf);
+            }
+            if let Some(deadline) = self.deadline.as_mut() {
+                if deadline.as_mut().poll(cx).is_ready() {
+                    self.refuse();
+                    return Poll::Ready(Err(std::io::Error::new(
+                        ErrorKind::TimedOut,
+                        "first head timed out",
+                    )));
+                }
+            }
+            let mut tmp = [0u8; 2048];
+            let mut read = ReadBuf::new(&mut tmp);
+            match Pin::new(&mut self.inner).poll_read(cx, &mut read) {
+                Poll::Pending => return Poll::Pending,
+                Poll::Ready(Err(err)) => {
+                    self.refuse();
+                    return Poll::Ready(Err(err));
+                }
+                Poll::Ready(Ok(())) => {
+                    let filled = read.filled();
+                    if filled.is_empty() {
+                        self.refuse();
+                        return Poll::Ready(Err(std::io::Error::new(
+                            ErrorKind::UnexpectedEof,
+                            "first head closed",
+                        )));
+                    }
+                    self.head.extend_from_slice(filled);
+                    match scan_first_head(&self.head) {
+                        HeadScan::NeedMore => {}
+                        HeadScan::Bad => {
+                            self.refuse();
+                            return Poll::Ready(Err(std::io::Error::new(
+                                ErrorKind::InvalidData,
+                                "first head refused",
+                            )));
+                        }
+                        HeadScan::Done => {
+                            self.prefix = std::mem::take(&mut self.head);
+                            self.mode = IoMode::Pass;
+                            self.deadline = None;
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+impl AsyncWrite for ConnIo {
+    fn poll_write(
+        mut self: Pin<&mut Self>,
+        cx: &mut std::task::Context<'_>,
+        buf: &[u8],
+    ) -> Poll<std::io::Result<usize>> {
+        if self.mode == IoMode::Closed {
+            return Poll::Ready(Err(std::io::Error::new(
+                ErrorKind::BrokenPipe,
+                "first head refused",
+            )));
+        }
+        Pin::new(&mut self.inner).poll_write(cx, buf)
+    }
+
+    fn poll_flush(
+        mut self: Pin<&mut Self>,
+        cx: &mut std::task::Context<'_>,
+    ) -> Poll<std::io::Result<()>> {
+        if self.mode == IoMode::Closed {
+            return Poll::Ready(Err(std::io::Error::new(
+                ErrorKind::BrokenPipe,
+                "first head refused",
+            )));
+        }
+        Pin::new(&mut self.inner).poll_flush(cx)
+    }
+
+    fn poll_shutdown(
+        mut self: Pin<&mut Self>,
+        cx: &mut std::task::Context<'_>,
+    ) -> Poll<std::io::Result<()>> {
+        if self.mode == IoMode::Closed {
+            return Poll::Ready(Err(std::io::Error::new(
+                ErrorKind::BrokenPipe,
+                "first head refused",
+            )));
+        }
+        Pin::new(&mut self.inner).poll_shutdown(cx)
     }
 }
 
@@ -452,5 +703,69 @@ mod tests {
         let handle = tokio::spawn(panic_accept());
         let err = accept_task_result(handle.await).unwrap_err();
         assert!(err.to_string().contains("proxy accept task ended"), "{err}");
+    }
+
+    #[test]
+    fn first_head_scan_matches_the_framing_rule() {
+        let ok = b"GET /announce HTTP/1.1\r\nHost: x\r\n\r\n";
+        assert!(matches!(scan_first_head(ok), HeadScan::Done));
+        let mut with_body = ok.to_vec();
+        with_body.extend_from_slice(&[b'\n'; 100]);
+        assert!(
+            matches!(scan_first_head(&with_body), HeadScan::Done),
+            "bytes past the terminator are body, not a second head"
+        );
+        assert!(matches!(scan_first_head(b"GET"), HeadScan::NeedMore));
+        assert!(matches!(scan_first_head(b"\r"), HeadScan::NeedMore));
+        assert!(matches!(
+            scan_first_head(b"GET / HTTP/1.1\nHost: x\r\n\r\n"),
+            HeadScan::Bad
+        ));
+        assert!(matches!(
+            scan_first_head(b"GET / HTTP/1.1\r\nHost: x\rX\r\n\r\n"),
+            HeadScan::Bad
+        ));
+        assert!(matches!(scan_first_head(b"\r\n\r\n"), HeadScan::Bad));
+        assert!(matches!(
+            scan_first_head(b"\r\nGET / HTTP/1.1\r\nHost: x\r\n\r\n"),
+            HeadScan::Bad
+        ));
+        let bare = b"GET /announce?info_hash=aa&peer_id=bb&port=1111 HTTP/1.1\r\nHost: x\r\nX-Pad: a\nX-Forwarded-For: 203.0.113.66\n\n";
+        assert!(matches!(scan_first_head(bare), HeadScan::Bad));
+        assert!(matches!(
+            scan_first_head(&vec![b'A'; FIRST_HEAD_MAX]),
+            HeadScan::Bad
+        ));
+        assert!(matches!(
+            scan_first_head(&vec![b'A'; FIRST_HEAD_MAX - 1]),
+            HeadScan::NeedMore
+        ));
+        let mut exact = vec![b'A'; FIRST_HEAD_MAX - 4];
+        exact.extend_from_slice(b"\r\n\r\n");
+        assert_eq!(exact.len(), FIRST_HEAD_MAX);
+        assert!(matches!(scan_first_head(&exact), HeadScan::Done));
+        let mut over = vec![b'A'; FIRST_HEAD_MAX - 3];
+        over.extend_from_slice(b"\r\n\r\n");
+        assert!(matches!(scan_first_head(&over), HeadScan::Bad));
+    }
+
+    #[tokio::test]
+    async fn an_unfinished_first_head_times_out() {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let (client, accepted) = tokio::join!(TcpStream::connect(addr), listener.accept());
+        let _client = client.unwrap();
+        let (server, _) = accepted.unwrap();
+        let refusals = Arc::new(Mutex::new(RefusalWindow::default()));
+        let mut io = ConnIo::checked_for(server, Arc::clone(&refusals), Duration::from_millis(50));
+        let mut buf = [0u8; 8];
+        use tokio::io::AsyncReadExt;
+        let err = io.read(&mut buf).await.unwrap_err();
+        assert_eq!(err.kind(), ErrorKind::TimedOut, "{err}");
+        let again = {
+            let mut window = refusals.lock().unwrap();
+            note_refusal(&mut window, 0)
+        };
+        assert!(again.is_none(), "the timeout already logged this second");
     }
 }

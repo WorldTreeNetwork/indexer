@@ -265,6 +265,7 @@ struct Inner {
     index_torrent: crate::index_torrent::Runtime,
     mesh: crate::mesh::Runtime,
     ranked: crate::ranked::Runtime,
+    forwarded_for_scope: crate::client_addr::ForwardedForScope,
 }
 
 /// Cheap-to-clone handle every protocol module shares.
@@ -308,6 +309,7 @@ impl AppState {
             index_torrent: crate::index_torrent::Runtime::new(cfg.index_torrent.clone()),
             mesh,
             ranked,
+            forwarded_for_scope: cfg.forwarded_for_scope,
         })))
     }
 
@@ -370,6 +372,10 @@ impl AppState {
 
     pub fn mesh(&self) -> &crate::mesh::Runtime {
         &self.0.mesh
+    }
+
+    pub fn forwarded_for_scope(&self) -> crate::client_addr::ForwardedForScope {
+        self.0.forwarded_for_scope
     }
 
     /// Track `infohash` without an index lookup. Idempotent. Not persisted.

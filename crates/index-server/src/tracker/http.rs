@@ -39,9 +39,10 @@ async fn announce(
             .map(|value| value.to_str().ok()),
     );
     let client = crate::client_addr::observed_client(
-        peer,
+        &peer,
         forwarded.as_deref(),
         &st.tracker().cfg.trusted_proxies,
+        st.forwarded_for_scope(),
     );
     let input = match announce_from(&parsed, client) {
         Ok(v) => v,

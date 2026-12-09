@@ -4,20 +4,26 @@ use std::net::SocketAddr;
 use std::time::Duration;
 
 use anyhow::{Context, Result};
+use axum::extract::{ConnectInfo, Request, State};
 use axum::http::{header, HeaderName, Method};
+use axum::middleware::{from_fn_with_state, Next};
+use axum::response::Response;
 use axum::Router;
 use tokio::sync::watch;
 use tokio::task::JoinSet;
 use tower_http::cors::{Any, CorsLayer};
 
+use crate::client_addr::ForwardedForScope;
 use crate::config::Config;
 use crate::state::{AppState, ReloadOutcome};
 
 /// Every HTTP route of the binary. A protocol lane adds one `.merge` line.
 pub fn router(state: AppState) -> Router {
     // Mesh is merged after CORS so the layer does not cover `/mesh/v1` and
-    // the allow-list stays GET/HEAD/OPTIONS.
+    // the allow-list stays GET/HEAD/OPTIONS. The latch is outside that merge:
+    // a layer above `merge(mesh)` would miss `/mesh/v1`.
     let mesh = crate::mesh::routes(state.mesh().enabled());
+    let latch = state.clone();
     Router::new()
         .merge(crate::http::routes())
         .merge(crate::torznab::routes())
@@ -26,7 +32,33 @@ pub fn router(state: AppState) -> Router {
         .merge(crate::index_torrent::routes())
         .layer(cors())
         .merge(mesh)
+        .layer(from_fn_with_state(latch, latch_forwarded))
         .with_state(state)
+}
+
+/// `connection` stores the walk of the first request hyper parsed, including
+/// a 404. `request` leaves the cell empty and each handler walks its own header.
+async fn latch_forwarded(
+    State(st): State<AppState>,
+    ConnectInfo(peer): ConnectInfo<crate::client_addr::ObservedPeer>,
+    req: Request,
+    next: Next,
+) -> Response {
+    if st.forwarded_for_scope() == ForwardedForScope::Connection {
+        let forwarded = crate::client_addr::join_forwarded(
+            req.headers()
+                .get_all("x-forwarded-for")
+                .iter()
+                .map(|value| value.to_str().ok()),
+        );
+        let _ = crate::client_addr::observed_client(
+            &peer,
+            forwarded.as_deref(),
+            &st.tracker().cfg.trusted_proxies,
+            ForwardedForScope::Connection,
+        );
+    }
+    next.run(req).await
 }
 
 /// Public, read-only API: any origin may GET/HEAD with Range.
@@ -115,6 +147,13 @@ pub async fn start(cfg: Config) -> Result<RunningServer> {
             "--proxy-protocol is on and no --trusted-proxy is set; serving every connection as today"
         );
     }
+    if cfg.forwarded_for_scope == ForwardedForScope::Connection
+        && cfg.tracker.trusted_proxies.is_empty()
+    {
+        tracing::warn!(
+            "--forwarded-for-scope connection is set and no --trusted-proxy is set; serving every connection as today"
+        );
+    }
     let app = router(state.clone());
     let mut stop = rx.clone();
     if cfg.proxy_protocol {
@@ -123,7 +162,13 @@ pub async fn start(cfg: Config) -> Result<RunningServer> {
             crate::proxy_listen::serve_proxied(listener, app, trusted, stop).await
         });
     } else {
-        let listener = crate::proxy_listen::DirectListener::new(listener);
+        let check_first_head = cfg.forwarded_for_scope == ForwardedForScope::Connection
+            && !cfg.tracker.trusted_proxies.is_empty();
+        let listener = crate::proxy_listen::DirectListener::new(
+            listener,
+            cfg.tracker.trusted_proxies.clone(),
+            check_first_head,
+        );
         tasks.spawn(async move {
             axum::serve(
                 listener,

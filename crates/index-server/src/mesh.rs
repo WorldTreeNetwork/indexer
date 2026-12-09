@@ -306,9 +306,10 @@ async fn upgrade(
             .map(|value| value.to_str().ok()),
     );
     let ip = crate::client_addr::observed_client(
-        peer,
+        &peer,
         forwarded.as_deref(),
         &state.tracker().cfg.trusted_proxies,
+        state.forwarded_for_scope(),
     );
     ws.max_message_size(FRAME)
         .max_frame_size(FRAME)

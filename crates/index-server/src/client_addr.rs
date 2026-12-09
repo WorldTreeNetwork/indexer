@@ -6,6 +6,7 @@
 
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 use std::str::FromStr;
+use std::sync::{Arc, OnceLock};
 
 /// One `<ip>/<prefix>` allowlist entry. Host bits are cleared.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -157,26 +158,80 @@ pub fn client_ip(peer: SocketAddr, forwarded: Option<&str>, trusted: &TrustedPro
     socket
 }
 
+/// How far one `X-Forwarded-For` walk applies.
+///
+/// `request` walks each request. `connection` walks the first parsed
+/// request and reuses that address. An accepted PROXY header ignores both.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, clap::ValueEnum)]
+pub enum ForwardedForScope {
+    /// Walk `X-Forwarded-For` on the request being served.
+    #[default]
+    Request,
+    /// Latch the first parsed request's walk for the rest of the connection.
+    Connection,
+}
+
+impl std::fmt::Display for ForwardedForScope {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Self::Request => "request",
+            Self::Connection => "connection",
+        })
+    }
+}
+
 /// TCP peer plus whether a PROXY header on this connection supplied the address.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+///
+/// Not `Copy`: the latch cell is shared by every clone axum puts on a request.
+#[derive(Clone, Debug)]
 pub struct ObservedPeer {
     pub socket: SocketAddr,
     /// Set when a trusted peer's PROXY header was accepted, including a
     /// no-address header (`UNKNOWN`, `LOCAL`, `UNSPEC`).
     pub proxy_header: bool,
+    /// Filled by the first `connection`-scope walk. PROXY and `request` leave it empty.
+    latch: Arc<OnceLock<IpAddr>>,
+}
+
+impl PartialEq for ObservedPeer {
+    fn eq(&self, other: &Self) -> bool {
+        self.socket == other.socket
+            && self.proxy_header == other.proxy_header
+            && Arc::ptr_eq(&self.latch, &other.latch)
+    }
+}
+
+impl Eq for ObservedPeer {}
+
+impl ObservedPeer {
+    pub fn new(socket: SocketAddr, proxy_header: bool) -> Self {
+        Self {
+            socket,
+            proxy_header,
+            latch: Arc::new(OnceLock::new()),
+        }
+    }
 }
 
 /// Address to store. An accepted PROXY header is the whole answer:
 /// `X-Forwarded-For` is ignored for every request on that connection.
+///
+/// `connection` stores the first walk on `peer` and returns it afterwards.
+/// `request` does not write the cell.
 pub fn observed_client(
-    peer: ObservedPeer,
+    peer: &ObservedPeer,
     forwarded: Option<&str>,
     trusted: &TrustedProxies,
+    scope: ForwardedForScope,
 ) -> IpAddr {
     if peer.proxy_header {
-        fold(peer.socket.ip())
-    } else {
-        client_ip(peer.socket, forwarded, trusted)
+        return fold(peer.socket.ip());
+    }
+    match scope {
+        ForwardedForScope::Request => client_ip(peer.socket, forwarded, trusted),
+        ForwardedForScope::Connection => *peer
+            .latch
+            .get_or_init(|| client_ip(peer.socket, forwarded, trusted)),
     }
 }
 
@@ -189,6 +244,13 @@ pub struct ClientAddrArgs {
     /// Read a PROXY protocol header from a trusted peer. Off by default.
     #[arg(long = "proxy-protocol", default_value_t = false)]
     pub proxy_protocol: bool,
+    /// `request` walks each header. `connection` latches the first parsed request.
+    #[arg(
+        long = "forwarded-for-scope",
+        value_enum,
+        default_value_t = ForwardedForScope::Request
+    )]
+    pub forwarded_for_scope: ForwardedForScope,
 }
 
 fn err(message: impl Into<String>) -> CidrParseError {
@@ -472,45 +534,136 @@ mod tests {
         let defaults = Probe::try_parse_from(["probe"]).unwrap();
         assert!(defaults.addr.trusted_proxy.is_empty());
         assert!(!defaults.addr.proxy_protocol);
+        assert_eq!(
+            defaults.addr.forwarded_for_scope,
+            ForwardedForScope::Request
+        );
         assert!(
             Probe::try_parse_from(["probe", "--proxy-protocol"])
                 .unwrap()
                 .addr
                 .proxy_protocol
         );
+        assert_eq!(
+            Probe::try_parse_from(["probe", "--forwarded-for-scope", "connection"])
+                .unwrap()
+                .addr
+                .forwarded_for_scope,
+            ForwardedForScope::Connection
+        );
         assert!(Probe::try_parse_from(["probe", "--trusted-proxy", "127.0.0.1"]).is_err());
+        assert!(Probe::try_parse_from(["probe", "--forwarded-for-scope", "nope"]).is_err());
     }
 
     #[test]
     fn an_accepted_proxy_header_ignores_forwarded_for() {
         let trusted = proxies(&["127.0.0.1/32", "203.0.113.9/32"]);
-        let peer = ObservedPeer {
-            socket: SocketAddr::from((Ipv4Addr::new(203, 0, 113, 9), 51000)),
-            proxy_header: true,
-        };
+        let peer = ObservedPeer::new(
+            SocketAddr::from((Ipv4Addr::new(203, 0, 113, 9), 51000)),
+            true,
+        );
         assert_eq!(
-            observed_client(peer, Some("198.51.100.8"), &trusted),
+            observed_client(
+                &peer,
+                Some("198.51.100.8"),
+                &trusted,
+                ForwardedForScope::Connection
+            ),
             IpAddr::from([203, 0, 113, 9])
         );
-        let mapped = ObservedPeer {
-            socket: SocketAddr::new(
+        let mapped = ObservedPeer::new(
+            SocketAddr::new(
                 IpAddr::V6(Ipv4Addr::new(203, 0, 113, 8).to_ipv6_mapped()),
                 9,
             ),
-            proxy_header: true,
-        };
+            true,
+        );
         assert_eq!(
-            observed_client(mapped, Some("198.51.100.8"), &trusted),
+            observed_client(
+                &mapped,
+                Some("198.51.100.8"),
+                &trusted,
+                ForwardedForScope::Request
+            ),
             IpAddr::from([203, 0, 113, 8])
         );
-        let plain = ObservedPeer {
-            socket: v4([127, 0, 0, 1]),
-            proxy_header: false,
-        };
+        let plain = ObservedPeer::new(v4([127, 0, 0, 1]), false);
         // The socket is trusted and this hop is not, so the header is the client.
         assert_eq!(
-            observed_client(plain, Some("198.51.100.8"), &trusted),
+            observed_client(
+                &plain,
+                Some("198.51.100.8"),
+                &trusted,
+                ForwardedForScope::Request
+            ),
             IpAddr::from([198, 51, 100, 8])
+        );
+    }
+
+    #[test]
+    fn connection_scope_reuses_the_first_walk_and_request_does_not() {
+        let trusted = proxies(&["127.0.0.1/32"]);
+        let peer = ObservedPeer::new(v4([127, 0, 0, 1]), false);
+        let first = IpAddr::from([203, 0, 113, 9]);
+        assert_eq!(
+            observed_client(
+                &peer,
+                Some("203.0.113.9"),
+                &trusted,
+                ForwardedForScope::Connection
+            ),
+            first
+        );
+        assert_eq!(
+            observed_client(
+                &peer,
+                Some("198.51.100.8"),
+                &trusted,
+                ForwardedForScope::Connection
+            ),
+            first,
+            "a later header does not replace the latch"
+        );
+        assert_eq!(
+            observed_client(&peer, None, &trusted, ForwardedForScope::Connection),
+            first
+        );
+
+        let each = ObservedPeer::new(v4([127, 0, 0, 1]), false);
+        assert_eq!(
+            observed_client(
+                &each,
+                Some("203.0.113.9"),
+                &trusted,
+                ForwardedForScope::Request
+            ),
+            first
+        );
+        assert_eq!(
+            observed_client(
+                &each,
+                Some("198.51.100.8"),
+                &trusted,
+                ForwardedForScope::Request
+            ),
+            IpAddr::from([198, 51, 100, 8])
+        );
+
+        let socket = ObservedPeer::new(v4([127, 0, 0, 1]), false);
+        let sock = IpAddr::from([127, 0, 0, 1]);
+        assert_eq!(
+            observed_client(&socket, None, &trusted, ForwardedForScope::Connection),
+            sock
+        );
+        assert_eq!(
+            observed_client(
+                &socket,
+                Some("203.0.113.9"),
+                &trusted,
+                ForwardedForScope::Connection
+            ),
+            sock,
+            "a missing first header latches the socket"
         );
     }
 }

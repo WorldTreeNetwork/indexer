@@ -6,7 +6,7 @@ Requires=var-lib-catalog-data.mount
 [Service]
 User=catalog
 Group=catalog
-ExecStart=/usr/local/bin/index-server serve --data /var/lib/catalog/data --publisher-key e762acb0882b36489dc43856061643c67b137291eb8edc381fc6ff860f146772 --http 0.0.0.0:8097 --tracker-udp 127.0.0.1:6969 --tracker-announce https://catalog.worldtree.network/announce --index-webseed-url https://catalog.worldtree.network/webseed/ --mesh-per-ip 4096 --reload-secs 60
+ExecStart=/usr/local/bin/index-server serve --data /var/lib/catalog/data --publisher-key e762acb0882b36489dc43856061643c67b137291eb8edc381fc6ff860f146772 --http 0.0.0.0:8097 --tracker-udp 127.0.0.1:6969 --tracker-announce https://catalog.worldtree.network/announce --index-webseed-url https://catalog.worldtree.network/webseed/ --trusted-proxy 45.76.77.97/32 --forwarded-for-scope connection --reload-secs 60
 Restart=on-failure
 RestartSec=3
 NoNewPrivileges=yes

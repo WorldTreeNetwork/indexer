@@ -92,11 +92,20 @@ required.
 The close is on this server. The gateway repo is out of scope. Under
 `connection`, a trusted peer, and no accepted PROXY header, the
 listener reads the first head up to `\r\n\r\n` on that connection's
-task (8192 bytes, 5 seconds, same bounds as the gateway's header
-read). A bare LF or a bare CR closes the connection with no response
-and stores no peer. A CRLF head is replayed to hyper, and the latch is
-the walk of that head. `request` does not do this read. The VM unit
-gains `--trusted-proxy` only in the same change as this close.
+task. The 8192-byte cap counts the head only. Bytes read past the
+terminator, including a body that arrived with the head, are replayed
+to hyper. The gateway's own buffer is 8192 and then it adds the stamp,
+so a client head near that cap can pass the gateway and be closed
+here. That fails closed. A bare LF or a bare CR closes the connection
+with no response and stores no peer. A first head that begins with
+`\r\n` closes the same way: hyper would skip that empty line and parse
+a later request this read did not check. A head of 8192 bytes with no
+`\r\n\r\n`, or no terminator within 5 seconds, closes the same way.
+Refusals are counted and logged at most once per second, with no
+claimed address, the same window as a refused PROXY header. A CRLF
+head that does not begin with `\r\n` is replayed to hyper, and the
+latch is the walk of that head. `request` does not do this read. The
+VM unit gains `--trusted-proxy` only in the same change as this close.
 
 ## Threats this does not take
 

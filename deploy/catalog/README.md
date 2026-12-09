@@ -97,8 +97,17 @@ Until the first build is published, search replies carry `ranked: false`; check
 
 `--trusted-proxy <cidr>` is repeatable and defaults to none. With no value,
 HTTP announces, membership, and mesh signalling use the TCP socket address
-and ignore `X-Forwarded-For`. That is production today: the unit does not
-set the flag, and the gateway sends `X-Forwarded-Proto` only.
+and ignore `X-Forwarded-For`.
+
+`--forwarded-for-scope` is `request` (the default) or `connection`.
+`request` walks `X-Forwarded-For` on every request. Use it for a proxy
+that sets the header on every request and may reuse one upstream
+connection for different clients (nginx, Caddy). `connection` resolves
+the address once, from the first request the server parses on that TCP
+connection, whatever the route, and reuses it. A later `X-Forwarded-For`
+on that connection is ignored. A first request with no usable header
+latches the socket address. An accepted PROXY header, when
+`--proxy-protocol` is on, still wins, and the scope does not apply.
 
 When the TCP peer is inside a trusted CIDR, the server walks
 `X-Forwarded-For` from the right and takes the first address that is not
@@ -111,51 +120,56 @@ keeps the socket. A token parses as an IP, `[ip]`, `ipv4:port`, or
 That one address is the HTTP tracker peer, the membership source (then one
 IPv4 address or one IPv6 /64), and the mesh observed source. The mesh
 per-IP cap and the QUIC rewrite of a private host address both use it.
-UDP announces stay on the datagram source. `ip`, `ipv4`, and `ipv6` query
-parameters stay ignored.
+UDP announces stay on the datagram source and do not read the scope.
+`ip`, `ipv4`, and `ipv6` query parameters stay ignored.
 
-A trusted CIDR can set any client address, so name the gateway as the
-guest sees it (the host side of the VM network, not `10.201.138.138`; the
-unit listens on `0.0.0.0:8097`). Do not set `0.0.0.0/0` or `::/0`. The
-orchestrator adds the flag when the gateway sends the header.
+`connection` is the scope for the Mjolnir gateway. Gateway `7748f64d`
+replaces `X-Forwarded-For` with the connection's peer address on the
+first request of each client connection and copies later requests raw.
+It speaks HTTP/1.1 to this server and maps one client connection to one
+backend connection. It does not send PROXY protocol, so
+`--proxy-protocol` stays off.
+
+The gateway ends that first head at `\r\n\r\n` and copies a bare LF
+through. Under `connection`, when the TCP peer is inside a trusted CIDR,
+this server reads the first head on that connection's task before
+serving it. A bare LF, a bare CR, or a head that begins with `\r\n`
+closes the connection with no HTTP response and stores no peer. A head
+of 8192 bytes with no `\r\n\r\n`, or no terminator within 5 seconds,
+closes the same way. A head whose line endings are all CRLF is served,
+and the latch is the walk of that head. `request` does not do this read.
+A peer outside the trusted list is not pre-read.
+
+`deploy/catalog/vm/catalog.service` sets
+`--trusted-proxy 45.76.77.97/32 --forwarded-for-scope connection`.
+`45.76.77.97` is the TCP address the guest sees for gateway connections.
+The unit does not pass `--mesh-per-ip`, so the cap is the flag default
+of 32. That cap fails closed against a forged mesh identity. It fails
+open for availability if the gateway stops stamping the first request:
+every client then shares the gateway address and those 32 slots.
+`deploy/catalog/catalog.service` is a different unit. It still passes
+`--mesh-per-ip 4096` and does not set `--trusted-proxy`.
+
+A trusted CIDR can set any client address. Do not set `0.0.0.0/0` or
+`::/0`. A host-local client that reaches the guest as `45.76.77.97` is
+that trusted peer and can name any address in `X-Forwarded-For` on the
+first request of its connection. The unit listens on `0.0.0.0:8097`.
+
+`--forwarded-for-scope connection` with an empty trusted list still
+starts, logs one warning, and serves every connection as today.
 
 `--proxy-protocol` defaults to off. Off, the listener reads no PROXY
-header, and `X-Forwarded-For` follows the walk above.
-
-`X-Forwarded-For` is safe when the proxy sets it on every request
-(nginx, Caddy). The Mjolnir gateway rewrites only the first header
-block of a connection and then copies the bytes, so a later request on
-that connection can carry the client's own header. Behind Mjolnir, the
-operator turns on `--proxy-protocol`.
-
-With the flag on, a connection from a trusted peer starts with one PROXY
-protocol header, version 1 or 2. The source address in that header is
-the client address for every request on the connection, and
+header. With the flag on, a connection from a trusted peer starts with
+one PROXY protocol header, version 1 or 2. The source address in that
+header is the client address for every request on the connection, and
 `X-Forwarded-For` is ignored for the whole connection. A missing or
 malformed header is closed with no HTTP response. A peer outside the
 trusted list is served as today: a PROXY-looking prefix is a bad HTTP
 request. v1 `UNKNOWN` and v2 `LOCAL` carry no address, so the socket
 address is used and `X-Forwarded-For` is ignored. A health check from
-the proxy itself looks like that.
-
-The server ships with the flag off. The gateway ships with its option
-off. Operators turn both on together. Until that flip, leave
-`--trusted-proxy` unset for this gateway.
-
-`deploy/catalog/vm/catalog.service` and `deploy/catalog/catalog.service`
-both pass `--mesh-per-ip 4096`, because every mesh connection shares the
-gateway address today. After the flip the cap counts the PROXY source,
-and 4096 per client is the whole mesh. The unit edit that adds
-`--proxy-protocol` and `--trusted-proxy` also sets `--mesh-per-ip` to a
-per-client value, the default 32 unless the operator picks another
-number.
-
-A client that connects from the gateway's own address, such as `curl` on
-the host to the guest, is a trusted peer and must send a PROXY header.
-Once the flag is on, that connection is closed with no HTTP response.
-
-If the flag is on and no `--trusted-proxy` is set, the process still
-starts, logs one warning, and serves every connection as today.
+the proxy itself looks like that. If the flag is on and no
+`--trusted-proxy` is set, the process still starts, logs one warning,
+and serves every connection as today. The VM unit does not enable it.
 
 `--tracker-udp 127.0.0.1:6969` stays on the unit. Omitting it binds
 `0.0.0.0:6969`. There is no switch that turns the UDP tracker off.
