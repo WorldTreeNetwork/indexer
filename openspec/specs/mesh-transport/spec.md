@@ -180,7 +180,9 @@ trusted-proxy rule in `serve-tracker`. With no trusted proxy
 configured, that address is the TCP peer address and the server SHALL
 NOT read `X-Forwarded-For`. When the TCP peer is inside a configured
 trusted CIDR, the observed source is that rule's client address, and
-the cap counts that address rather than the proxy. The comparison is
+the cap counts that address rather than the proxy. When that rule fixed
+the address from an accepted PROXY header, the upgrade request's
+`X-Forwarded-For` SHALL NOT replace it. The comparison is
 the full address, not an IPv6 /64. An IPv4-mapped socket is folded to
 IPv4 before the comparison. `index-server` has no TLS of its own, so a
 page served over https can open only `wss`, and a public deployment sits
@@ -228,10 +230,22 @@ send `join` again at least every 25 seconds while it wants to stay listed.
 - THEN the connection is closed and that peer uses HTTP
 
 #### Scenario: a trusted proxy counts each client toward the cap
-- GIVEN a trusted proxy CIDR that contains the TCP peer and `--mesh-per-ip` is 1
+- GIVEN `--proxy-protocol` is off, a trusted proxy CIDR that contains the TCP peer, and `--mesh-per-ip` is 1
 - WHEN two mesh connections arrive from that peer with distinct untrusted `X-Forwarded-For` addresses
 - THEN both connections are accepted
 - AND a second connection that resolves to the first of those addresses is closed
+
+#### Scenario: a PROXY source counts each client toward the cap
+- GIVEN `--proxy-protocol` is on, a trusted proxy CIDR that contains the TCP peer, and `--mesh-per-ip` is 1
+- WHEN two mesh connections arrive from that peer, each beginning with a PROXY header whose TCP source addresses differ
+- THEN both connections are accepted
+- AND a second connection whose PROXY source is the first of those addresses is closed
+
+#### Scenario: a PROXY connection ignores X-Forwarded-For for the cap
+- GIVEN `--proxy-protocol` is on, a trusted proxy CIDR that contains the TCP peer, and `--mesh-per-ip` is 1
+- WHEN one mesh connection is accepted with a PROXY source address, and a second connection from the same peer uses that same PROXY source and a different `X-Forwarded-For`
+- THEN the second connection is closed
+- AND a third connection whose PROXY source is a different address is accepted
 
 #### Scenario: an oversized frame closes the socket
 - GIVEN an open signalling connection
@@ -250,7 +264,9 @@ the address. That observed source IP is the same client address the
 per-source cap uses. With no trusted proxy configured, the server SHALL
 NOT trust `X-Forwarded-For` or any other forwarded header, so the rewrite
 target is the TCP peer. When the TCP peer is inside a trusted CIDR, the
-rewrite target is the client address from that rule. A server-reflexive address the client learned from the
+rewrite target is the client address from that rule. When that rule fixed
+the address from an accepted PROXY header, the rewrite target SHALL be
+that address and the upgrade's `X-Forwarded-For` SHALL NOT replace it. A server-reflexive address the client learned from the
 configured STUN list SHALL be relayed unchanged. A native peer SHALL offer
 `quic` only when the target listed `quic`, and `webrtc` otherwise. Peers
 that cannot connect SHALL still obtain chunks from `GET /chunks/{root}`.
@@ -266,9 +282,14 @@ that cannot connect SHALL still obtain chunks from `GET /chunks/{root}`.
 - THEN the chunk is stored from `GET /chunks/{root}`
 
 #### Scenario: a trusted proxy rewrites a private QUIC address to the client
-- GIVEN the TCP peer is inside a trusted proxy CIDR and the resolved client address is a public address
+- GIVEN `--proxy-protocol` is off, the TCP peer is inside a trusted proxy CIDR, and the resolved client address is a public address
 - WHEN a native peer offers a private host address on that connection
 - THEN the relayed address uses the client address and keeps the offered port
+
+#### Scenario: a PROXY source rewrites a private QUIC address
+- GIVEN `--proxy-protocol` is on, the TCP peer is inside a trusted proxy CIDR, and the PROXY source is a public address
+- WHEN a native peer offers a private host address on that connection and the upgrade carries a different `X-Forwarded-For`
+- THEN the relayed address uses the PROXY source and keeps the offered port
 
 ### Requirement: Peer addresses are not logged by default
 The design SHALL state that WebRTC and QUIC reveal peer IP addresses to the

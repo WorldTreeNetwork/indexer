@@ -352,6 +352,22 @@ still awaits a direct-path measurement across independent NATs. [WorldTree Edge 
   every connection shares the proxy's address as before, and native
   peers behind it fall back to HTTP unless STUN is set. Undo: a change
   that removes `--trusted-proxy` and returns to the socket address.
+- **PROXY protocol behind the Mjolnir gateway** (amended 2026-12-08,
+  fold of `add-proxy-protocol`, `indexer-8wj`; amends the previous
+  bullet's "PROXY protocol is not read"). Behind the Mjolnir gateway
+  the operator uses `--proxy-protocol` with `--trusted-proxy`. That
+  gateway rewrites only the first header block of a connection and
+  then copies bytes raw, so `X-Forwarded-For` from it can be forged on
+  a later keep-alive request. With `--proxy-protocol` on (default
+  off), a connection from a peer inside a trusted CIDR must begin with
+  one PROXY v1 or v2 header; its TCP source is the client address for
+  every request on that connection and `X-Forwarded-For` is ignored
+  there. A peer outside every trusted CIDR is served as plain HTTP.
+  `X-Forwarded-For` remains for proxies that set it on every request
+  (nginx, Caddy). The gateway half is Mjolnir bead `mjolnir-rx7v` and
+  is not built yet; nothing is switched on in production, and the
+  server flag and the gateway flip together. Undo: leave
+  `--proxy-protocol` off.
 - str0m and quinn are the heaviest dependency trees in the workspace. They
   are behind one feature and never reach the server or the wasm build.
 
