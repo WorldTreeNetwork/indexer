@@ -9,21 +9,142 @@ use std::collections::VecDeque;
 use std::path::PathBuf;
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use anyhow::{anyhow, Context, Result};
 use index_format::Entry;
+use tantivy::indexer::IndexWriterOptions;
 use tantivy::{IndexWriter, TantivyDocument, Term};
 use tokio::sync::watch;
 
 use super::entries::{Merged, SegEntries};
 use super::schema;
 use super::store::{self, Generation, Payload, Relation};
-use super::{RankedReader, Runtime, Stage};
+use super::{machine_cores, merge_threads_for, RankedReader, Runtime, Stage};
 use crate::app::Tasks;
 use crate::state::{AppState, Snapshot};
 
 /// Entries between checks for shutdown (and, in a rebuild, a newer snapshot).
 const CHECK_EVERY: usize = 1024;
+
+/// How often a rebuild or catch-up logs its progress while documents are added.
+const PROGRESS_EVERY: Duration = Duration::from_secs(30);
+
+/// Records added so far in one rebuild or catch-up, and when the last
+/// progress line went out. The total is `Some` only when the walk knows it
+/// (a catch-up's segment record counts). A rebuild's newest-wins merge does not.
+struct Progress {
+    kind: &'static str,
+    started: Instant,
+    last: Instant,
+    total: Option<u64>,
+}
+
+impl Progress {
+    fn start(kind: &'static str, total: Option<u64>) -> Self {
+        Self::at(kind, total, Instant::now())
+    }
+
+    fn at(kind: &'static str, total: Option<u64>, at: Instant) -> Self {
+        Self {
+            kind,
+            started: at,
+            last: at,
+            total,
+        }
+    }
+
+    fn set_total(&mut self, total: u64) {
+        self.total = Some(total);
+    }
+
+    fn tick(&mut self, indexed: u64) {
+        self.note(indexed, Instant::now());
+    }
+
+    fn note(&mut self, indexed: u64, now: Instant) {
+        if now.saturating_duration_since(self.last) < PROGRESS_EVERY {
+            return;
+        }
+        log_progress(
+            self.kind,
+            indexed,
+            self.total,
+            now.saturating_duration_since(self.started),
+        );
+        self.last = now;
+    }
+
+    fn elapsed(&self) -> Duration {
+        self.started.elapsed()
+    }
+}
+
+fn elapsed_ms(d: Duration) -> u64 {
+    u64::try_from(d.as_millis()).unwrap_or(u64::MAX)
+}
+
+fn rate_per_sec(indexed: u64, elapsed: Duration) -> u64 {
+    let ms = u128::from(elapsed_ms(elapsed)).max(1);
+    u64::try_from(u128::from(indexed) * 1000 / ms).unwrap_or(u64::MAX)
+}
+
+fn log_progress(kind: &str, indexed: u64, total: Option<u64>, elapsed: Duration) {
+    let elapsed_ms = elapsed_ms(elapsed);
+    let rate_per_sec = rate_per_sec(indexed, elapsed);
+    match total {
+        Some(total) => tracing::info!(
+            kind,
+            indexed,
+            total,
+            rate_per_sec,
+            elapsed_ms,
+            "search index progress"
+        ),
+        None => tracing::info!(
+            kind,
+            indexed,
+            rate_per_sec,
+            elapsed_ms,
+            "search index progress"
+        ),
+    }
+}
+
+fn log_indexing_done(kind: &str, indexed: u64, elapsed: Duration) {
+    tracing::info!(
+        kind,
+        indexed,
+        elapsed_ms = elapsed_ms(elapsed),
+        "search indexing done"
+    );
+}
+
+fn log_merge_wait(generation: u64, elapsed: Duration) {
+    tracing::info!(
+        generation,
+        elapsed_ms = elapsed_ms(elapsed),
+        "search index waiting for merges"
+    );
+}
+
+fn log_published(sequence: u64, generation: u64, elapsed: Duration) {
+    tracing::info!(
+        sequence,
+        generation,
+        elapsed_ms = elapsed_ms(elapsed),
+        "search index published"
+    );
+}
+
+fn segment_records(snap: &Snapshot, seq: u64) -> u64 {
+    snap.manifest()
+        .segments
+        .iter()
+        .find(|s| s.seq == seq)
+        .map(|s| u64::from(s.record_count))
+        .unwrap_or(0)
+}
 
 /// The generation the indexer owns and updates, and its last commit.
 struct Live {
@@ -193,8 +314,20 @@ impl Indexer {
 
     fn writer(&self, g: &Generation) -> Result<IndexWriter<TantivyDocument>> {
         let c = &self.rt().cfg;
+        let cores = machine_cores();
+        let index_threads = c.index_threads.max(1);
+        let merge_threads = merge_threads_for(index_threads, cores);
+        // Same split `writer_with_num_threads` does: the configured heap is
+        // the budget for every indexing worker together.
+        let per_thread = c.writer_heap_bytes / index_threads;
+        tracing::info!(index_threads, merge_threads, cores, "search index threads");
+        let options = IndexWriterOptions::builder()
+            .num_worker_threads(index_threads)
+            .memory_budget_per_thread(per_thread)
+            .num_merge_threads(merge_threads)
+            .build();
         g.index()
-            .writer_with_num_threads(c.index_threads, c.writer_heap_bytes)
+            .writer_with_options(options)
             .map_err(|e| anyhow!("opening index writer: {e}"))
     }
 
@@ -305,8 +438,10 @@ impl Indexer {
         self.rt().hook(Stage::Committed { n: g.n() });
         // Tantivy renames meta.json without syncing the directory.
         store::sync_dir(g.dir())?;
+        let waiting = Instant::now();
         w.wait_merging_threads()
             .map_err(|e| anyhow!("waiting for merges: {e}"))?;
+        log_merge_wait(g.n(), waiting.elapsed());
         // Merges rewrite meta.json (keeping the payload); make that durable too.
         store::sync_dir(g.dir())?;
         Ok(())
@@ -324,6 +459,7 @@ impl Indexer {
     /// `gen` becomes the owned generation and a different previous one is
     /// retired. A refused new generation is retired (discarded).
     fn publish(&mut self, gen: Arc<Generation>, payload: Payload) -> Result<bool> {
+        let started = Instant::now();
         let r = Arc::new(RankedReader::open(gen.clone(), payload.clone())?);
         r.warm()?;
         self.rt().hook(Stage::BeforePublish {
@@ -349,11 +485,7 @@ impl Indexer {
             gen.retire();
         }
         if ok {
-            tracing::info!(
-                sequence = payload.sequence,
-                generation = gen.n(),
-                "ranked search published"
-            );
+            log_published(payload.sequence, gen.n(), started.elapsed());
         } else {
             tracing::warn!(
                 sequence = payload.sequence,
@@ -373,6 +505,14 @@ impl Indexer {
         let w = self.writer(&gen)?;
         let mut target = target;
         let mut pending: VecDeque<u64> = seqs.into();
+        // Each segment's record count is known, so the progress total is too.
+        // A retarget that appends segments raises it.
+        let mut total: u64 = pending
+            .iter()
+            .map(|seq| segment_records(&target, *seq))
+            .sum();
+        let mut progress = Progress::start("catch-up", Some(total));
+        let mut indexed = 0u64;
         while let Some(seq) = pending.pop_front() {
             let desc = target
                 .manifest()
@@ -388,10 +528,15 @@ impl Indexer {
                     w.add_document(schema::document(&fields, r, seq))?;
                 }
                 k += 1;
-                if k.is_multiple_of(CHECK_EVERY) && self.stopping() {
-                    return self.roll_back(w, Outcome::Stopped);
+                indexed += 1;
+                if k.is_multiple_of(CHECK_EVERY) {
+                    progress.tick(indexed);
+                    if self.stopping() {
+                        return self.roll_back(w, Outcome::Stopped);
+                    }
                 }
             }
+            progress.tick(indexed);
             self.rt().hook(Stage::CatchUpApplied { seq });
             if self.stopping() {
                 return self.roll_back(w, Outcome::Stopped);
@@ -407,6 +552,11 @@ impl Indexer {
                             to = newest.sequence(),
                             "search catch-up retargeted"
                         );
+                        total += more
+                            .iter()
+                            .map(|seq| segment_records(&newest, *seq))
+                            .sum::<u64>();
+                        progress.set_total(total);
                         pending.extend(more);
                         target = newest;
                     }
@@ -420,6 +570,7 @@ impl Indexer {
                 }
             }
         }
+        log_indexing_done("catch-up", indexed, progress.elapsed());
         let payload = Payload::of(target.manifest(), target.id());
         self.commit(&gen, w, &payload)?;
         self.rt()
@@ -472,11 +623,14 @@ impl Indexer {
         let w = self.writer(gen)?;
         let mut merged = Merged::new(&target)?;
         let mut watch = Watch::new(target.clone());
+        // Newest-wins: the number of documents is not known until the walk ends.
+        let mut progress = Progress::start("rebuild", None);
         let mut k = 0usize;
         while let Some((r, seq)) = merged.next_record()? {
             w.add_document(schema::document(&fields, &r, seq))?;
             k += 1;
             if k.is_multiple_of(CHECK_EVERY) {
+                progress.tick(k as u64);
                 if self.stopping() {
                     return self.abandon(w, Outcome::Stopped);
                 }
@@ -492,6 +646,7 @@ impl Indexer {
         if self.superseded(&mut watch) {
             return self.abandon(w, Outcome::Superseded);
         }
+        log_indexing_done("rebuild", k as u64, progress.elapsed());
         let payload = Payload::of(target.manifest(), target.id());
         self.commit(gen, w, &payload)?;
         store::sync_dir(&self.root)?;
@@ -499,12 +654,6 @@ impl Indexer {
             .stats_ref()
             .rebuilds
             .fetch_add(1, Ordering::SeqCst);
-        tracing::info!(
-            generation = n,
-            docs = k,
-            sequence = target.sequence(),
-            "search index rebuilt"
-        );
         if self.publish(gen.clone(), payload)? {
             self.abandoned_since_publish = false;
         }
@@ -541,5 +690,138 @@ impl Indexer {
             .abandoned
             .fetch_add(1, Ordering::SeqCst);
         Ok(o)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::{Arc, Mutex};
+    use std::time::{Duration, Instant};
+
+    use tracing::field::{Field, Visit};
+    use tracing::Subscriber;
+    use tracing_subscriber::layer::Context;
+    use tracing_subscriber::prelude::*;
+    use tracing_subscriber::Layer;
+
+    use super::*;
+
+    struct Capture(Arc<Mutex<Vec<String>>>);
+
+    impl<S> Layer<S> for Capture
+    where
+        S: Subscriber,
+    {
+        fn on_event(&self, event: &tracing::Event<'_>, _ctx: Context<'_, S>) {
+            let mut line = String::new();
+            let mut visitor = Line(&mut line);
+            event.record(&mut visitor);
+            self.0.lock().unwrap().push(line);
+        }
+    }
+
+    struct Line<'a>(&'a mut String);
+
+    impl Visit for Line<'_> {
+        fn record_debug(&mut self, field: &Field, value: &dyn std::fmt::Debug) {
+            use std::fmt::Write;
+            let _ = write!(self.0, "{}={value:?} ", field.name());
+        }
+
+        fn record_u64(&mut self, field: &Field, value: u64) {
+            use std::fmt::Write;
+            let _ = write!(self.0, "{}={value} ", field.name());
+        }
+
+        fn record_i64(&mut self, field: &Field, value: i64) {
+            use std::fmt::Write;
+            let _ = write!(self.0, "{}={value} ", field.name());
+        }
+
+        fn record_str(&mut self, field: &Field, value: &str) {
+            use std::fmt::Write;
+            let _ = write!(self.0, "{}={value} ", field.name());
+        }
+    }
+
+    fn captured(f: impl FnOnce()) -> Vec<String> {
+        let lines = Arc::new(Mutex::new(Vec::new()));
+        let subscriber = tracing_subscriber::registry().with(Capture(lines.clone()));
+        tracing::subscriber::with_default(subscriber, f);
+        let out = lines.lock().unwrap().clone();
+        out
+    }
+
+    fn has(lines: &[String], pred: impl Fn(&str) -> bool) -> bool {
+        lines.iter().any(|l| pred(l))
+    }
+
+    #[test]
+    fn progress_logs_about_every_thirty_seconds_and_phases_name_their_duration() {
+        let t0 = Instant::now();
+        let lines = captured(|| {
+            let mut rebuild = Progress::at("rebuild", None, t0);
+            rebuild.note(10, t0 + Duration::from_secs(29));
+            rebuild.note(20, t0 + Duration::from_secs(30));
+            rebuild.note(30, t0 + Duration::from_secs(59));
+            rebuild.note(40, t0 + Duration::from_secs(60));
+            let mut catch_up = Progress::at("catch-up", Some(80), t0);
+            catch_up.note(40, t0 + Duration::from_secs(30));
+            log_indexing_done("rebuild", 40, Duration::from_millis(1500));
+            log_indexing_done("catch-up", 80, Duration::from_secs(2));
+            log_merge_wait(3, Duration::from_millis(250));
+            log_published(7, 3, Duration::from_millis(40));
+        });
+
+        let progress: Vec<_> = lines
+            .iter()
+            .filter(|l| l.contains("search index progress"))
+            .cloned()
+            .collect();
+        assert_eq!(progress.len(), 3, "{lines:?}");
+        assert!(progress[0].contains("rebuild"), "{lines:?}");
+        assert!(progress[0].contains("indexed=20"), "{lines:?}");
+        assert!(progress[0].contains("elapsed_ms=30000"), "{lines:?}");
+        assert!(progress[0].contains("rate_per_sec=0"), "{lines:?}");
+        assert!(
+            !progress[0].contains("total="),
+            "a rebuild has no known total: {lines:?}"
+        );
+        assert!(progress[1].contains("indexed=40"), "{lines:?}");
+        assert!(progress[1].contains("elapsed_ms=60000"), "{lines:?}");
+        assert!(progress[2].contains("catch-up"), "{lines:?}");
+        assert!(progress[2].contains("total=80"), "{lines:?}");
+        assert!(progress[2].contains("indexed=40"), "{lines:?}");
+        assert!(progress[2].contains("rate_per_sec="), "{lines:?}");
+
+        assert!(has(&lines, |l| {
+            l.contains("search indexing done")
+                && l.contains("rebuild")
+                && l.contains("indexed=40")
+                && l.contains("elapsed_ms=1500")
+        }));
+        assert!(has(&lines, |l| {
+            l.contains("search indexing done")
+                && l.contains("catch-up")
+                && l.contains("indexed=80")
+                && l.contains("elapsed_ms=2000")
+        }));
+        assert!(has(&lines, |l| {
+            l.contains("search index waiting for merges")
+                && l.contains("generation=3")
+                && l.contains("elapsed_ms=250")
+        }));
+        assert!(has(&lines, |l| {
+            l.contains("search index published")
+                && l.contains("sequence=7")
+                && l.contains("generation=3")
+                && l.contains("elapsed_ms=40")
+        }));
+    }
+
+    #[test]
+    fn rate_is_records_per_second() {
+        assert_eq!(rate_per_sec(90_000, Duration::from_secs(30)), 3_000);
+        assert_eq!(rate_per_sec(1, Duration::from_millis(500)), 2);
     }
 }

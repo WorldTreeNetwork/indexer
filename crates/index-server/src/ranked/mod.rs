@@ -30,8 +30,43 @@ use store::{Generation, Payload};
 /// Default bound on `offset + limit` for ranked pages.
 pub const DEFAULT_MAX_DEPTH: u64 = 10_000;
 pub const DEFAULT_WRITER_HEAP_MB: usize = 320;
-pub const DEFAULT_INDEX_THREADS: usize = 4;
 pub const DEFAULT_SEARCH_THREADS: usize = 4;
+
+/// Tantivy refuses more than this many indexing workers (`MAX_NUM_THREAD`).
+const MAX_INDEX_THREADS: usize = 8;
+/// `IndexWriterOptions` builds a merge pool of this size when the caller
+/// does not set one. We never raise it; we only lower it to fit the machine.
+const TANTIVY_MERGE_THREADS: usize = 4;
+
+/// Logical CPUs, or 1 when the runtime cannot say.
+pub(crate) fn machine_cores() -> usize {
+    std::thread::available_parallelism()
+        .map(|n| n.get())
+        .unwrap_or(1)
+}
+
+/// Default indexing workers for a machine with `cores` logical CPUs:
+/// half the cores, at least one, and at most Tantivy's cap.
+pub(crate) fn default_index_threads_for(cores: usize) -> usize {
+    (cores / 2).max(1).min(MAX_INDEX_THREADS)
+}
+
+/// Indexing workers this process uses when `--search-index-threads` is omitted.
+pub(crate) fn default_index_threads() -> usize {
+    default_index_threads_for(machine_cores())
+}
+
+/// Merge-pool size so indexing threads + merge threads stay within `cores`
+/// when that is possible.
+///
+/// Tantivy 0.27 exposes the count as `IndexWriterOptions::num_merge_threads`.
+/// The pool is Rayon, and Rayon treats 0 as "every core", so the floor is 1.
+/// When the operator asks for at least as many indexing threads as there are
+/// cores, the sum is one over that floor.
+pub(crate) fn merge_threads_for(index_threads: usize, cores: usize) -> usize {
+    let room = cores.saturating_sub(index_threads.max(1));
+    room.max(1).min(TANTIVY_MERGE_THREADS)
+}
 
 /// Points in the indexer and the ranked request path where a test hook runs
 /// (on the blocking thread doing the work; a hook may block to stage a race).
@@ -75,7 +110,8 @@ pub struct SearchConfig {
     pub dir: Option<PathBuf>,
     /// Tantivy search executor threads per index (scoring and aggregation only).
     pub search_threads: usize,
-    /// Tantivy indexing threads.
+    /// Tantivy indexing threads. The CLI default is half the machine's
+    /// cores (at least 1, at most 8); see [`default_index_threads`].
     pub index_threads: usize,
     /// Tantivy writer heap, bytes (raised to Tantivy's per-thread minimum).
     pub writer_heap_bytes: usize,
@@ -91,7 +127,7 @@ impl Default for SearchConfig {
             enabled: true,
             dir: None,
             search_threads: DEFAULT_SEARCH_THREADS,
-            index_threads: DEFAULT_INDEX_THREADS,
+            index_threads: default_index_threads(),
             writer_heap_bytes: DEFAULT_WRITER_HEAP_MB * 1_000_000,
             max_depth: DEFAULT_MAX_DEPTH,
             test_hook: None,
@@ -117,8 +153,8 @@ pub struct SearchArgs {
     /// Tantivy search threads per query.
     #[arg(long, default_value_t = DEFAULT_SEARCH_THREADS)]
     pub search_threads: usize,
-    /// Tantivy indexing threads.
-    #[arg(long, default_value_t = DEFAULT_INDEX_THREADS)]
+    /// Tantivy indexing threads (default: half the cores, at least 1, at most 8).
+    #[arg(long, default_value_t = default_index_threads())]
     pub search_index_threads: usize,
     /// Tantivy writer heap in MB.
     #[arg(long, default_value_t = DEFAULT_WRITER_HEAP_MB)]
@@ -392,7 +428,12 @@ mod tests {
         assert!(c.enabled);
         assert_eq!(c.dir, None);
         assert_eq!(c.search_threads, super::DEFAULT_SEARCH_THREADS);
-        assert_eq!(c.index_threads, super::DEFAULT_INDEX_THREADS);
+        assert_eq!(c.index_threads, super::default_index_threads());
+        assert_eq!(
+            c.index_threads,
+            super::default_index_threads_for(super::machine_cores())
+        );
+        assert!((1..=8).contains(&c.index_threads));
         assert_eq!(c.writer_heap_bytes, 320_000_000);
         assert_eq!(c.max_depth, 10_000);
     }
@@ -449,5 +490,40 @@ mod tests {
         assert_eq!(c.index_threads, 8);
         assert_eq!(c.writer_heap_bytes, 8 * 15_000_000);
         assert_eq!(c.search_threads, 1);
+    }
+
+    #[test]
+    fn index_and_merge_threads_fit_the_machine() {
+        assert_eq!(super::default_index_threads_for(1), 1);
+        assert_eq!(super::default_index_threads_for(4), 2);
+        assert_eq!(super::default_index_threads_for(5), 2);
+        assert_eq!(super::default_index_threads_for(8), 4);
+        assert_eq!(super::default_index_threads_for(32), 8);
+
+        // The 4 vCPU catalog VM: 2 indexing + 2 merge, which fills the
+        // cores without the old 4 + 4 oversubscribe.
+        assert_eq!(super::merge_threads_for(2, 4), 2);
+        assert_eq!(2 + super::merge_threads_for(2, 4), 4);
+        // Room above Tantivy's own default of 4 is left unused.
+        assert_eq!(super::merge_threads_for(4, 16), 4);
+        // Rayon treats 0 as every core, so an override that already uses
+        // every core still gets one merge thread.
+        assert_eq!(super::merge_threads_for(8, 4), 1);
+        assert_eq!(super::merge_threads_for(1, 1), 1);
+
+        for cores in 1..=64 {
+            let index = super::default_index_threads_for(cores);
+            let merge = super::merge_threads_for(index, cores);
+            assert!((1..=8).contains(&index), "{cores}");
+            assert!((1..=4).contains(&merge), "{cores}");
+            if index < cores {
+                assert!(
+                    index + merge <= cores,
+                    "cores {cores} index {index} merge {merge}"
+                );
+            } else {
+                assert_eq!(merge, 1, "{cores}");
+            }
+        }
     }
 }

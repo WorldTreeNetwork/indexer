@@ -58,7 +58,7 @@ published.
 | `--search on\|off` | `on` | `off` serves the title scan only and creates no search directory |
 | `--search-dir` | `<data>/search` | where the index generations live |
 | `--search-threads` | 4 | Tantivy threads per query |
-| `--search-index-threads` | 4 | Tantivy indexing threads |
+| `--search-index-threads` | half the cores (at least 1, at most 8) | Tantivy indexing threads |
 | `--search-writer-heap` | 320 | indexing writer heap, MB |
 | `--search-max-depth` | 10000 | largest offset + limit of a ranked page; past it a reply carries `truncated: "depth"` (Torznab: `X-Torznab-Truncated: depth`) |
 
@@ -68,11 +68,23 @@ Sizing, from the 129M-record spike
 - Disk: about 12 GB for one index generation at 129M records (11.6-11.7 GB
   measured). A rebuild for a new edition writes beside the live one, so budget
   two generations on the data drive on top of the packs.
-- First build: 83 minutes in this VM for 90.9M records (2026-12-08: 78 min of
-  indexing, then 5 min of final merges before publish; 6.8 GB on disk). The
-  spike's 12 minutes was scaled from a 10M run on a 12-thread laptop with merges
-  off. The build uses all four vCPUs, so searches are slow until it publishes,
-  and it logs nothing in between (indexer-so5).
+- First build measured on this VM, 2026-12-08, with the old default of 4
+  indexing threads plus Tantivy's 4 merge threads: 83 minutes for 90.9M
+  records (78 min of indexing, then 5 min of final merges before publish;
+  6.8 GB on disk). That run used every vCPU and logged nothing until publish.
+  The spike's 12 minutes was scaled from a 10M run on a 12-thread laptop with
+  merges off.
+- Thread pools: indexing threads default to half the cores, at least 1 and at
+  most 8. `--search-index-threads` overrides that. Merge threads use Tantivy
+  0.27's `IndexWriterOptions` `num_merge_threads` (the library default is 4)
+  and are capped so indexing + merging stays within the core count. The floor
+  is 1, because a count of 0 makes Rayon take every core; on one core, or when
+  the override already uses every core, the sum is one over. On this 4 vCPU VM
+  the default is 2 indexing threads and 2 merge threads.
+- Progress: about every 30 seconds a rebuild or catch-up logs records indexed,
+  the total when the walk knows it (a catch-up does; a newest-wins rebuild does
+  not, until it finishes), the rate, and the elapsed time. The indexing,
+  merge-wait, and publish phases each log their duration.
 - Serving: about 2 GiB resident after warm-up, mostly mapped file pages.
 - The spike's VM budget was 8 vCPUs, 16 GiB and a 100 GB SSD. This VM is
   4 vCPUs and 8 GiB, so check the data drive's free space and the first
