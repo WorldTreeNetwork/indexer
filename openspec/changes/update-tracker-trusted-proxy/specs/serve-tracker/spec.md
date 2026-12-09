@@ -259,10 +259,11 @@ SHALL NOT read PROXY protocol.
 When the list is non-empty, the server SHALL take a client address
 from `X-Forwarded-For` only when the TCP peer address is inside one
 of those CIDRs. It SHALL walk the header from the right and take the
-first parseable address that is not itself inside a trusted CIDR. A
-token that does not parse as an address SHALL be skipped. A missing
-header, a header with no parseable address, or a header whose every
-parseable address is trusted SHALL fall back to the socket address.
+first address that is not itself inside a trusted CIDR. A token that
+does not parse as an address, including an empty token, SHALL end the
+walk, and the socket address SHALL be used. The walk SHALL NOT skip
+that token. A missing header, or a header whose every parseable address
+is trusted, SHALL fall back to the socket address.
 The header SHALL NOT be read when the TCP peer is outside every
 trusted CIDR. IPv4-mapped IPv6 addresses SHALL be folded to IPv4
 before the CIDR check and before the address is used. Multiple
@@ -292,4 +293,9 @@ of an announce for the same swarm.
 #### Scenario: a missing header keeps the socket
 - GIVEN the TCP peer is inside a trusted proxy CIDR
 - WHEN an announce carries no `X-Forwarded-For` header
+- THEN the stored peer address is the socket address
+
+#### Scenario: an unparseable token stops the walk
+- GIVEN the TCP peer is inside a trusted proxy CIDR
+- WHEN an announce carries `X-Forwarded-For: 203.0.113.66, not-an-address`
 - THEN the stored peer address is the socket address

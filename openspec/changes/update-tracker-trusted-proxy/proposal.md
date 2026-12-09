@@ -23,10 +23,11 @@ per-IP cap collapse to that one gateway address. The unit already sets
 - One client-address rule, `--trusted-proxy <cidr>` (repeatable, default
   none). `X-Forwarded-For` is read only when the TCP peer is inside a
   trusted CIDR. The server walks that header from the right and takes
-  the first address that is not itself trusted. A missing header, a
-  header with no parseable address, or a header whose every parseable
-  address is trusted falls back to the socket address. With no trusted
-  proxy configured, the header is ignored. That is the living scenario
+  the first address that is not itself trusted. A token that does not
+  parse ends the walk and the socket address is used; the walk does not
+  skip that token. A missing header, or a header whose every parseable
+  address is trusted, also falls back to the socket address. With no
+  trusted proxy configured, the header is ignored. That is the living scenario
   "the header is ignored by default".
 - That one address is the HTTP tracker peer, the membership source
   (then IPv4, or IPv6 /64, as today), and the mesh observed source. The

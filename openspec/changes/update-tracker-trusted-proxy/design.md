@@ -27,12 +27,15 @@ the mesh hub is told the connection's source. UDP does not call it.
 2. If the trusted set is empty, or the folded socket is outside every
    trusted CIDR, return that socket address. Do not read the header.
 3. Join every `X-Forwarded-For` field, in order, with a comma.
-4. Walk the tokens from the right. Trim whitespace. A token is an
-   address when it parses as an IP, or as an IP inside one pair of
-   brackets. Fold a mapped result to IPv4. Skip a token that does not
-   parse (a port suffix does not parse). Skip an address that is inside
-   a trusted CIDR.
-5. The first remaining address is the client. If none remain, return
+4. Walk the tokens from the right. Trim whitespace. A token parses when
+   it is an IP, an IP inside one pair of brackets, `ipv4:port`, or
+   `[ipv6]:port`. The port is not part of the address. Fold a mapped
+   result to IPv4. A token that does not parse, including an empty
+   token, ends the walk and the result is the socket address. Do not
+   skip it and continue left. An address inside a trusted CIDR is
+   passed over and the walk continues.
+5. The first remaining untrusted address is the client. If the walk
+   ends with only trusted addresses, or the header is missing, return
    the socket address.
 
 A CIDR is `<ip>/<prefix>`. Host bits are masked. A bare IP, a prefix
@@ -86,11 +89,14 @@ turned off.
 ## Threats
 
 A client who is not a trusted peer cannot change its stored address by
-sending the header. A client who can speak as a trusted peer can, which
-is the definition of the allowlist. The proxy must append or set the
-real client. If it forwards a client-supplied header unchanged, the
-rightmost untrusted address is whatever the client wrote. That is the
-proxy's bug; this server cannot see it.
+sending the header. The header is not read unless the TCP peer is
+trusted. When it is read, a token that does not parse ends the walk at
+the socket address, so text the client wrote to the left of that token
+is not stored. A client who can speak as a trusted peer can set the
+address, which is the definition of the allowlist. The proxy must
+append or set the real client. If it forwards a client-supplied header
+unchanged, the rightmost untrusted address is whatever the client
+wrote. That is the proxy's bug; this server cannot see it.
 
 The old leftmost-from-anyone flag is the spoof this allowlist closes.
 Keeping it as a second mode would leave that spoof one flag away.
