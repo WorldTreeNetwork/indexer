@@ -11,30 +11,47 @@ The server SHALL answer `GET /api?t=caps` with a Torznab caps document
 declaring limits (max 100, default 50), `q`-only search for the search,
 tv-search, movie-search, music-search, audio-search and book-search
 functions, and the categories 2000, 3000, 4000, 5000, 7000 and 8000. It SHALL
-accept and ignore `apikey`.
+accept and ignore `apikey`. The server SHALL accept exactly the search
+functions that document advertises as available, under these `t` values:
+`search` for search, `tvsearch` for tv-search, `movie` for movie-search,
+`music` for music-search, `audio` for audio-search, and `book` for
+book-search. A `t` value with no available function SHALL be an error 202.
 
 #### Scenario: caps shape
 - GIVEN a running server
 - WHEN a client requests `/api?t=caps&apikey=anything`
 - THEN the response is well-formed XML whose root is `caps` with `server`, `limits`, `searching` and `categories` children as declared
 
+#### Scenario: advertised audio function is accepted
+- GIVEN a running server and the caps document advertises `audio-search` available
+- WHEN a client requests `/api?t=audio&q=live`
+- THEN the response is a Torznab RSS feed, not an `error` element with code 202
+
 #### Scenario: unknown or missing function
 - WHEN a client requests `/api?t=nope`, or `/api` without `t`
 - THEN the response is an `error` element with code 202, or 200 respectively
 
 ### Requirement: Title search with magnet results
-The server SHALL answer `t=search` (and `tvsearch`, `movie`, `music`, `book`
-using only `q`) with an RSS 2.0 feed in the Torznab namespace. When a ranked
+The server SHALL answer `t=search`, `t=tvsearch`, `t=movie`, `t=music`,
+`t=audio` and `t=book`, using only `q`, with an RSS 2.0 feed in the Torznab
+namespace. `t=search` applies no category of its own. `t=tvsearch`,
+`t=movie`, `t=music`, `t=audio` and `t=book` SHALL restrict matches to
+category families 5000, 2000, 3000, 3000 and 7000 respectively, matched the
+same way as `cat` (same thousand). When the request also gives `cat`, the
+server SHALL keep only the requested ids in that family; when none remain,
+it SHALL return a valid feed with zero items and `total="0"` and SHALL NOT
+read the index. When `cat` is absent, that family id is the filter. When a ranked
 title index is ready, the feed SHALL hold one item per match of that index,
 by the matching and relevance order of `/v1/search`: every analyzed query term
 matches the title or the identifier's components, ties by ascending
 identifier. A request SHALL use one served manifest and at most one ranked
 index state from start to finish; items SHALL be read from the served
-manifest, and a match the served manifest no longer holds, or, with `cat`
-given, whose served categories no longer match it, SHALL be left out without
-refilling the page. Otherwise (no ready index, or indexing turned off) the
-feed SHALL hold one item per visible record whose title tokens include every
-query token, in identifier order. Each item SHALL carry the title, a download
+manifest, and a match the served manifest no longer holds, or whose served
+categories no longer match the effective category filter, SHALL be left out
+without refilling the page. Otherwise (no ready index, or indexing turned
+off) the feed SHALL hold one item per visible record whose title tokens
+include every query token and whose categories match the effective filter,
+in identifier order. Each item SHALL carry the title, a download
 link and an enclosure whose `url` is
 `https://archive.org/download/<percent-encoded identifier>/<same>_archive.torrent`
 with `type` `application/x-bittorrent` and `length` the size, the size, a
@@ -90,13 +107,43 @@ emit seeders or peers.
 
 #### Scenario: ranked order
 - GIVEN a ready ranked index and records whose relevance order for `q` differs from identifier order
-- WHEN a client requests `/api?t=search&q=...`, or the same `q` with `tvsearch`, `movie`, `music` or `book`, for a `q` that `/v1/search` answers from the index (not an exact lookup)
+- WHEN a client requests `/api?t=search&q=...` for a `q` that `/v1/search` answers from the index (not an exact lookup)
 - THEN the items come in the order `/v1/search` returns them
+
+#### Scenario: typed function keeps ranked order inside its family
+- GIVEN a ready ranked index and records of more than one category whose relevance order for `q` differs from identifier order
+- WHEN a client requests the same `q` with `t=audio`
+- THEN the items are the audio-family subset of what `/v1/search` would return, in that order
 
 #### Scenario: scan when not ready
 - GIVEN no ready ranked index, or indexing turned off
 - WHEN a client searches
-- THEN the items are the title-token matches in identifier order
+- THEN the items are the title-token matches that pass the effective category filter, in identifier order
+
+#### Scenario: audio and music functions restrict to audio
+- GIVEN an audio record and a movies record both matching `q`, and no `cat`
+- WHEN a client requests `t=audio` with that `q`, and again `t=music` with that `q`
+- THEN each response contains only the audio record
+
+#### Scenario: movie, tv and book functions
+- GIVEN a movies record, a movies record in a TV collection, an audio record and a texts record, all matching `q`, and no `cat`
+- WHEN a client requests `t=movie`, then `t=tvsearch`, then `t=book`
+- THEN movie returns both movies records, tvsearch returns only the TV-collection record, and book returns only the texts record
+
+#### Scenario: search does not imply a family
+- GIVEN an audio record and a movies record both matching `q`
+- WHEN a client requests `t=search` with that `q` and no `cat`
+- THEN both records are returned
+
+#### Scenario: cat outside the function family
+- GIVEN an audio record matching `q`
+- WHEN a client requests `t=audio` with that `q` and `cat=2000`
+- THEN the feed is valid with zero items and `total="0"`, and no index chunk was read
+
+#### Scenario: cat inside the function family
+- GIVEN an audio record and a movies record both matching `q`
+- WHEN a client requests `t=audio` with that `q` and `cat=3010`
+- THEN only the audio record is returned
 
 ### Requirement: Categories
 The server SHALL map IA mediatypes to Newznab categories by the design table
