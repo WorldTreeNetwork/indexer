@@ -113,6 +113,7 @@ impl ServeArgs {
             index_torrent: self.index_torrent.to_config(),
             mesh: self.mesh.to_config(),
             search: self.search.to_config(),
+            proxy_protocol: self.client_addr.proxy_protocol,
             ..Config::new(&self.data, parse_key(&self.publisher_key)?)
         })
     }

@@ -157,12 +157,38 @@ pub fn client_ip(peer: SocketAddr, forwarded: Option<&str>, trusted: &TrustedPro
     socket
 }
 
+/// TCP peer plus whether a PROXY header on this connection supplied the address.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ObservedPeer {
+    pub socket: SocketAddr,
+    /// Set when a trusted peer's PROXY header was accepted, including a
+    /// no-address header (`UNKNOWN`, `LOCAL`, `UNSPEC`).
+    pub proxy_header: bool,
+}
+
+/// Address to store. An accepted PROXY header is the whole answer:
+/// `X-Forwarded-For` is ignored for every request on that connection.
+pub fn observed_client(
+    peer: ObservedPeer,
+    forwarded: Option<&str>,
+    trusted: &TrustedProxies,
+) -> IpAddr {
+    if peer.proxy_header {
+        fold(peer.socket.ip())
+    } else {
+        client_ip(peer.socket, forwarded, trusted)
+    }
+}
+
 /// Flags flattened into `cli::ServeArgs`.
 #[derive(clap::Args, Debug, Clone, Default)]
 pub struct ClientAddrArgs {
     /// CIDR of a reverse proxy allowed to set `X-Forwarded-For` (repeatable).
     #[arg(long = "trusted-proxy", value_name = "CIDR")]
     pub trusted_proxy: Vec<Cidr>,
+    /// Read a PROXY protocol header from a trusted peer. Off by default.
+    #[arg(long = "proxy-protocol", default_value_t = false)]
+    pub proxy_protocol: bool,
 }
 
 fn err(message: impl Into<String>) -> CidrParseError {
@@ -171,7 +197,7 @@ fn err(message: impl Into<String>) -> CidrParseError {
     }
 }
 
-fn fold(ip: IpAddr) -> IpAddr {
+pub(crate) fn fold(ip: IpAddr) -> IpAddr {
     match ip {
         IpAddr::V6(v6) => v6
             .to_ipv4_mapped()
@@ -443,11 +469,48 @@ mod tests {
         assert!(
             TrustedProxies::from_cidrs(ok.addr.trusted_proxy).contains(IpAddr::from([10, 1, 2, 3]))
         );
-        assert!(Probe::try_parse_from(["probe"])
-            .unwrap()
-            .addr
-            .trusted_proxy
-            .is_empty());
+        let defaults = Probe::try_parse_from(["probe"]).unwrap();
+        assert!(defaults.addr.trusted_proxy.is_empty());
+        assert!(!defaults.addr.proxy_protocol);
+        assert!(
+            Probe::try_parse_from(["probe", "--proxy-protocol"])
+                .unwrap()
+                .addr
+                .proxy_protocol
+        );
         assert!(Probe::try_parse_from(["probe", "--trusted-proxy", "127.0.0.1"]).is_err());
+    }
+
+    #[test]
+    fn an_accepted_proxy_header_ignores_forwarded_for() {
+        let trusted = proxies(&["127.0.0.1/32", "203.0.113.9/32"]);
+        let peer = ObservedPeer {
+            socket: SocketAddr::from((Ipv4Addr::new(203, 0, 113, 9), 51000)),
+            proxy_header: true,
+        };
+        assert_eq!(
+            observed_client(peer, Some("198.51.100.8"), &trusted),
+            IpAddr::from([203, 0, 113, 9])
+        );
+        let mapped = ObservedPeer {
+            socket: SocketAddr::new(
+                IpAddr::V6(Ipv4Addr::new(203, 0, 113, 8).to_ipv6_mapped()),
+                9,
+            ),
+            proxy_header: true,
+        };
+        assert_eq!(
+            observed_client(mapped, Some("198.51.100.8"), &trusted),
+            IpAddr::from([203, 0, 113, 8])
+        );
+        let plain = ObservedPeer {
+            socket: v4([127, 0, 0, 1]),
+            proxy_header: false,
+        };
+        // The socket is trusted and this hop is not, so the header is the client.
+        assert_eq!(
+            observed_client(plain, Some("198.51.100.8"), &trusted),
+            IpAddr::from([198, 51, 100, 8])
+        );
     }
 }

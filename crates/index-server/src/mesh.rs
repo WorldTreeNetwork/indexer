@@ -6,7 +6,7 @@
 //! addresses are not logged.
 
 use std::collections::{HashMap, VecDeque};
-use std::net::{IpAddr, SocketAddr};
+use std::net::IpAddr;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -295,7 +295,7 @@ pub fn routes(enabled: bool) -> Router<AppState> {
 async fn upgrade(
     ws: WebSocketUpgrade,
     headers: HeaderMap,
-    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    ConnectInfo(peer): ConnectInfo<crate::client_addr::ObservedPeer>,
     State(state): State<AppState>,
 ) -> impl IntoResponse {
     let mesh = state.mesh().clone();
@@ -305,7 +305,7 @@ async fn upgrade(
             .iter()
             .map(|value| value.to_str().ok()),
     );
-    let ip = crate::client_addr::client_ip(
+    let ip = crate::client_addr::observed_client(
         peer,
         forwarded.as_deref(),
         &state.tracker().cfg.trusted_proxies,

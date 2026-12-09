@@ -1,7 +1,7 @@
 //! HTTP announce and scrape (BEP 3 / 23 / 7). The query string is the whole
 //! input; a POST body is ignored. Peer addresses are not logged.
 
-use std::net::{IpAddr, SocketAddr};
+use std::net::IpAddr;
 
 use axum::extract::{ConnectInfo, State};
 use axum::http::{header, StatusCode};
@@ -21,7 +21,7 @@ pub fn routes() -> Router<AppState> {
 
 async fn announce(
     State(st): State<AppState>,
-    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    ConnectInfo(peer): ConnectInfo<crate::client_addr::ObservedPeer>,
     req: axum::extract::Request,
 ) -> Response {
     let q = req.uri().query().unwrap_or("");
@@ -38,7 +38,7 @@ async fn announce(
             .iter()
             .map(|value| value.to_str().ok()),
     );
-    let client = crate::client_addr::client_ip(
+    let client = crate::client_addr::observed_client(
         peer,
         forwarded.as_deref(),
         &st.tracker().cfg.trusted_proxies,
@@ -55,7 +55,7 @@ async fn announce(
 
 async fn scrape(
     State(st): State<AppState>,
-    ConnectInfo(_peer): ConnectInfo<SocketAddr>,
+    ConnectInfo(_peer): ConnectInfo<crate::client_addr::ObservedPeer>,
     req: axum::extract::Request,
 ) -> Response {
     let q = req.uri().query().unwrap_or("");

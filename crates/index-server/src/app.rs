@@ -110,19 +110,32 @@ pub async fn start(cfg: Config) -> Result<RunningServer> {
         .with_context(|| format!("binding HTTP on {}", cfg.http_addr))?;
     let http_addr = listener.local_addr()?;
     tracing::info!(%http_addr, "HTTP listening");
+    if cfg.proxy_protocol && cfg.tracker.trusted_proxies.is_empty() {
+        tracing::warn!(
+            "--proxy-protocol is on and no --trusted-proxy is set; serving every connection as today"
+        );
+    }
     let app = router(state.clone());
     let mut stop = rx.clone();
-    tasks.spawn(async move {
-        axum::serve(
-            listener,
-            app.into_make_service_with_connect_info::<SocketAddr>(),
-        )
-        .with_graceful_shutdown(async move {
-            let _ = stop.wait_for(|s| *s).await;
-        })
-        .await?;
-        Ok(())
-    });
+    if cfg.proxy_protocol {
+        let trusted = cfg.tracker.trusted_proxies.clone();
+        tasks.spawn(async move {
+            crate::proxy_listen::serve_proxied(listener, app, trusted, stop).await
+        });
+    } else {
+        let listener = crate::proxy_listen::DirectListener::new(listener);
+        tasks.spawn(async move {
+            axum::serve(
+                listener,
+                app.into_make_service_with_connect_info::<crate::client_addr::ObservedPeer>(),
+            )
+            .with_graceful_shutdown(async move {
+                let _ = stop.wait_for(|flag| *flag).await;
+            })
+            .await?;
+            Ok(())
+        });
+    }
 
     spawn_reloader(&cfg, state.clone(), rx.clone(), &mut tasks);
     crate::tracker::spawn(&cfg, state.clone(), rx.clone(), &mut tasks).await?;

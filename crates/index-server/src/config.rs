@@ -16,6 +16,8 @@ pub struct Config {
     pub publisher_key: VerifyingKey,
     /// HTTP listen address; port 0 picks an ephemeral port.
     pub http_addr: SocketAddr,
+    /// Read a PROXY protocol header from a trusted peer. Off matches today's listener.
+    pub proxy_protocol: bool,
     /// Poll `manifest.ixsm` this often; `None` = only on SIGHUP / `AppState::reload`.
     pub reload_interval: Option<Duration>,
     /// Re-read the manifest on SIGHUP (unix).
@@ -45,6 +47,7 @@ impl Config {
             data_dir: data_dir.into(),
             publisher_key,
             http_addr: SocketAddr::from(([127, 0, 0, 1], 0)),
+            proxy_protocol: false,
             reload_interval: Some(Duration::from_secs(Self::DEFAULT_RELOAD_SECS)),
             reload_on_sighup: true,
             lookup_cache_chunks: Self::DEFAULT_LOOKUP_CACHE_CHUNKS,

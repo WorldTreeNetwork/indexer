@@ -119,6 +119,44 @@ guest sees it (the host side of the VM network, not `10.201.138.138`; the
 unit listens on `0.0.0.0:8097`). Do not set `0.0.0.0/0` or `::/0`. The
 orchestrator adds the flag when the gateway sends the header.
 
+`--proxy-protocol` defaults to off. Off, the listener reads no PROXY
+header, and `X-Forwarded-For` follows the walk above.
+
+`X-Forwarded-For` is safe when the proxy sets it on every request
+(nginx, Caddy). The Mjolnir gateway rewrites only the first header
+block of a connection and then copies the bytes, so a later request on
+that connection can carry the client's own header. Behind Mjolnir, the
+operator turns on `--proxy-protocol`.
+
+With the flag on, a connection from a trusted peer starts with one PROXY
+protocol header, version 1 or 2. The source address in that header is
+the client address for every request on the connection, and
+`X-Forwarded-For` is ignored for the whole connection. A missing or
+malformed header is closed with no HTTP response. A peer outside the
+trusted list is served as today: a PROXY-looking prefix is a bad HTTP
+request. v1 `UNKNOWN` and v2 `LOCAL` carry no address, so the socket
+address is used and `X-Forwarded-For` is ignored. A health check from
+the proxy itself looks like that.
+
+The server ships with the flag off. The gateway ships with its option
+off. Operators turn both on together. Until that flip, leave
+`--trusted-proxy` unset for this gateway.
+
+`deploy/catalog/vm/catalog.service` and `deploy/catalog/catalog.service`
+both pass `--mesh-per-ip 4096`, because every mesh connection shares the
+gateway address today. After the flip the cap counts the PROXY source,
+and 4096 per client is the whole mesh. The unit edit that adds
+`--proxy-protocol` and `--trusted-proxy` also sets `--mesh-per-ip` to a
+per-client value, the default 32 unless the operator picks another
+number.
+
+A client that connects from the gateway's own address, such as `curl` on
+the host to the guest, is a trusted peer and must send a PROXY header.
+Once the flag is on, that connection is closed with no HTTP response.
+
+If the flag is on and no `--trusted-proxy` is set, the process still
+starts, logs one warning, and serves every connection as today.
+
 `--tracker-udp 127.0.0.1:6969` stays on the unit. Omitting it binds
 `0.0.0.0:6969`. There is no switch that turns the UDP tracker off.
 
