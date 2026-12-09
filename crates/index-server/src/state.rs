@@ -67,9 +67,11 @@ impl Packs {
     }
 }
 
-/// The `ChunkSource` the lookup `Index` reads through. It copies the chunk out
-/// of the mapping (the landed `Index` API owns `Arc<[u8]>` chunks and verifies
-/// them itself); the Index cache bounds how often that happens.
+/// The `ChunkSource` the lookup `Index` reads through.
+///
+/// `stable_chunk` returns the pack mmap. `chunk` still copies into an
+/// `Arc<[u8]>` for a caller that does not use the stable view. The `Index`
+/// verifies a stable view itself the first time in a snapshot.
 #[derive(Clone)]
 pub struct PackSource(Arc<Packs>);
 
@@ -83,6 +85,24 @@ impl ChunkSource for PackSource {
             .get(id)
             .ok_or(index_format::Error::MissingChunk(*id))?;
         Ok(Arc::from(&self.0.packs[p as usize].raw(c as usize)[..]))
+    }
+
+    /// Mmap view of `id`. Always `Some`, including `Some(Err)` for an unknown
+    /// id or an exhausted search budget, so the caller does not fall through
+    /// to [`chunk`](ChunkSource::chunk).
+    ///
+    /// This is `Pack::raw`, not `Pack::verified`: the `Index` checks the bytes
+    /// itself. A pack rewritten in place after its first successful check is
+    /// not detected by lookups until the next manifest adoption.
+    fn stable_chunk(&self, id: &ChunkId) -> Option<index_format::Result<Bytes>> {
+        if let Err(e) = take_budget() {
+            return Some(Err(e));
+        }
+        self.0.source_reads.fetch_add(1, Ordering::Relaxed);
+        let Some(&(p, c)) = self.0.by_root.get(id) else {
+            return Some(Err(index_format::Error::MissingChunk(*id)));
+        };
+        Some(Ok(self.0.packs[p as usize].raw(c as usize)))
     }
 }
 

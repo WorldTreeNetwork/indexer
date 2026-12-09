@@ -4,6 +4,7 @@ use std::collections::HashMap;
 use std::fmt;
 use std::sync::Arc;
 
+use bytes::Bytes;
 use sha1::Sha1;
 use sha2::{Digest, Sha256};
 
@@ -60,7 +61,10 @@ pub struct ChunkRef {
 
 impl ChunkRef {
     pub fn of(data: &[u8]) -> Self {
-        ChunkRef { root: chunk_root(data), sha1: sha1(data) }
+        ChunkRef {
+            root: chunk_root(data),
+            sha1: sha1(data),
+        }
     }
 }
 
@@ -97,7 +101,9 @@ pub fn validate_chunk_size(cs: u64) -> Result<u32> {
     if cs.is_power_of_two() && cs >= MIN_CHUNK_SIZE as u64 && cs <= MAX_CHUNK_SIZE as u64 {
         Ok(cs as u32)
     } else {
-        Err(Error::Decode("chunk size must be a power of two in [16 KiB, 16 MiB]"))
+        Err(Error::Decode(
+            "chunk size must be a power of two in [16 KiB, 16 MiB]",
+        ))
     }
 }
 
@@ -124,11 +130,32 @@ impl<T: ChunkSink + ?Sized> ChunkSink for &mut T {
 /// chunk (mesh, HTTP), add it to the source, retry the same call.
 pub trait ChunkSource {
     fn chunk(&self, id: &ChunkId) -> Result<Arc<[u8]>>;
+
+    /// A view of `id` that is immutable and byte-identical on every successful
+    /// call, for the life of this source.
+    ///
+    /// `None` means this source will not promise that. Callers then use
+    /// [`chunk`](ChunkSource::chunk) and check every read. `MemStore` and
+    /// `FsStore` return `None`: an id can be replaced, or the file re-read.
+    ///
+    /// `Some` means the caller may check one successful view and trust later
+    /// views of that id. `Some(Err(_))` is a finished read: the caller must
+    /// not fall through to `chunk`, or a budget and a read counter are
+    /// charged twice.
+    ///
+    /// A pack rewritten in place after its first successful check is not
+    /// detected by lookups until the next manifest adoption.
+    fn stable_chunk(&self, _id: &ChunkId) -> Option<Result<Bytes>> {
+        None
+    }
 }
 
 impl<T: ChunkSource + ?Sized> ChunkSource for &T {
     fn chunk(&self, id: &ChunkId) -> Result<Arc<[u8]>> {
         (**self).chunk(id)
+    }
+    fn stable_chunk(&self, id: &ChunkId) -> Option<Result<Bytes>> {
+        (**self).stable_chunk(id)
     }
 }
 
@@ -136,11 +163,17 @@ impl<T: ChunkSource + ?Sized> ChunkSource for Arc<T> {
     fn chunk(&self, id: &ChunkId) -> Result<Arc<[u8]>> {
         (**self).chunk(id)
     }
+    fn stable_chunk(&self, id: &ChunkId) -> Option<Result<Bytes>> {
+        (**self).stable_chunk(id)
+    }
 }
 
 impl<T: ChunkSource + ?Sized> ChunkSource for Box<T> {
     fn chunk(&self, id: &ChunkId) -> Result<Arc<[u8]>> {
         (**self).chunk(id)
+    }
+    fn stable_chunk(&self, id: &ChunkId) -> Option<Result<Bytes>> {
+        (**self).stable_chunk(id)
     }
 }
 
@@ -201,7 +234,11 @@ pub struct VerifyingSource<S> {
 impl<S: ChunkSource> VerifyingSource<S> {
     pub fn new(inner: S, manifest: &Manifest) -> Self {
         let sha1 = manifest.chunk_refs().map(|r| (r.root, r.sha1)).collect();
-        VerifyingSource { inner, chunk_size: manifest.chunk_size, sha1 }
+        VerifyingSource {
+            inner,
+            chunk_size: manifest.chunk_size,
+            sha1,
+        }
     }
     pub fn inner(&self) -> &S {
         &self.inner
@@ -214,6 +251,13 @@ impl<S: ChunkSource> ChunkSource for VerifyingSource<S> {
         let bytes = self.inner.chunk(id)?;
         verify_chunk(&ChunkRef { root: *id, sha1 }, self.chunk_size, &bytes)?;
         Ok(bytes)
+    }
+
+    /// Stays `None`. Forwarding the inner view would skip the check this
+    /// wrapper exists to perform. A caller that wants a stable view asks the
+    /// inner source and checks the bytes itself.
+    fn stable_chunk(&self, _id: &ChunkId) -> Option<Result<Bytes>> {
+        None
     }
 }
 
@@ -230,8 +274,13 @@ mod tests {
             chunk_root(&d).to_hex(),
             "936f20cb9f0648c16ce2556795f1cc50ad21a3e3ec53ed8a6e554a75f8a4357f"
         );
-        assert_eq!(crate::enc::hex(&sha1(&d)), "8e2ba8c6fd3d3fd6c2c073443b18f4f484639dd3");
-        let d3: Vec<u8> = (0..(3 * 16384 + 100) as u32).map(|i| (i % 251) as u8).collect();
+        assert_eq!(
+            crate::enc::hex(&sha1(&d)),
+            "8e2ba8c6fd3d3fd6c2c073443b18f4f484639dd3"
+        );
+        let d3: Vec<u8> = (0..(3 * 16384 + 100) as u32)
+            .map(|i| (i % 251) as u8)
+            .collect();
         assert_eq!(
             chunk_root(&d3).to_hex(),
             "b1962ec2f88a1abe430091423d0d9763a8b5c28c5968fbf85f35b3a967ef9028"
