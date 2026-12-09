@@ -65,14 +65,48 @@ delete `--mesh-per-ip 4096`. The flag default is 32
 (`mesh.rs`). `--tracker-udp 127.0.0.1:6969` stays.
 `deploy/catalog/catalog.service` is not edited. Do not deploy.
 
+## First head framing
+
+Confirmed against gateway `7748f64d` (`set_or_replace_header` and
+`read_until_headers`, unchanged by that commit except to stamp
+`X-Forwarded-For` with the same helper). The gateway ends a head at
+`\r\n\r\n` and splits lines on `\r\n` only. A client head
+
+```
+GET /announce?info_hash=aa&peer_id=bb&port=1111 HTTP/1.1\r\nHost: x\r\nX-Pad: a\nX-Forwarded-For: 203.0.113.66\n\nGET /nope HTTP/1.1\r\nHost: x\r\nX-Forwarded-For: 198.51.100.8\r\n\r\n
+```
+
+is one gateway head. After the proto and `X-Forwarded-For` rewrites the
+backend is sent
+
+```
+GET /announce?info_hash=aa&peer_id=bb&port=1111 HTTP/1.1\r\nHost: x\r\nX-Pad: a\nX-Forwarded-For: 203.0.113.66\n\nGET /nope HTTP/1.1\r\nHost: x\r\nX-Forwarded-Proto: http\r\nX-Forwarded-For: 45.76.77.97\r\n\r\n
+```
+
+`httparse` ends a head on `\n\n` (`httparse` 1.10.1 `src/lib.rs`
+around the bare-`\n` complete path). The first request this server
+would parse carries `203.0.113.66`, and the stamp is on the second.
+`connection` would latch the client's address. Keep-alive is not
+required.
+
+The close is on this server. The gateway repo is out of scope. Under
+`connection`, a trusted peer, and no accepted PROXY header, the
+listener reads the first head up to `\r\n\r\n` on that connection's
+task (8192 bytes, 5 seconds, same bounds as the gateway's header
+read). A bare LF or a bare CR closes the connection with no response
+and stores no peer. A CRLF head is replayed to hyper, and the latch is
+the walk of that head. `request` does not do this read. The VM unit
+gains `--trusted-proxy` only in the same change as this close.
+
 ## Threats this does not take
 
-- A first request with no usable header pins the socket, which is the
-  gateway address `45.76.77.97`, for the life of that connection. A
+- A first CRLF request with no usable header pins the socket, which is
+  the gateway address `45.76.77.97`, for the life of that connection. A
   later client-supplied header must not reopen it. The gateway stamps
   the first request; a connection it did not stamp stays the proxy.
 - The latch is the first request this server parses, not "the first
   announce". A health check or a 404 on that connection wins. That is
   the decision.
 - `request` remains the default so a proxy that rewrites every request
-  is unchanged.
+  is unchanged. `request` does not claim the first head is the
+  gateway's stamp, and it does not refuse a bare LF.

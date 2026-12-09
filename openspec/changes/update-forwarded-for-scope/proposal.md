@@ -33,6 +33,11 @@ gateway does not send PROXY protocol, so `--proxy-protocol` stays off.
   address.
 - An accepted PROXY header still wins over the scope and over
   `X-Forwarded-For`.
+- Under `connection`, a trusted peer's first head is served only when
+  every line ending is CRLF. A bare LF or bare CR, the framing the
+  gateway does not treat as a head boundary, closes the connection and
+  stores no peer. The VM unit gains `--trusted-proxy` only together
+  with that close.
 - `connection` with an empty `--trusted-proxy` list starts, logs one
   warning, and serves every connection as today.
 - That one address remains the HTTP tracker peer, the membership

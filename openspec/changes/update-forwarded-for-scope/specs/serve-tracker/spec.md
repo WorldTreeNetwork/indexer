@@ -38,6 +38,23 @@ address, so they SHALL share that address's membership bucket and that
 address's mesh per-IP identity. A later header SHALL NOT mint a second
 bucket or a second mesh identity on that connection.
 
+That first request is one the proxy stamped only when the proxy and
+this server agree on where the head ends. The Mjolnir gateway at
+`7748f64d` finds the head at the first `\r\n\r\n` and copies any other
+byte through, including a bare LF. This server, like `httparse`, ends
+a head on `\n\n` as well. Under `connection`, when the TCP peer is
+inside a trusted CIDR and no PROXY header was accepted, the server
+SHALL read the first head itself, up to the first `\r\n\r\n`, before
+it serves the connection. A `\n` not preceded by `\r`, or a `\r` not
+followed by `\n`, in that head SHALL close the connection with no HTTP
+response and SHALL NOT store a peer. A head of 8192 bytes with no
+`\r\n\r\n`, or no terminator within 5 seconds, SHALL close the same
+way. The read SHALL run on that connection's task and SHALL NOT stall
+acceptance of other connections. A head whose every line ending is
+CRLF SHALL be served, and the latch SHALL be the walk of that head.
+`request` SHALL NOT do this read. The production unit SHALL NOT gain
+`--trusted-proxy` except in the same change that enforces this close.
+
 `connection` is unsafe when one server connection can carry two
 clients. A proxy that rewrites every request and reuses an upstream
 connection, including an HTTP/2 proxy that multiplexes clients, SHALL
@@ -114,14 +131,17 @@ parsed request, on every route:
    address. `X-Forwarded-For` is ignored. The scope does not change
    the result.
 3. Otherwise the peer is trusted and no PROXY address was accepted.
-   `request` runs the walk on this request. `connection` runs the walk
-   on the first parsed request and reuses it afterwards.
+   Under `connection`, a first head that is not all CRLF closes the
+   connection and stores nothing. A CRLF head is served. `request`
+   runs the walk on this request. `connection` runs the walk on the
+   first parsed CRLF request and reuses it afterwards.
 
 What stays true on each path:
 
 | Path | Header consumed | Client address | `X-Forwarded-For` |
 | --- | --- | --- | --- |
 | `--proxy-protocol` off, scope `request` | no | the walk on this request, or the socket | the walk on this request |
+| `--proxy-protocol` off, scope `connection`, first head not all CRLF | no | connection closed | not served |
 | `--proxy-protocol` off, scope `connection`, no latch yet | no | the walk on this request, then latched | the walk on this request |
 | `--proxy-protocol` off, scope `connection`, latched | no | the latched address | ignored |
 | on, peer not trusted | no | the socket | ignored, because the peer is not trusted |
@@ -252,3 +272,9 @@ start, and every connection SHALL be served as today.
 - GIVEN `--forwarded-for-scope connection` and no trusted proxy is configured
 - WHEN the process starts and an announce carries `X-Forwarded-For` set to another address
 - THEN the process is running and the stored peer address is the socket address
+
+#### Scenario: a first head the proxy did not stamp stores nothing
+- GIVEN `--forwarded-for-scope connection`, `--proxy-protocol` is off, and the TCP peer is inside a trusted CIDR
+- WHEN the first bytes are `GET /announce?info_hash=aa&peer_id=bb&port=1111 HTTP/1.1\r\nHost: x\r\nX-Pad: a\nX-Forwarded-For: 203.0.113.66\n\nGET /nope HTTP/1.1\r\nHost: x\r\nX-Forwarded-For: 45.76.77.97\r\n\r\n`
+- THEN the connection is closed and the client receives no HTTP response
+- AND no peer is stored at `203.0.113.66` or at `45.76.77.97`
