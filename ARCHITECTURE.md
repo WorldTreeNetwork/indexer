@@ -299,7 +299,8 @@ still awaits a direct-path measurement across independent NATs. [WorldTree Edge 
   addresses, at most one per remote connection id, and abandons a dial
   after 3 seconds of silence. That is the bound, not the signalling
   session cap: `bye` frees a session slot immediately.
-- **No forwarded-header trust.** The server does not read
+- **No forwarded-header trust.** *(Superseded 2026-12-08 by the next
+  bullet; original text kept.)* The server does not read
   `X-Forwarded-For` or any proxy header. The per-source-IP connection cap
   is an operator setting, `--mesh-per-ip`, default 32. `index-server` has
   no TLS of its own, so a page served over https can open only `wss`, and
@@ -310,6 +311,26 @@ still awaits a direct-path measurement across independent NATs. [WorldTree Edge 
   the rewrite points at the proxy and native peers fall back to HTTP
   unless the operator set STUN so the clients learn a server-reflexive
   address themselves.
+- **Forwarded-for only from a trusted proxy** (amended 2026-12-08, fold
+  of `update-tracker-trusted-proxy`, `indexer-a16` DECISION 2). The
+  client address comes from `X-Forwarded-For` only when the TCP peer is
+  inside a `--trusted-proxy` CIDR (repeatable, default none). The server
+  walks the header from the right and takes the first address not
+  itself trusted; a token that does not parse ends the walk and the
+  socket address is used. With no trusted proxy, or a peer outside
+  every trusted CIDR, the header is ignored and the socket address is
+  the client. That one address is the HTTP tracker peer, the
+  membership source, and the mesh observed source, so the
+  per-source-IP cap (`--mesh-per-ip`, default 32) and the QUIC rewrite
+  count and point at the client rather than the proxy. UDP announces
+  keep the socket address. PROXY protocol is not read.
+  `--tracker-trust-forwarded-for` (leftmost address from any socket)
+  was removed. `index-server` has no TLS of its own, so a public
+  deployment sits behind a reverse proxy; until that proxy sends
+  `X-Forwarded-For` and the operator names it with `--trusted-proxy`,
+  every connection shares the proxy's address as before, and native
+  peers behind it fall back to HTTP unless STUN is set. Undo: a change
+  that removes `--trusted-proxy` and returns to the socket address.
 - str0m and quinn are the heaviest dependency trees in the workspace. They
   are behind one feature and never reach the server or the wasm build.
 

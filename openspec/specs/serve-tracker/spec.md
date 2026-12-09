@@ -2,7 +2,7 @@
 
 ## Purpose
 
-An HTTP and UDP BitTorrent tracker in the index-server process for infohashes the mirrored index contains, plus a small set registered explicitly (the index torrent), with read-only scrape, per-entry expiry and eviction, membership checks kept off the hot path, and opt-in forwarded-for. Torznab item magnets do not name this tracker unless an operator lists it as a Torznab tracker; the catalogue's own torrent announces to it.
+An HTTP and UDP BitTorrent tracker in the index-server process for infohashes the mirrored index contains, plus a small set registered explicitly (the index torrent), with read-only scrape, per-entry expiry and eviction, membership checks kept off the hot path, and a client address taken from `X-Forwarded-For` only behind a configured trusted proxy. Torznab item magnets do not name this tracker unless an operator lists it as a Torznab tracker; the catalogue's own torrent announces to it.
 
 ## Requirements
 
@@ -17,7 +17,9 @@ entries. `compact=0` SHALL return a list of dictionaries with `ip`,
 entry whose `peer_id` equals the announcer's, in both families, and
 SHALL contain at most 50 entries counting both lists together. A peer
 entry SHALL be one endpoint, the source address of that announce plus
-the announced port. A second announce of the same pair SHALL refresh
+the announced port. On HTTP that source address is the client address
+defined by the trusted-proxy rule. On UDP the source address is the
+socket address of the datagram. A second announce of the same pair SHALL refresh
 that entry. An announce from another address, including the other
 family, SHALL store a second entry. Each entry SHALL keep its own
 `peer_id` and its own last-announce time. Counts SHALL include the
@@ -44,6 +46,11 @@ ignored. `info_hash` and `peer_id` SHALL be raw 20-byte values.
 - GIVEN a mirrored infohash
 - WHEN a client announces with `ip` set to a different address
 - THEN the peer list shows the socket address, not the parameter
+
+#### Scenario: a trusted proxy stores the client, not the proxy
+- GIVEN the TCP peer is inside a trusted proxy CIDR
+- WHEN a client announces over HTTP with `X-Forwarded-For` set to one untrusted address
+- THEN the peer list shows that address and the announced port, not the proxy socket
 
 ### Requirement: UDP tracker with connection ids
 The server SHALL speak BEP 15 on one UDP socket. It SHALL NOT answer an
@@ -156,11 +163,13 @@ per-source bucket SHALL NOT take a global token or a permit. A source
 that still has a per-source token SHALL NOT lose it when the global
 bucket or the permit semaphore is what refuses.
 
-The membership source SHALL be the socket address of the request after
-an IPv4-mapped IPv6 address is stored as IPv4. The tracker SHALL NOT
-use `X-Forwarded-For`, the parameters `ip`, `ipv4`, or `ipv6`, or the
-UDP IP field as that source, including when `trust_forwarded_for`
-stores a different address as the peer entry. An IPv4 source SHALL be
+The membership source SHALL be the client address of the request, as
+the trusted-proxy rule defines it, after an IPv4-mapped IPv6 address
+is stored as IPv4. With no trusted proxy configured, or when the TCP
+peer is outside every trusted CIDR, that address is the socket
+address. The tracker SHALL NOT use the parameters `ip`, `ipv4`, or
+`ipv6`, or the UDP IP field as that source. A UDP announce has no
+forwarded header, so its source is the socket address. An IPv4 source SHALL be
 that one address. An IPv6 source SHALL be the /64 prefix, the first 64
 bits. The tracker SHALL remember at most `membership_source_cap`
 sources (default 4096). A source past that cap SHALL share one overflow
@@ -219,16 +228,19 @@ Inside the window where every remembered source holds a deficit, one
 overflow source SHALL be able to empty the shared overflow bucket and
 make another overflow source's cold announce `retry later`, while a
 source that was kept because it still holds a deficit draws its own
-bucket. Every client that arrives on one socket SHALL share that
-socket's bucket. That includes every client behind one HTTP proxy,
-including when `trust_forwarded_for` stores a different peer address
-for each of them. Two addresses in one IPv6 /64 share a bucket the same
-way. The promise that one address's flood does not refuse another's
+bucket. Every client with the same membership key SHALL share that bucket.
+Clients that arrive on one socket that is not a trusted proxy SHALL
+share that socket's bucket, and a forwarded header on that socket
+SHALL NOT split them. Clients that arrive through one trusted proxy
+with distinct resolved client addresses SHALL NOT share a bucket.
+Two addresses in one IPv6 /64 share a bucket the same way, including
+when those addresses were taken from a trusted proxy. The promise that
+one address's flood does not refuse another's
 first mirrored announce applies only when the two sockets have distinct
 membership keys, separate buckets, the global bucket and the announce
 bucket both still have tokens, and an in-flight permit is free after
 the flood's admitted lookups have finished. It does not apply to two
-sockets that share a /64, an overflow bucket, or a proxy socket, and it
+sockets that share a /64, an overflow bucket, or an untrusted proxy socket, and it
 does not apply while every permit is held.
 
 A dropped HTTP request SHALL NOT abort a lookup that already holds a
@@ -312,10 +324,16 @@ it stores SHALL be unchanged by the per-source bucket.
 - AND it is walked again only after the window, again visiting at most the cap
 
 #### Scenario: a forwarded header does not mint a bucket
-- GIVEN trust-forwarded-for is on and two announces come from the same socket
+- GIVEN no trusted proxy is configured, or the socket is outside every trusted CIDR, and two announces come from the same socket
 - WHEN their `X-Forwarded-For` values differ
 - THEN they draw the same per-source bucket
 - AND a third announce from a different socket does not draw that bucket
+
+#### Scenario: a trusted proxy splits membership by client
+- GIVEN the socket is inside a trusted proxy CIDR and two announces come from that socket
+- WHEN their `X-Forwarded-For` values are two distinct untrusted IPv4 addresses
+- THEN they draw two per-source buckets
+- AND a third announce from a different socket draws neither bucket
 
 #### Scenario: one IPv6 /64 is one source
 - GIVEN two IPv6 addresses that share the first 64 bits, and a third whose prefix differs
@@ -350,21 +368,56 @@ NOT perform that re-check.
 - THEN the result is `Err(ExtraCapFull)`
 
 ### Requirement: Forwarded-for is opt-in and addresses stay in the swarm
-Trusting `X-Forwarded-For` SHALL be off unless
-`tracker.trust_forwarded_for` is set. When it is set, HTTP SHALL store
-the first parseable address in that header. The tracker SHALL NOT write
-peer addresses to logs at any level, and SHALL NOT return them except in
-the peer list of an announce for the same swarm.
+The client address SHALL be the socket address unless
+`--trusted-proxy` names at least one CIDR. The flag SHALL be
+repeatable. Each value SHALL be `<ip>/<prefix>`. A value that is not
+a CIDR SHALL refuse to start. An empty list, the default, SHALL
+ignore `X-Forwarded-For` on every surface this rule feeds. The server
+SHALL NOT read PROXY protocol.
+
+When the list is non-empty, the server SHALL take a client address
+from `X-Forwarded-For` only when the TCP peer address is inside one
+of those CIDRs. It SHALL walk the header from the right and take the
+first address that is not itself inside a trusted CIDR. A token that
+does not parse as an address, including an empty token, SHALL end the
+walk, and the socket address SHALL be used. The walk SHALL NOT skip
+that token. A missing header, or a header whose every parseable address
+is trusted, SHALL fall back to the socket address.
+The header SHALL NOT be read when the TCP peer is outside every
+trusted CIDR. IPv4-mapped IPv6 addresses SHALL be folded to IPv4
+before the CIDR check and before the address is used. Multiple
+`X-Forwarded-For` fields SHALL be read in order as one list.
+
+That one address SHALL be the HTTP tracker peer address, the
+membership source, and the mesh observed source IP. UDP SHALL keep
+the socket address. The tracker SHALL NOT write peer addresses to
+logs at any level, and SHALL NOT return them except in the peer list
+of an announce for the same swarm.
 
 #### Scenario: the header is ignored by default
-- GIVEN trust-forwarded-for is off
+- GIVEN no trusted proxy is configured
 - WHEN an announce carries `X-Forwarded-For` set to another address
 - THEN the stored peer address is the socket address
 
-#### Scenario: the header is used when enabled
-- GIVEN trust-forwarded-for is on
-- WHEN an announce carries `X-Forwarded-For: 203.0.113.9`
+#### Scenario: an untrusted socket cannot supply the header
+- GIVEN a trusted proxy CIDR that does not contain the TCP peer
+- WHEN an announce carries `X-Forwarded-For` set to another address
+- THEN the stored peer address is the socket address
+
+#### Scenario: the rightmost untrusted address is the client
+- GIVEN the TCP peer is inside a trusted proxy CIDR
+- WHEN an announce carries `X-Forwarded-For: 203.0.113.9, 198.51.100.1` and `198.51.100.1` is inside a trusted CIDR and `203.0.113.9` is not
 - THEN the stored peer address is `203.0.113.9` and the listen port from the request
+
+#### Scenario: a missing header keeps the socket
+- GIVEN the TCP peer is inside a trusted proxy CIDR
+- WHEN an announce carries no `X-Forwarded-For` header
+- THEN the stored peer address is the socket address
+
+#### Scenario: an unparseable token stops the walk
+- GIVEN the TCP peer is inside a trusted proxy CIDR
+- WHEN an announce carries `X-Forwarded-For: 203.0.113.66, not-an-address`
+- THEN the stored peer address is the socket address
 
 ### Requirement: Torznab magnets name this tracker when asked
 Item magnets SHALL NOT copy `tracker.announce_urls`. Their `tr`
