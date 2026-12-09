@@ -7,9 +7,9 @@
 #     --identikey-fp "$FP" --keypair-file ~/.config/mjolnir/identikey.json
 #
 # `mj sites publish ./build` reads this file from the parent of ./build.
-# A published site is not on the web until a domain is bound to it:
-# `mj domain set worldtree-catalog <host> --keypair-file …`, a DNS record for
-# <host> pointing at the gateway, then `mj cert issue <host>`.
+# The site is bound to https://openstacks.worldtree.network
+# (`mj domain set worldtree-catalog openstacks.worldtree.network --keypair-file …`,
+# a DNS record pointing at the gateway, then `mj cert issue <host>`).
 #
 # The catalogue backend (catalog.worldtree.network) is NOT deployed from this
 # file: it is `index-server` in a Mjolnir VM, deployed by copying a binary in.

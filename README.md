@@ -4,7 +4,7 @@ A signed, verifiable catalogue of the Internet Archive's torrents, served by one
 
 ## Where it runs
 
-The API is <https://catalog.worldtree.network>.
+The website, Open Stacks, is <https://openstacks.worldtree.network>. The API is <https://catalog.worldtree.network>.
 
 JSON:
 
