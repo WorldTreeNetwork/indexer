@@ -26,15 +26,16 @@ new count is below `--min-percent` (default 90) of that count, `full`
 SHALL exit non-zero, SHALL install nothing, and SHALL leave the installed
 manifest and its packs unchanged. The comparison SHALL be those record
 counts and SHALL NOT use `total`. `--allow-shrink` SHALL publish the
-smaller base anyway. The percent comparison SHALL NOT refuse the first
-publish into a data directory with no installed manifest. When the operator
-passes `--min-records`, that first `full` SHALL exit non-zero and SHALL
-install nothing when the merged record count is below that floor, and it
-SHALL install when the count is equal to the floor. When `--min-records`
-is omitted, that first publish SHALL NOT be refused for size.
-`--allow-shrink` SHALL NOT waive `--min-records`. `--min-records` SHALL NOT
-change the result of `refresh`, `rollup`, or a `full` that already has an
-installed manifest. A new count of 9 against an installed count of 10 at
+smaller base anyway. The percent comparison SHALL NOT refuse a publish
+when no installed manifest exists or the installed record count is zero.
+When the operator passes `--min-records`, a `full` in that same case SHALL
+exit non-zero and SHALL install nothing when the merged record count is
+below that floor, and it SHALL install when the count is equal to the
+floor. When `--min-records` is omitted, a publish with no installed count
+SHALL NOT be refused for size. `--allow-shrink` SHALL NOT waive
+`--min-records`. `--min-records` SHALL NOT change the result of `refresh`,
+`rollup`, or a `full` over an installed manifest whose record count is
+above zero. A new count of 9 against an installed count of 10 at
 the default percent SHALL publish. A new count of 8 against 10 SHALL refuse
 unless `--allow-shrink` is set.
 
@@ -63,10 +64,15 @@ unless `--allow-shrink` is set.
 - WHEN `full` would publish 1 record and `--min-records` is omitted
 - THEN a signed manifest is installed
 
-#### Scenario: record floor does not apply after the first manifest
+#### Scenario: record floor does not apply over a non-empty base
 - GIVEN an installed manifest of 10 records
 - WHEN `full` would publish 9 records with `--min-records` 100
 - THEN the publish installs a successor
+
+#### Scenario: empty installed manifest still meets the record floor
+- GIVEN an installed manifest whose record count is 0
+- WHEN `full` would publish 2 records and `--min-records` is 3
+- THEN the process fails and that installed manifest is unchanged
 
 ### Requirement: Signing key handling
 <!-- base: 9394321e898fa7428c3ad4cd32216eca05566429 openspec/specs/ingest-crawler/spec.md -->

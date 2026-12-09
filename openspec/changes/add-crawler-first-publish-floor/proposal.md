@@ -17,10 +17,12 @@ that public key is only stored in the state directory's `catalog.json`.
 
 ## What
 - Capability `ingest-crawler`.
-- Optional `--min-records`. A first `full`, one with no installed manifest,
-  refuses to publish when the merged record count is below that floor. It
-  does not apply once a manifest is installed, and `--allow-shrink` does
-  not waive it. Omitting the flag keeps today's first publish.
+- Optional `--min-records`. It applies whenever the percent comparison
+  cannot run: no installed manifest, or an installed manifest whose record
+  count is zero. A `full` then refuses when the merged record count is
+  below that floor. It does not apply over an installed manifest with a
+  record count above zero, and `--allow-shrink` does not waive it.
+  Omitting the flag keeps today's publish with no installed count.
 - `index-crawler pubkey` prints `publisher-key` and the 64 lowercase hex
   digits of the signing key's public key. A `full`, `refresh`, or `rollup`
   that installs a manifest prints the same line. The 32 secret bytes are
@@ -37,8 +39,9 @@ prints the hex `serve --publisher-key` accepts, and a first `full` at or
 above `--min-records` installs. Failed: a first `full` below the floor
 exits non-zero and installs nothing; a missing or wrong-sized key file
 exits non-zero and prints no public key. Empty: omitting `--min-records`
-still allows a short first publish. Off: `refresh`, `rollup`, and a later
-`full` ignore `--min-records`.
+still allows a short publish when nothing is installed. Off: `refresh`,
+`rollup`, and a `full` over a non-empty installed base ignore
+`--min-records`.
 
 ## Out of scope
 - Pack garbage collection (`indexer-4m3`).
