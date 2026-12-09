@@ -20,6 +20,7 @@ pub mod manifest;
 pub mod record;
 pub mod segment;
 pub mod torrent;
+mod walk;
 
 pub use chunk::{
     chunk_root, verify_chunk, ChunkId, ChunkRef, ChunkSink, ChunkSource, MemStore, VerifyingSource,
@@ -34,3 +35,4 @@ pub use manifest::{Manifest, ManifestId, SignedManifest, Transition};
 pub use record::{tokenize, Entry, Record, MAX_TERM_BYTES, TOKENIZER_UNICODE_VERSION};
 pub use segment::{build_segments, BuildConfig, SegmentBuilder, SegmentDesc, DEFAULT_MAX_ENTRIES};
 pub use torrent::{torrent_layout, TorrentFile, MANIFEST_PATH};
+pub use walk::{FnChunks, SegmentChunks, SegmentEntries};
