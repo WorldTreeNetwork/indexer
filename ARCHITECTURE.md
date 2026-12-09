@@ -368,6 +368,24 @@ still awaits a direct-path measurement across independent NATs. [WorldTree Edge 
   is not built yet; nothing is switched on in production, and the
   server flag and the gateway flip together. Undo: leave
   `--proxy-protocol` off.
+- **Per-connection forwarded-for behind the Mjolnir gateway** (amended
+  2026-12-09, fold of `update-forwarded-for-scope`, `indexer-xw2`;
+  amends the previous bullet's "the operator uses `--proxy-protocol`").
+  As of 2026-12-09 the Mjolnir gateway (its commit `7748f64d`) replaces
+  `X-Forwarded-For` on the first request of each connection only, so
+  production uses `--trusted-proxy 45.76.77.97/32
+  --forwarded-for-scope connection`. That scope latches the client
+  address from the first request the server parses on the connection
+  and ignores the header on later requests of that connection. A
+  trusted peer's first head must be all CRLF, or the connection is
+  closed, because the gateway and `httparse` disagree on where a
+  bare-LF head ends. `--proxy-protocol` stays off because the gateway
+  does not send it; Mjolnir bead `mjolnir-rx7v` remains the cleaner
+  design. `--forwarded-for-scope request`, the default, remains the
+  scope for proxies that rewrite every request and may reuse an
+  upstream connection for different clients. Undo: drop
+  `--forwarded-for-scope connection` and `--trusted-proxy` from the VM
+  unit.
 - str0m and quinn are the heaviest dependency trees in the workspace. They
   are behind one feature and never reach the server or the wasm build.
 

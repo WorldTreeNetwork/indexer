@@ -375,14 +375,64 @@ a CIDR SHALL refuse to start. An empty list, the default, SHALL
 ignore `X-Forwarded-For` on every surface this rule feeds.
 
 `--proxy-protocol` SHALL be off by default. With it off, the server
-SHALL NOT read a PROXY protocol header, and the client address SHALL
-be the walk below. `X-Forwarded-For` SHALL stay available for a proxy
-that sets it on every request of a connection. That header is safe
-only behind such a proxy. It is not safe behind the Mjolnir gateway,
-which rewrites only the first header block of a connection and then
-copies bytes raw, so a later request on that connection can supply its
-own `X-Forwarded-For`. Behind that gateway the operator uses
-`--proxy-protocol`.
+SHALL NOT read a PROXY protocol header. `--forwarded-for-scope` SHALL
+be `request` or `connection`. The default SHALL be `request`. Omitting
+the flag SHALL be `request`. A value that is neither SHALL refuse to
+start. UDP SHALL NOT read the flag; a UDP announce keeps the socket
+address.
+
+`request` SHALL run the walk below on every request. That is today's
+behaviour. It is the scope for a proxy that sets `X-Forwarded-For` on
+every request and may reuse one upstream connection for different
+clients. It is not safe behind the Mjolnir gateway, which replaces
+`X-Forwarded-For` with the connection's peer address on the first
+request of a connection and then copies later requests raw, so a later
+request can supply its own header.
+
+`connection` SHALL resolve the client address once, from the first
+request the server parses on that connection, whatever the route, and
+SHALL reuse that address for every later request on the connection.
+`X-Forwarded-For` on a later request SHALL be ignored. The address
+taken from the first request SHALL be the result of the walk below, so
+a first request with no usable header latches the socket address. A
+missing header, an unparseable token, and a header whose every
+parseable address is trusted are not usable and latch the socket
+address. The latch SHALL be taken for a request the server parsed even
+when that request is not an announce, stores no peer, or is answered
+with an error. Two requests on one connection SHALL resolve to one
+address, so they SHALL share that address's membership bucket and that
+address's mesh per-IP identity. A later header SHALL NOT mint a second
+bucket or a second mesh identity on that connection.
+
+That first request is one the proxy stamped only when the proxy and
+this server agree on where the head ends. The Mjolnir gateway at
+`7748f64d` finds the head at the first `\r\n\r\n` and copies any other
+byte through, including a bare LF. This server, like `httparse`, ends
+a head on `\n\n` as well. Under `connection`, when the TCP peer is
+inside a trusted CIDR and no PROXY header was accepted, the server
+SHALL read the first head itself, up to the first `\r\n\r\n`, before
+it serves the connection. A `\n` not preceded by `\r`, or a `\r` not
+followed by `\n`, in that head SHALL close the connection with no HTTP
+response and SHALL NOT store a peer. A head of 8192 bytes with no
+`\r\n\r\n`, or no terminator within 5 seconds, SHALL close the same
+way. The read SHALL run on that connection's task and SHALL NOT stall
+acceptance of other connections. A head whose every line ending is
+CRLF SHALL be served, and the latch SHALL be the walk of that head.
+`request` SHALL NOT do this read. The production unit SHALL NOT gain
+`--trusted-proxy` except in the same change that enforces this close.
+
+`connection` is unsafe when one server connection can carry two
+clients. A proxy that rewrites every request and reuses an upstream
+connection, including an HTTP/2 proxy that multiplexes clients, SHALL
+stay on `request`. When the server accepts HTTP/2, concurrent streams
+on one connection SHALL latch whichever request is resolved first, and
+the others SHALL reuse that address. The Mjolnir gateway speaks
+HTTP/1.1 to this server and maps one client connection to one backend
+connection, which is the proxy `connection` is for.
+
+`--forwarded-for-scope connection` with an empty trusted list SHALL
+still start, SHALL log one warning, and SHALL behave as today: nothing
+is trusted, so every request uses the socket address.
 
 When `--proxy-protocol` is off and the trusted list is non-empty, the
 server SHALL take a client address from `X-Forwarded-For` only when
@@ -396,6 +446,9 @@ to the socket address. The header SHALL NOT be read when the TCP peer
 is outside every trusted CIDR. IPv4-mapped IPv6 addresses SHALL be
 folded to IPv4 before the CIDR check and before the address is used.
 Multiple `X-Forwarded-For` fields SHALL be read in order as one list.
+Under `request`, that walk runs for the request being served. Under
+`connection`, that walk runs only for the first parsed request on the
+connection, and later requests use the latched result.
 
 When `--proxy-protocol` is on, the HTTP listener SHALL apply one order
 to every connection, before any route including `/announce`, `/scrape`,
@@ -432,11 +485,31 @@ connection's task and SHALL NOT stall acceptance of other connections.
 6. A version 2 PROXY command whose family is UDP or UNIX SHALL be
    malformed and SHALL close the connection.
 
+After that accept path, one order decides the client address of every
+parsed request, on every route:
+
+1. An accepted PROXY header (a TCP source, or a no-address header)
+   wins. That address is the client for every request on the
+   connection. `X-Forwarded-For` is ignored. `--forwarded-for-scope`
+   does not apply.
+2. Otherwise, when the trusted list is empty or the TCP peer is
+   outside every trusted CIDR, the client address is the socket
+   address. `X-Forwarded-For` is ignored. The scope does not change
+   the result.
+3. Otherwise the peer is trusted and no PROXY address was accepted.
+   Under `connection`, a first head that is not all CRLF closes the
+   connection and stores nothing. A CRLF head is served. `request`
+   runs the walk on this request. `connection` runs the walk on the
+   first parsed CRLF request and reuses it afterwards.
+
 What stays true on each path:
 
 | Path | Header consumed | Client address | `X-Forwarded-For` |
 | --- | --- | --- | --- |
-| `--proxy-protocol` off | no | the walk above, or the socket | the walk above |
+| `--proxy-protocol` off, scope `request` | no | the walk on this request, or the socket | the walk on this request |
+| `--proxy-protocol` off, scope `connection`, first head not all CRLF | no | connection closed | not served |
+| `--proxy-protocol` off, scope `connection`, no latch yet | no | the walk on this request, then latched | the walk on this request |
+| `--proxy-protocol` off, scope `connection`, latched | no | the latched address | ignored |
 | on, peer not trusted | no | the socket | ignored, because the peer is not trusted |
 | on, trusted, TCP source | yes | the PROXY source IP | ignored |
 | on, trusted, no address | yes | the socket | ignored |
@@ -446,11 +519,11 @@ That one address SHALL be the HTTP tracker peer address, the
 membership source, and the mesh observed source IP. The tracker's
 listen port SHALL remain the announced `port`, not the PROXY source
 port. UDP SHALL keep the socket address and SHALL NOT read a PROXY
-header. The tracker SHALL NOT write peer addresses to logs at any
-level, and SHALL NOT return them except in the peer list of an
-announce for the same swarm. With `--proxy-protocol` on and no trusted
-CIDR, the server SHALL still start, and every connection SHALL be
-served as today.
+header or `X-Forwarded-For`. The tracker SHALL NOT write peer
+addresses to logs at any level, and SHALL NOT return them except in
+the peer list of an announce for the same swarm. With
+`--proxy-protocol` on and no trusted CIDR, the server SHALL still
+start, and every connection SHALL be served as today.
 
 #### Scenario: the header is ignored by default
 - GIVEN no trusted proxy is configured
@@ -531,6 +604,46 @@ served as today.
 - WHEN two announces come from that peer with two distinct PROXY source addresses, and one address then announces more unknown infohashes than its per-source rate
 - THEN that address receives `retry later` for the excess
 - AND the other address's first announce of a mirrored infohash is not `retry later`
+
+#### Scenario: request scope reads each header on one connection
+- GIVEN `--forwarded-for-scope` is unset or `request`, `--proxy-protocol` is off, and the TCP peer is inside a trusted CIDR
+- WHEN one keep-alive connection sends two announces, the first with `X-Forwarded-For: 203.0.113.9` and the second with `X-Forwarded-For: 198.51.100.8`
+- THEN the first stores `203.0.113.9` and the second stores `198.51.100.8`
+
+#### Scenario: connection scope reuses the first address
+- GIVEN `--forwarded-for-scope connection`, `--proxy-protocol` is off, and the TCP peer is inside a trusted CIDR
+- WHEN one keep-alive connection sends two announces, the first with `X-Forwarded-For: 203.0.113.9` and the second with `X-Forwarded-For: 198.51.100.8`
+- THEN both store the peer address `203.0.113.9`
+- AND neither stores `198.51.100.8`
+- AND both announces share `203.0.113.9`'s membership bucket
+
+#### Scenario: a missing first header latches the socket
+- GIVEN `--forwarded-for-scope connection`, `--proxy-protocol` is off, and the TCP peer is inside a trusted CIDR
+- WHEN the first request on a connection carries no `X-Forwarded-For`, and a later announce on that connection carries `X-Forwarded-For: 203.0.113.9`
+- THEN the stored peer address is the socket address
+
+#### Scenario: the latch is the first parsed request
+- GIVEN `--forwarded-for-scope connection`, `--proxy-protocol` is off, and the TCP peer is inside a trusted CIDR
+- WHEN the first request on a connection is not an announce, stores no peer, and carries `X-Forwarded-For: 203.0.113.9`, and a later announce on that connection carries `X-Forwarded-For: 198.51.100.8`
+- THEN the stored peer address is `203.0.113.9`
+
+#### Scenario: a later header does not change the mesh identity
+- GIVEN `--forwarded-for-scope connection`, `--proxy-protocol` is off, the TCP peer is inside a trusted CIDR, and `--mesh-per-ip` is 1
+- WHEN one connection's first request carries `X-Forwarded-For: 203.0.113.9` and a later mesh upgrade on that connection carries `X-Forwarded-For: 198.51.100.8`
+- THEN the connection counts as `203.0.113.9`
+- AND a second connection whose first request resolves to `203.0.113.9` is refused by the per-IP cap
+- AND a connection whose first request resolves to `198.51.100.8` is accepted
+
+#### Scenario: connection scope with no trusted CIDR changes nothing
+- GIVEN `--forwarded-for-scope connection` and no trusted proxy is configured
+- WHEN the process starts and an announce carries `X-Forwarded-For` set to another address
+- THEN the process is running and the stored peer address is the socket address
+
+#### Scenario: a first head the proxy did not stamp stores nothing
+- GIVEN `--forwarded-for-scope connection`, `--proxy-protocol` is off, and the TCP peer is inside a trusted CIDR
+- WHEN the first bytes are `GET /announce?info_hash=aa&peer_id=bb&port=1111 HTTP/1.1\r\nHost: x\r\nX-Pad: a\nX-Forwarded-For: 203.0.113.66\n\nGET /nope HTTP/1.1\r\nHost: x\r\nX-Forwarded-For: 45.76.77.97\r\n\r\n`
+- THEN the connection is closed and the client receives no HTTP response
+- AND no peer is stored at `203.0.113.66` or at `45.76.77.97`
 
 ### Requirement: Torznab magnets name this tracker when asked
 Item magnets SHALL NOT copy `tracker.announce_urls`. Their `tr`
