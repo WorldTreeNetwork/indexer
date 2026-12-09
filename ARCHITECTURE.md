@@ -110,6 +110,19 @@ refuses a manifest that is not newer and packs that are missing or the wrong
 length. Old packs are never garbage-collected yet (follow-up `indexer-4m3`).
 Undo: drop the lock in a later change; no data-format impact.
 
+Amended 2026-12-08 (fold of `add-segment-garbage-collection`, `indexer-a16`
+DECISION 4): old packs are now collected only by the explicit operator
+command `index-server gc`, never automatically and never by `serve`. It is
+a dry run unless `--delete` is given, takes the publisher lock (refusing if
+held), refuses if the manifest does not verify, and unlinks only direct
+children of `<data>/segments` that the verified manifest does not list and
+whose own modification time is older than `--grace` (default 24 h). Grace is
+the file's age, not time since supersession; a running server stays safe
+because `Packs::open` maps every pack at load. The lock does not cross
+virtio-fs, so gc runs inside the catalog VM, and a crashed crawl must be
+resumed or reset before `--delete`. Undo: stop running the command; nothing
+else depends on it.
+
 ## Torznab search bound
 
 Folded 2026-12-02 from `add-serve-torznab` (no ADR). Orchestrator DECISION 5:
