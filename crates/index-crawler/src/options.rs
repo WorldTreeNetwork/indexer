@@ -41,6 +41,10 @@ pub struct Options {
     pub min_percent: u32,
     pub allow_shrink: bool,
     pub replace: bool,
+    /// Refuse a `full` below this many records when the installed index has
+    /// no record count. `None` leaves that publish to the percent guard,
+    /// which does not refuse a zero count.
+    pub min_records: Option<u64>,
 }
 
 impl Default for Options {
@@ -62,6 +66,7 @@ impl Default for Options {
             min_percent: DEFAULT_MIN_PERCENT,
             allow_shrink: false,
             replace: false,
+            min_records: None,
         }
     }
 }

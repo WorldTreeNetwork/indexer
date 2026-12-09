@@ -14,7 +14,7 @@ use std::time::{Duration, Instant};
 use anyhow::{anyhow, Result};
 use index_crawler::options::{Mode, Options};
 use index_crawler::scrape::{encode_cursor, query_param};
-use index_crawler::{lookup, run, Hooks, ManualClock, ScrapeRequest, ScrapeResponse, ScrapeTransport};
+use index_crawler::{lookup, public_hex, run, Hooks, ManualClock, ScrapeRequest, ScrapeResponse, ScrapeTransport};
 use index_format::SigningKey;
 use index_server::store::{self, Publisher};
 use serde_json::{json, Value};
@@ -406,6 +406,186 @@ fn shrink_guard_refuses_eight_and_allows_nine() {
     let (_s, m) = store::read_manifest(&data, &key().verifying_key()).unwrap();
     let count: u64 = m.segments.iter().map(|s| u64::from(s.record_count)).sum();
     assert_eq!(count, 8);
+}
+
+#[test]
+fn record_floor_covers_a_zero_count_and_ignores_a_non_empty_base() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = dir.path().join("data");
+    let state = dir.path().join("state");
+    let two = vec![item("a", 1), item("b", 2)];
+
+    let mut below = opts(&data, &state);
+    below.min_records = Some(3);
+    let err = crawl(
+        &below,
+        &mut Script::new(vec![two.clone()]),
+        &mut Hooks::default(),
+    )
+    .unwrap_err();
+    assert!(err.to_string().contains("min-records"), "{err}");
+    assert!(!store::manifest_path(&data).exists());
+
+    let mut waived = opts(&data, &dir.path().join("state-waive"));
+    waived.min_records = Some(3);
+    waived.allow_shrink = true;
+    let err = crawl(
+        &waived,
+        &mut Script::new(vec![two.clone()]),
+        &mut Hooks::default(),
+    )
+    .unwrap_err();
+    assert!(err.to_string().contains("min-records"), "{err}");
+    assert!(!store::manifest_path(&data).exists());
+
+    let mut met = opts(&data, &dir.path().join("state-met"));
+    met.min_records = Some(3);
+    let three = vec![item("a", 1), item("b", 2), item("c", 3)];
+    crawl(&met, &mut Script::new(vec![three]), &mut Hooks::default()).unwrap();
+    let (_s, m) = store::read_manifest(&data, &key().verifying_key()).unwrap();
+    let count: u64 = m.segments.iter().map(|s| u64::from(s.record_count)).sum();
+    assert_eq!(count, 3);
+
+    let short = tempfile::tempdir().unwrap();
+    let short_data = short.path().join("data");
+    crawl(
+        &opts(&short_data, &short.path().join("state")),
+        &mut Script::new(vec![vec![item("only", 1)]]),
+        &mut Hooks::default(),
+    )
+    .unwrap();
+    let (_s, m) = store::read_manifest(&short_data, &key().verifying_key()).unwrap();
+    let count: u64 = m.segments.iter().map(|s| u64::from(s.record_count)).sum();
+    assert_eq!(count, 1);
+
+    let ten: Vec<_> = (0..10).map(|i| item(&format!("i{i:02}"), i)).collect();
+    let base = tempfile::tempdir().unwrap();
+    let base_data = base.path().join("data");
+    crawl(
+        &opts(&base_data, &base.path().join("state")),
+        &mut Script::new(vec![ten.clone()]),
+        &mut Hooks::default(),
+    )
+    .unwrap();
+    let mut later = opts(&base_data, &base.path().join("state9"));
+    later.min_records = Some(100);
+    crawl(
+        &later,
+        &mut Script::new(vec![ten[..9].to_vec()]),
+        &mut Hooks::default(),
+    )
+    .unwrap();
+    let (_s, m) = store::read_manifest(&base_data, &key().verifying_key()).unwrap();
+    let count: u64 = m.segments.iter().map(|s| u64::from(s.record_count)).sum();
+    assert_eq!(count, 9);
+
+    let empty = tempfile::tempdir().unwrap();
+    let empty_data = empty.path().join("data");
+    crawl(
+        &opts(&empty_data, &empty.path().join("state")),
+        &mut Script::new(vec![]),
+        &mut Hooks::default(),
+    )
+    .unwrap();
+    let installed = manifest(&empty_data);
+    let (_s, m) = store::read_manifest(&empty_data, &key().verifying_key()).unwrap();
+    let count: u64 = m.segments.iter().map(|s| u64::from(s.record_count)).sum();
+    assert_eq!(count, 0);
+    let mut over_empty = opts(&empty_data, &empty.path().join("state2"));
+    over_empty.min_records = Some(3);
+    let err = crawl(
+        &over_empty,
+        &mut Script::new(vec![two]),
+        &mut Hooks::default(),
+    )
+    .unwrap_err();
+    assert!(err.to_string().contains("min-records"), "{err}");
+    assert_eq!(manifest(&empty_data), installed);
+}
+
+#[test]
+fn pubkey_and_a_publish_print_the_serve_key() {
+    let hex = public_hex(&key());
+    let dir = tempfile::tempdir().unwrap();
+    let key_file = dir.path().join("key");
+    fs::write(&key_file, [0xA5u8; 32]).unwrap();
+
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_index-crawler"));
+    cmd.arg("pubkey")
+        .arg("--signing-key")
+        .arg(&key_file)
+        .env_remove("INDEX_SIGNING_KEY_FILE");
+    let out = cmd.output().unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let stdout = out.stdout;
+    assert_eq!(
+        String::from_utf8(stdout.clone()).unwrap(),
+        format!("publisher-key {hex}\n")
+    );
+    assert!(!stdout.windows(32).any(|w| w == [0xA5u8; 32]));
+    assert_eq!(fs::read(&key_file).unwrap(), [0xA5u8; 32]);
+    assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 1);
+
+    let mut missing = Command::new(env!("CARGO_BIN_EXE_index-crawler"));
+    missing.arg("pubkey").env_remove("INDEX_SIGNING_KEY_FILE");
+    let out = missing.output().unwrap();
+    assert!(!out.status.success());
+    assert!(!String::from_utf8_lossy(&out.stdout).contains("publisher-key"));
+
+    let body = serde_json::to_vec(&json!({
+        "items": [item("a", 1)],
+        "count": 1,
+        "total": 1
+    }))
+    .unwrap();
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    listener.set_nonblocking(true).unwrap();
+    let stop = Arc::new(AtomicBool::new(false));
+    let stop_server = Arc::clone(&stop);
+    let server = thread::spawn(move || {
+        while !stop_server.load(Ordering::SeqCst) {
+            match listener.accept() {
+                Ok((mut sock, _)) => {
+                    let _ = sock.set_read_timeout(Some(Duration::from_secs(2)));
+                    let _ = read_request(&mut sock);
+                    let _ = write_http(&mut sock, 200, &[], &body);
+                }
+                Err(err) if err.kind() == std::io::ErrorKind::WouldBlock => {
+                    thread::sleep(Duration::from_millis(10))
+                }
+                Err(_) => break,
+            }
+        }
+    });
+    let data = dir.path().join("data");
+    let state = dir.path().join("state");
+    let mut cmd = command(
+        &format!("http://127.0.0.1:{port}/scrape"),
+        &data,
+        &state,
+        &key_file,
+    );
+    cmd.env_remove("INDEX_SIGNING_KEY_FILE");
+    let out = cmd.output().unwrap();
+    stop.store(true, Ordering::SeqCst);
+    let _ = server.join();
+    let stdout = String::from_utf8(out.stdout).unwrap();
+    assert!(
+        out.status.success(),
+        "{stdout} {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert!(
+        stdout.contains(&format!("publisher-key {hex}\n")),
+        "{stdout}"
+    );
+    assert!(!contains_bytes(&data, &[0xA5u8; 32]));
+    assert!(!contains_bytes(&state, &[0xA5u8; 32]));
 }
 
 #[test]

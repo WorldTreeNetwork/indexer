@@ -1,4 +1,4 @@
-//! `index-crawler full|refresh|rollup`.
+//! `index-crawler full|refresh|rollup|pubkey`.
 
 use std::env;
 use std::fs;
@@ -15,7 +15,7 @@ use index_crawler::options::{
     DEFAULT_PAGE_SIZE, DEFAULT_QUERY, DEFAULT_ROLLUP_AFTER, DEFAULT_SCRAPE_URL, DEFAULT_SORT_BUDGET,
     DEFAULT_USER_AGENT,
 };
-use index_crawler::{run, Hooks, ReqwestTransport, SystemClock};
+use index_crawler::{public_hex, run, Hooks, ReqwestTransport, SystemClock};
 
 #[derive(Parser)]
 #[command(name = "index-crawler", version, about = "Crawl the Internet Archive scrape API into an index-server data directory")]
@@ -32,6 +32,12 @@ enum Cmd {
     Refresh(RunArgs),
     /// Compact the delta suffix into fresh segments.
     Rollup(RunArgs),
+    /// Print the publisher public key that `index-server serve --publisher-key` takes.
+    Pubkey {
+        /// File of exactly 32 raw key bytes. Overrides INDEX_SIGNING_KEY_FILE.
+        #[arg(long)]
+        signing_key: Option<PathBuf>,
+    },
 }
 
 #[derive(Args)]
@@ -71,6 +77,9 @@ struct RunArgs {
     /// Publish a full base even when it is below --min-percent.
     #[arg(long)]
     allow_shrink: bool,
+    /// Refuse a full publish below this many records when the installed index has no record count.
+    #[arg(long)]
+    min_records: Option<u64>,
     /// Let full replace the catalog query.
     #[arg(long)]
     replace: bool,
@@ -88,10 +97,16 @@ fn main() -> ExitCode {
 
 fn real_main() -> Result<ExitCode> {
     let cli = Cli::parse();
+    if let Cmd::Pubkey { signing_key } = &cli.cmd {
+        let key = load_key(signing_key.as_deref())?;
+        println!("publisher-key {}", public_hex(&key));
+        return Ok(ExitCode::SUCCESS);
+    }
     let (mode, args) = match cli.cmd {
         Cmd::Full(args) => (Mode::Full, args),
         Cmd::Refresh(args) => (Mode::Refresh, args),
         Cmd::Rollup(args) => (Mode::Rollup, args),
+        Cmd::Pubkey { .. } => unreachable!("pubkey returned above"),
     };
     let key = load_key(args.signing_key.as_deref())?;
     let opts = Options {
@@ -111,6 +126,7 @@ fn real_main() -> Result<ExitCode> {
         min_percent: args.min_percent,
         allow_shrink: args.allow_shrink,
         replace: args.replace,
+        min_records: args.min_records,
     };
     let mut transport = ReqwestTransport::new()?;
     let mut clock = SystemClock::new();
@@ -121,6 +137,7 @@ fn real_main() -> Result<ExitCode> {
             "published {} records from {} pages (skipped {} without btih, {} bad, {} oversize)",
             report.records, report.pages, report.skipped_no_btih, report.skipped_bad, report.skipped_oversize
         );
+        println!("publisher-key {}", public_hex(&key));
     } else if mode == Mode::Rollup {
         println!("rollup installed nothing");
     } else {

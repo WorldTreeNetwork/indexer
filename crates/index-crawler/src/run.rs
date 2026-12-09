@@ -177,6 +177,17 @@ pub fn run<T: ScrapeTransport, C: Clock>(
                 opts.min_percent
             );
         }
+        // `below_min` is false whenever `old` is 0, including an installed
+        // manifest that lists no records. The floor is that complement.
+        if old == 0 {
+            if let Some(floor) = opts.min_records {
+                if records < floor {
+                    bail!(
+                        "refusing to publish {records} records; below --min-records {floor} and the installed index has no record count for the percent guard"
+                    );
+                }
+            }
+        }
     }
     let created_unix = if let Some(emit) = state::load_emit(&opts.state)? {
         emit.created_unix

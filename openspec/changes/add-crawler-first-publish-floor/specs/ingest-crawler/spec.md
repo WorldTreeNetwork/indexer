@@ -69,7 +69,7 @@ unless `--allow-shrink` is set.
 - WHEN `full` would publish 9 records with `--min-records` 100
 - THEN the publish installs a successor
 
-#### Scenario: empty installed manifest still meets the record floor
+#### Scenario: empty installed manifest below the record floor
 - GIVEN an installed manifest whose record count is 0
 - WHEN `full` would publish 2 records and `--min-records` is 3
 - THEN the process fails and that installed manifest is unchanged
