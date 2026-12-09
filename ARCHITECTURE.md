@@ -25,7 +25,7 @@ Rust workspace, `members = ["crates/*"]`, toolchain pinned to 1.95.0 with
 | `crates/index-server` (`tracker`) | HTTP `/announce` and `/scrape` on the HTTP listener, UDP tracker on `--tracker-udp`; membership in the index checked off the hot path; up to 16 extra registered infohashes. | `openspec/specs/serve-tracker/spec.md` |
 | `crates/index-server` (`index_torrent`) | `GET/HEAD /index.torrent`, `/index.magnet`, `/webseed/{name}/{*path}`: the adopted snapshot as one v1 multi-file torrent named `index-<manifest id>`, webseeded from the packs, its infohash registered as one of the tracker's 16 extra slots. | `openspec/specs/serve-index-torrent/spec.md` |
 | `crates/mesh-transport` | Transports for mesh-core: browser WebRTC (wasm + web-sys), native WebRTC (str0m 0.26) and QUIC (quinn) behind the off-by-default `native-peer` feature, the sans-IO signalling hub the server mounts at `GET /mesh/v1`, the `mesh-peer` binary, and `demo/`. The server build does not link str0m or quinn. | `openspec/specs/mesh-transport/spec.md` |
-| `crates/index-crawler` | Separate binary (`full`, `refresh`, `rollup`) that scrapes the Internet Archive and publishes through `index_server::store::Publisher`; state and the publisher key live in its state directory (`catalog.json` holds the public key). | `openspec/specs/ingest-crawler/spec.md` |
+| `crates/index-crawler` | Separate binary (`full`, `refresh`, `rollup`, and `pubkey`, which prints the `--publisher-key` value) that scrapes the Internet Archive and publishes through `index_server::store::Publisher`; state and the publisher key live in its state directory (`catalog.json` holds the public key). | `openspec/specs/ingest-crawler/spec.md` |
 
 ## ADR-001: index format
 
