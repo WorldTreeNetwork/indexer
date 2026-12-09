@@ -68,8 +68,11 @@ Sizing, from the 129M-record spike
 - Disk: about 12 GB for one index generation at 129M records (11.6-11.7 GB
   measured). A rebuild for a new edition writes beside the live one, so budget
   two generations on the data drive on top of the packs.
-- First build: about 12 minutes at 129M records on 4 indexing threads (12.07 min
-  measured); plan a 15 minute slot. Peak build RSS was about 0.5 GiB.
+- First build: 83 minutes in this VM for 90.9M records (2026-12-08: 78 min of
+  indexing, then 5 min of final merges before publish; 6.8 GB on disk). The
+  spike's 12 minutes was scaled from a 10M run on a 12-thread laptop with merges
+  off. The build uses all four vCPUs, so searches are slow until it publishes,
+  and it logs nothing in between (indexer-so5).
 - Serving: about 2 GiB resident after warm-up, mostly mapped file pages.
 - The spike's VM budget was 8 vCPUs, 16 GiB and a 100 GB SSD. This VM is
   4 vCPUs and 8 GiB, so check the data drive's free space and the first
