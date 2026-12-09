@@ -118,6 +118,14 @@ budget, with residual cache-hit work disclosed) instead of changing
 index-format now. A tight bound is follow-up `indexer-pb1`
 (`search_title_bounded`); an empty-query latest feed is `indexer-jqr`.
 
+Amended 2026-12-08 (fold of `update-torznab-empty-query`, `indexer-a16`
+DECISION 3): an empty Torznab search, general or typed, is served from the
+ranked index ordered by catalogue segment sequence descending (newest
+edition first, not upload date), inside the typed function's category
+family; with no ranked index it stays zero items and reads nothing. There
+is no enumeration API in index-format. `indexer-pb1` was closed as not
+doing (DECISION 6): the title scan it bounds is only a fallback now.
+
 ## ADR-002: mesh core protocol
 
 Folded 2026-12-02 from `openspec/changes/archive/2026-12-02-add-mesh-core/design.md`.

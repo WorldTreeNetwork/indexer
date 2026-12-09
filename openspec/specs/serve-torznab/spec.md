@@ -155,8 +155,24 @@ and SHALL filter by `cat` matching category families (same thousand).
 - THEN only the audio record is returned
 
 ### Requirement: Search limits
-A search SHALL respect these limits, and only these: an empty query SHALL
-return a valid feed with zero items without reading the index; scan results
+A search SHALL respect these limits, and only these: an empty general
+search (an accepted `t`, including a typed function, with no Torznab query
+tokens, including a missing `q`, a blank `q`, or a `q` the Torznab tokenizer
+reduces to nothing) SHALL, when a ranked index is published for the
+request's edition, return a bounded page of that index ordered by each
+document's catalogue segment sequence descending and, for equal sequences,
+by identifier ascending, honouring `cat`, `limit`, `offset` and the ranked
+depth limit. A typed function SHALL restrict that page to its category
+family intersected with the client's `cat`. When that intersection is empty
+the feed SHALL have zero items and SHALL read nothing, and this check SHALL
+happen before the feed is read. The channel description of every response answered from that edition feed
+SHALL say the order is by catalogue edition, not upload date, including a
+zero-item response marked `depth`, `busy` or `budget`. A response that
+read nothing SHALL keep the description unchanged. The same
+empty search SHALL return a valid feed with zero items and SHALL read
+nothing when no ranked index is published. A search that has Torznab tokens
+but no analyzed ranked terms SHALL stay an empty ranked result and SHALL
+NOT be served as this feed. Scan results
 SHALL come from a candidate
 prefix of at most the configured window plus one lookahead record; each search
 SHALL cause at most a configured number of chunk reads from the packs (index
@@ -178,9 +194,35 @@ and `description`. Work on chunks already cached by the index (shadowed
 candidates, stream priming, cache population by other requests) is not
 limited by these settings.
 
-#### Scenario: empty query
-- WHEN a client requests `/api?t=search` or `/api?t=search&q=`
+#### Scenario: empty query without a ranked index
+- GIVEN no ranked index is published
+- WHEN a client requests `/api?t=search`, `/api?t=search&q=`, `/api?t=search&q=%20--%20`, or an accepted typed function with no `q`
 - THEN the feed is valid with zero items and `total="0"`, and no index chunk was read
+
+#### Scenario: empty general search from the newest segment
+- GIVEN a ready ranked index whose documents carry their catalogue segment sequence
+- WHEN a client requests `/api?t=search` or `/api?t=search&q=` with no `cat`
+- THEN the items are a page of that index, newest catalogue segment first and identifier ascending within a sequence, `total` is the number of documents, and the channel description says the order is by catalogue edition, not upload date
+
+#### Scenario: empty search keeps cat, limit, offset and depth
+- GIVEN a ready ranked index and a ranked depth of 20
+- WHEN a client requests an empty `t=search` with `cat`, `limit` and `offset`, including a page whose `offset + limit` exceeds the depth
+- THEN the page and `total` are the category-matching documents in edition order, and the page past the depth has zero items, that same total and `X-Torznab-Truncated: depth`
+
+#### Scenario: empty typed search stays inside its family
+- GIVEN a ready ranked index with television, movie and audio records in more than one catalogue segment
+- WHEN a client requests `t=tvsearch` with no `q`, and `t=movie&cat=2000` with no `q`
+- THEN each feed is the edition-ordered page restricted to that function's family, newest catalogue segment first, and the channel description says the order is by catalogue edition, not upload date
+
+#### Scenario: empty typed search outside its family reads nothing
+- GIVEN a ready ranked index
+- WHEN a client requests `t=audio&cat=2000` with no `q`
+- THEN the feed is valid with zero items and `total="0"`, and no index chunk was read
+
+#### Scenario: tokens the ranked analyzer drops are not the empty feed
+- GIVEN a ready ranked index and a query token the ranked analyzer drops
+- WHEN a client requests `t=search` with that token
+- THEN the feed has zero items and `total="0"` and is not a page of the catalogue
 
 #### Scenario: paging
 - GIVEN no ranked index, 30 matching records and a window of 28
