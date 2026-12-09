@@ -17,7 +17,7 @@ use tantivy::query::{
 use tantivy::schema::IndexRecordOption;
 use tantivy::{DocId, Score, Searcher, SegmentOrdinal, SegmentReader, Term};
 
-use super::schema::{self, Fields, QueryTerm, F_ID, F_MEDIATYPE};
+use super::schema::{self, Fields, QueryTerm, F_ID, F_MEDIATYPE, F_SEQ};
 use crate::torznab::{cat_matches, categories, MEDIATYPE_FAMILIES, TV_COLLECTIONS};
 
 /// What a ranked query is restricted to. The same filter selects inside the
@@ -209,6 +209,37 @@ pub fn run(
     Ok(out)
 }
 
+/// Documents in catalogue-edition order: `F_SEQ` descending, then identifier
+/// ascending. `terms` are not involved; a title query with no analyzed terms
+/// stays in [`run`] and returns nothing. `offset + limit` past `max_depth`
+/// collects no page and still returns the exact filtered total.
+pub fn run_by_edition(
+    searcher: &Searcher,
+    f: &Fields,
+    filter: &Filter,
+    offset: u64,
+    limit: u64,
+    max_depth: u64,
+) -> tantivy::Result<Ranked> {
+    let mut out = Ranked::default();
+    let end = offset.checked_add(limit).filter(|&e| e <= max_depth);
+    out.too_deep = end.is_none();
+    let k = end.unwrap_or(0) as usize;
+    let query = match filter.clause(f) {
+        Some(clause) => clause,
+        None => Box::new(AllQuery) as Box<dyn Query>,
+    };
+    let (top, total) = searcher.search(query.as_ref(), &(TopBySeq { k }, Count))?;
+    out.total = total as u64;
+    out.page = top
+        .into_iter()
+        .skip(offset as usize)
+        .take(limit as usize)
+        .map(|(_, id)| id)
+        .collect();
+    Ok(out)
+}
+
 fn page(top: Vec<(Score, String)>, offset: u64, limit: u64) -> Vec<String> {
     top.into_iter()
         .skip(offset as usize)
@@ -321,6 +352,118 @@ impl SegmentCollector for TopSeg {
                     _ => String::new(),
                 };
                 (h.score, id)
+            })
+            .collect()
+    }
+}
+
+// ---------------------------------------------------------------- edition order
+
+/// Top `k` by catalogue segment sequence descending, ties by ascending
+/// identifier. Ordinals are only comparable inside one Tantivy segment;
+/// [`TopBySeq::merge_fruits`] compares the identifier strings.
+pub struct TopBySeq {
+    pub k: usize,
+}
+
+struct EditionHit {
+    seq: u64,
+    ord: u64,
+    doc: DocId,
+}
+
+impl PartialEq for EditionHit {
+    fn eq(&self, o: &Self) -> bool {
+        self.cmp(o) == Ordering::Equal
+    }
+}
+
+impl Eq for EditionHit {}
+
+impl Ord for EditionHit {
+    /// "Greater" is worse: an older segment, then a higher identifier.
+    fn cmp(&self, o: &Self) -> Ordering {
+        o.seq
+            .cmp(&self.seq)
+            .then(self.ord.cmp(&o.ord))
+            .then(self.doc.cmp(&o.doc))
+    }
+}
+
+impl PartialOrd for EditionHit {
+    fn partial_cmp(&self, o: &Self) -> Option<Ordering> {
+        Some(self.cmp(o))
+    }
+}
+
+pub struct EditionSeg {
+    k: usize,
+    heap: BinaryHeap<EditionHit>,
+    seqs: Column<u64>,
+    ords: Option<Column<u64>>,
+    names: Option<StrColumn>,
+}
+
+impl Collector for TopBySeq {
+    type Fruit = Vec<(u64, String)>;
+    type Child = EditionSeg;
+
+    fn for_segment(&self, _: SegmentOrdinal, r: &SegmentReader) -> tantivy::Result<EditionSeg> {
+        let ff = r.fast_fields();
+        Ok(EditionSeg {
+            k: self.k,
+            heap: BinaryHeap::with_capacity(self.k.min(4096)),
+            seqs: ff.u64(F_SEQ)?,
+            ords: ff.str(F_ID)?.map(|c| c.into_parts().1),
+            names: ff.str(F_ID)?,
+        })
+    }
+
+    fn requires_scoring(&self) -> bool {
+        false
+    }
+
+    fn merge_fruits(&self, fruits: Vec<Vec<(u64, String)>>) -> tantivy::Result<Self::Fruit> {
+        let mut all: Vec<(u64, String)> = fruits.into_iter().flatten().collect();
+        all.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| a.1.cmp(&b.1)));
+        all.truncate(self.k);
+        Ok(all)
+    }
+}
+
+impl SegmentCollector for EditionSeg {
+    type Fruit = Vec<(u64, String)>;
+
+    fn collect(&mut self, doc: DocId, _: Score) {
+        if self.k == 0 {
+            return;
+        }
+        let seq = self.seqs.first(doc).unwrap_or(0);
+        let ord = self
+            .ords
+            .as_ref()
+            .and_then(|c| c.first(doc))
+            .unwrap_or(u64::MAX);
+        let h = EditionHit { seq, ord, doc };
+        if self.heap.len() < self.k {
+            self.heap.push(h);
+        } else if self.heap.peek().is_some_and(|w| &h < w) {
+            self.heap.pop();
+            self.heap.push(h);
+        }
+    }
+
+    fn harvest(self) -> Self::Fruit {
+        let mut buf = String::new();
+        self.heap
+            .into_vec()
+            .into_iter()
+            .map(|h| {
+                let id = match &self.names {
+                    Some(n) if n.ord_to_str(h.ord, &mut buf).unwrap_or(false) => buf.clone(),
+                    _ => String::new(),
+                };
+                (h.seq, id)
             })
             .collect()
     }
@@ -569,5 +712,64 @@ mod tests {
         assert!(r.too_deep && r.page.is_empty() && r.total > 0);
         let r = run(&searcher, &f, &terms, &cats, false, u64::MAX, 1, u64::MAX).unwrap();
         assert!(r.too_deep);
+    }
+
+    /// Two Tantivy commits, so the tie-break is resolved at merge by the
+    /// identifier string. Equal sequences stay in identifier order; a newer
+    /// sequence sorts first even when its identifier is last.
+    #[test]
+    fn edition_order_is_sequence_then_identifier_across_segments() {
+        let index = Index::create_in_ram(schema::schema());
+        schema::register(&index).unwrap();
+        let f = schema::fields(&index).unwrap();
+        let doc = |id: &str, seq: u64, mediatype: &str| {
+            schema::document(
+                &f,
+                &Record {
+                    identifier: id.into(),
+                    infohash: [1; 20],
+                    title: id.into(),
+                    size: 1,
+                    mediatype: mediatype.into(),
+                    collections: Vec::new(),
+                },
+                seq,
+            )
+        };
+        let mut w = index.writer_with_num_threads(1, 15_000_000).unwrap();
+        w.set_merge_policy(Box::new(tantivy::indexer::NoMergePolicy));
+        w.add_document(doc("m", 1, "audio")).unwrap();
+        w.commit().unwrap();
+        drop(w);
+        let mut w = index.writer_with_num_threads(1, 15_000_000).unwrap();
+        w.set_merge_policy(Box::new(tantivy::indexer::NoMergePolicy));
+        w.add_document(doc("a", 1, "audio")).unwrap();
+        w.add_document(doc("z", 2, "texts")).unwrap();
+        w.commit().unwrap();
+        let searcher = index.reader().unwrap().searcher();
+        assert!(
+            searcher.segment_readers().len() > 1,
+            "the tie-break has to cross Tantivy segments"
+        );
+        let got = run_by_edition(&searcher, &f, &Filter::All, 0, 10, u64::MAX).unwrap();
+        assert_eq!(got.page, ["z", "a", "m"]);
+        assert_eq!(got.total, 3);
+        assert!(!got.too_deep);
+        let audio = run_by_edition(
+            &searcher,
+            &f,
+            &Filter::Categories(vec![3000]),
+            0,
+            10,
+            u64::MAX,
+        )
+        .unwrap();
+        assert_eq!(audio.page, ["a", "m"]);
+        assert_eq!(audio.total, 2);
+        let deep = run_by_edition(&searcher, &f, &Filter::All, 2, 2, 3).unwrap();
+        assert!(deep.too_deep && deep.page.is_empty() && deep.total == 3);
+        let none =
+            run_by_edition(&searcher, &f, &Filter::Categories(vec![2000]), 0, 10, 10).unwrap();
+        assert_eq!((none.page.len(), none.total), (0, 0));
     }
 }

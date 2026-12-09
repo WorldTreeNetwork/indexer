@@ -19,6 +19,7 @@ use tokio::sync::Semaphore;
 
 use crate::ranked::exec::{self, Outcome};
 use crate::ranked::query::Filter;
+use crate::ranked::RankedReader;
 use crate::state::{hex, with_chunk_budget, AppState, Snapshot};
 
 /// Header set on a search that ran out of its chunk budget.
@@ -440,9 +441,16 @@ pub fn feed_xml(
     total: usize,
     pub_date: &str,
     cfg: &TorznabConfig,
+    edition_order: bool,
 ) -> String {
+    let mut description = String::from(
+        "Internet Archive torrent index. pubDate is the index snapshot time, not the item upload date; seeders and peers are unknown and omitted.",
+    );
+    if edition_order {
+        description.push_str(" Order is by catalogue edition, not upload date.");
+    }
     let mut s = format!(
-        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<rss version=\"2.0\" xmlns:atom=\"http://www.w3.org/2005/Atom\" xmlns:torznab=\"{NS_TORZNAB}\">\n<channel>\n  <title>index-server</title>\n  <link>https://archive.org/</link>\n  <description>Internet Archive torrent index. pubDate is the index snapshot time, not the item upload date; seeders and peers are unknown and omitted.</description>\n  <torznab:response offset=\"{offset}\" total=\"{total}\"/>\n"
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<rss version=\"2.0\" xmlns:atom=\"http://www.w3.org/2005/Atom\" xmlns:torznab=\"{NS_TORZNAB}\">\n<channel>\n  <title>index-server</title>\n  <link>https://archive.org/</link>\n  <description>{description}</description>\n  <torznab:response offset=\"{offset}\" total=\"{total}\"/>\n"
     );
     for r in items {
         let title = xml_escape(display_title(r));
@@ -663,6 +671,44 @@ pub(crate) async fn scan_titles(
     Ok((recs, complete))
 }
 
+/// Map an edition-ordered read onto a feed. Every response on this path,
+/// including zero-item `depth`, `busy` and `budget`, carries the edition
+/// sentence. The caller has already refused an empty category intersection.
+async fn edition_feed(
+    st: &AppState,
+    snap: Arc<Snapshot>,
+    reader: Arc<RankedReader>,
+    filter: Filter,
+    offset: usize,
+    limit: usize,
+    feed: &impl Fn(&[Record], usize, bool) -> Response,
+) -> Response {
+    match exec::execute_by_edition(st, snap, reader, filter, offset as u64, limit as u64).await {
+        Outcome::Page { hits, records } => {
+            let total = usize::try_from(hits.total).unwrap_or(usize::MAX);
+            let r = feed(&records, total, true);
+            if hits.too_deep {
+                truncated(r, "depth")
+            } else {
+                r
+            }
+        }
+        Outcome::Busy => truncated(feed(&[], 0, true), "busy"),
+        Outcome::Budget => {
+            tracing::warn!(
+                "edition-ordered Torznab feed over its chunk budget; returning no items"
+            );
+            truncated(feed(&[], 0, true), "budget")
+        }
+        Outcome::ShuttingDown => error(900, "server shutting down"),
+        Outcome::Index(e) => {
+            tracing::error!(error = %e, "edition-ordered Torznab feed failed");
+            error(900, &e)
+        }
+        Outcome::Task => error(900, "search task failed"),
+    }
+}
+
 async fn search(st: AppState, p: HashMap<String, String>) -> Response {
     let family = match p.get("t").map(String::as_str).and_then(search_family) {
         Some(f) => f,
@@ -698,15 +744,34 @@ async fn search(st: AppState, p: HashMap<String, String>) -> Response {
     // catalogue torrent; they are not copied here, and none is invented
     // from the bind address.
     let cfg = st.torznab().cfg.clone();
-    let empty = |total: usize| xml(feed_xml(&[], offset, total, &pub_date, &cfg), RSS);
-    if tokens == 0 {
-        return empty(0);
-    }
+    let feed = |items: &[Record], total: usize, edition_order: bool| {
+        xml(
+            feed_xml(items, offset, total, &pub_date, &cfg, edition_order),
+            RSS,
+        )
+    };
+    let empty = |total: usize| feed(&[], total, false);
     // An empty intersection is not an empty list: an empty list matches all.
+    // This gate is before any read, including the edition feed.
     let cats = match effective_cats(family, cats) {
         Some(c) => c,
         None => return empty(0),
     };
+    if tokens == 0 {
+        let Some(reader) = ed.ranked.clone() else {
+            return empty(0);
+        };
+        return edition_feed(
+            &st,
+            snap,
+            reader,
+            Filter::Categories(cats),
+            offset,
+            limit,
+            &feed,
+        )
+        .await;
+    }
     if let Some(reader) = ed.ranked.clone() {
         let req = exec::Request {
             q,
@@ -718,7 +783,7 @@ async fn search(st: AppState, p: HashMap<String, String>) -> Response {
         return match exec::execute(&st, snap, reader, req).await {
             Outcome::Page { hits, records } => {
                 let total = usize::try_from(hits.total).unwrap_or(usize::MAX);
-                let r = xml(feed_xml(&records, offset, total, &pub_date, &cfg), RSS);
+                let r = feed(&records, total, false);
                 if hits.too_deep {
                     truncated(r, "depth")
                 } else {
@@ -772,7 +837,7 @@ async fn search(st: AppState, p: HashMap<String, String>) -> Response {
     } else {
         &[][..]
     };
-    let r = xml(feed_xml(page, offset, total, &pub_date, &cfg), RSS);
+    let r = feed(page, total, false);
     if complete {
         r
     } else {
@@ -970,6 +1035,7 @@ mod link_tests {
             1,
             "Thu, 01 Jan 1970 00:00:00 GMT",
             &TorznabConfig::default(),
+            false,
         );
         assert!(xml.contains(&format!("<link>{url}</link>")), "{xml}");
         assert!(xml.contains(&format!("enclosure url=\"{url}\"")), "{xml}");

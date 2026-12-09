@@ -501,6 +501,100 @@ async fn empty_query_reads_nothing() {
     s.shutdown().await.unwrap();
 }
 
+#[tokio::test(flavor = "multi_thread")]
+async fn empty_query_is_newest_segment_first() {
+    let d = tempfile::tempdir().unwrap();
+    // One record per catalogue segment, written in identifier order, so the
+    // newest segment is the last identifier.
+    let f = sorted_fixture(
+        d.path(),
+        vec![
+            rec("a_audio", 1, "alpha", "audio", &[]),
+            rec("b_movie", 2, "beta", "movies", &["feature_films"]),
+            rec("c_tv", 3, "gamma", "movies", &["tvarchive"]),
+            rec("d_text", 4, "delta", "texts", &[]),
+        ],
+        1,
+    );
+    let s = serve_ranked(&f, search_cfg(), |_| {}).await;
+    let edition = "Order is by catalogue edition, not upload date.";
+    let want = |ids: &[&str]| -> Vec<String> { ids.iter().map(|s| (*s).to_string()).collect() };
+    let (h, b) = get(&s, "t=search").await;
+    let fd = feed(&b);
+    assert_eq!(ids_of(&fd), want(&["d_text", "c_tv", "b_movie", "a_audio"]));
+    assert_eq!(fd.total, 4);
+    assert!(h.get("x-torznab-truncated").is_none());
+    assert!(b.contains(edition));
+    assert!(fd.items[0].link.contains("_archive.torrent"));
+    assert!(fd.items[0]
+        .attrs
+        .iter()
+        .any(|(k, v)| k == "magneturl" && v.contains("bt1.archive.org")));
+    assert_eq!(
+        ids_of(&feed(&get(&s, "t=search&q=%20--%20").await.1)),
+        want(&["d_text", "c_tv", "b_movie", "a_audio"])
+    );
+    assert_eq!(
+        ids_of(&feed(&get(&s, "t=tvsearch").await.1)),
+        want(&["c_tv"])
+    );
+    assert_eq!(
+        ids_of(&feed(&get(&s, "t=movie&cat=2000").await.1)),
+        want(&["c_tv", "b_movie"])
+    );
+    assert_eq!(
+        ids_of(&feed(&get(&s, "t=audio").await.1)),
+        want(&["a_audio"])
+    );
+    assert_eq!(ids_of(&feed(&get(&s, "t=book").await.1)), want(&["d_text"]));
+    assert_eq!(
+        ids_of(&feed(&get(&s, "t=search&cat=3000&limit=10").await.1)),
+        want(&["a_audio"])
+    );
+    let fd = feed(&get(&s, "t=search&offset=1&limit=1").await.1);
+    assert_eq!(ids_of(&fd), want(&["c_tv"]));
+    assert_eq!((fd.offset, fd.total), (1, 4));
+    let b = get(&s, "t=search&q=zzzz-no-such").await.1;
+    assert_eq!(feed(&b).total, 0);
+    assert!(
+        !b.contains(edition),
+        "a title search does not claim edition order"
+    );
+    let before = s.state().current().source_reads();
+    let (h, b) = get(&s, "t=audio&cat=2000").await;
+    assert_eq!((feed(&b).total, feed(&b).items.len()), (0, 0));
+    assert!(h.get("x-torznab-truncated").is_none());
+    assert!(!b.contains(edition));
+    assert_eq!(s.state().current().source_reads(), before);
+    s.shutdown().await.unwrap();
+
+    let s = serve_ranked(
+        &f,
+        SearchConfig {
+            max_depth: 2,
+            ..search_cfg()
+        },
+        |_| {},
+    )
+    .await;
+    let (h, b) = get(&s, "t=search&offset=2&limit=1").await;
+    let fd = feed(&b);
+    assert!(fd.items.is_empty());
+    assert_eq!(fd.total, 4);
+    assert_eq!(h["x-torznab-truncated"], "depth");
+    assert!(b.contains(edition));
+    let j: SearchJson = reqwest::get(url(&s, "/v1/search"))
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(j.total, 0);
+    assert!(j.records.is_empty());
+    assert!(!j.ranked);
+    s.shutdown().await.unwrap();
+}
+
 fn ids_of(fd: &Feed) -> Vec<String> {
     fd.items
         .iter()

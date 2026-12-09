@@ -315,6 +315,25 @@ impl RankedReader {
         )
     }
 
+    /// Blocking: catalogue-edition order (`F_SEQ` descending, identifier
+    /// ascending) on Tantivy's search executor. Not a title query.
+    pub(crate) fn by_edition(
+        &self,
+        filter: &query::Filter,
+        offset: u64,
+        limit: u64,
+        max_depth: u64,
+    ) -> tantivy::Result<query::Ranked> {
+        query::run_by_edition(
+            &self.searcher,
+            &self.fields,
+            filter,
+            offset,
+            limit,
+            max_depth,
+        )
+    }
+
     /// Fixed warm query set (decision 10): common English words, then every
     /// mediatype, so the first visitor does not pay the cold first query.
     pub(crate) fn warm(&self) -> Result<()> {
@@ -329,6 +348,9 @@ impl RankedReader {
             let kind = query::Filter::Mediatype(schema::media_api(m).to_string());
             self.query("the", &kind, true, 0, 25, u64::MAX)?;
         }
+        // The empty Torznab feed reads `F_SEQ`. Open that column here so the
+        // first RSS poll is not the one that pays for it.
+        self.by_edition(&query::Filter::All, 0, 25, u64::MAX)?;
         Ok(())
     }
 }

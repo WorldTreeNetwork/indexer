@@ -43,6 +43,19 @@ pub(crate) enum Outcome {
     Task,
 }
 
+/// What the shared ranked path reads. A title query and the edition feed
+/// share admission, hydration and the stale re-check. They do not share the
+/// query: an empty analyzed-term list stays "no title hits".
+enum Read {
+    Title(Request),
+    /// Catalogue segment sequence descending, identifier ascending.
+    Edition {
+        filter: Filter,
+        offset: u64,
+        limit: u64,
+    },
+}
+
 /// Run one ranked request against `reader` and `snap`, both taken from the
 /// caller's one [`Edition`](super::Edition).
 pub(crate) async fn execute(
@@ -50,6 +63,38 @@ pub(crate) async fn execute(
     snap: Arc<Snapshot>,
     reader: Arc<RankedReader>,
     req: Request,
+) -> Outcome {
+    finish(st, snap, reader, Read::Title(req)).await
+}
+
+/// The empty-Torznab feed: same admission and hydration as [`execute`],
+/// ordered by catalogue edition.
+pub(crate) async fn execute_by_edition(
+    st: &AppState,
+    snap: Arc<Snapshot>,
+    reader: Arc<RankedReader>,
+    filter: Filter,
+    offset: u64,
+    limit: u64,
+) -> Outcome {
+    finish(
+        st,
+        snap,
+        reader,
+        Read::Edition {
+            filter,
+            offset,
+            limit,
+        },
+    )
+    .await
+}
+
+async fn finish(
+    st: &AppState,
+    snap: Arc<Snapshot>,
+    reader: Arc<RankedReader>,
+    read: Read,
 ) -> Outcome {
     let admission = match st.torznab().admit().await {
         Ok(a) => a,
@@ -61,16 +106,33 @@ pub(crate) async fn execute(
     let st2 = st.clone();
     let res = tokio::task::spawn_blocking(move || {
         let _entered = admission.enter(); // released when this closure ends
-        let hits = match reader.query(
-            &req.q,
-            &req.filter,
-            req.counts,
-            req.offset,
-            req.limit,
-            depth,
-        ) {
-            Ok(h) => h,
-            Err(e) => return Outcome::Index(format!("search index error: {e}")),
+        let (hits, filter) = match read {
+            Read::Title(req) => {
+                let filter = req.filter.clone();
+                let hits = match reader.query(
+                    &req.q,
+                    &req.filter,
+                    req.counts,
+                    req.offset,
+                    req.limit,
+                    depth,
+                ) {
+                    Ok(h) => h,
+                    Err(e) => return Outcome::Index(format!("search index error: {e}")),
+                };
+                (hits, filter)
+            }
+            Read::Edition {
+                filter,
+                offset,
+                limit,
+            } => {
+                let hits = match reader.by_edition(&filter, offset, limit, depth) {
+                    Ok(h) => h,
+                    Err(e) => return Outcome::Index(format!("search index error: {e}")),
+                };
+                (hits, filter)
+            }
         };
         st2.ranked().hook(Stage::Hydrating);
         if hits.too_deep {
@@ -87,7 +149,7 @@ pub(crate) async fn execute(
                     // Only `Ok(None)` means "no longer held".
                     Ok(None) => {}
                     Ok(Some(r)) => {
-                        if req.filter.keeps(&r) {
+                        if filter.keeps(&r) {
                             recs.push(r);
                         }
                     }
