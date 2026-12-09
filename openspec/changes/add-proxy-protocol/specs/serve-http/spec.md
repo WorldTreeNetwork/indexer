@@ -15,6 +15,17 @@ NOT stall acceptance of other connections. A trusted peer that sends
 no bytes SHALL be closed at the 5 second timeout and SHALL NOT hold
 the accept loop for that wait.
 
+Accept errors SHALL keep today's behaviour on both paths. A
+connection-level error SHALL continue, and any other accept error
+SHALL be logged and retried after 1 second. The flag-off listener
+SHALL take that behaviour from axum's `TcpListener` accept. The
+flag-on accept loop SHALL be a supervised task with a bounded queue
+of connections accepted but not yet served. A full queue SHALL pause
+accepting and SHALL NOT drop a connection already accepted. If that
+loop or its queue ends while the server is not shutting down, the
+HTTP task SHALL return an error and the process SHALL exit. Shutdown
+SHALL NOT be that error.
+
 #### Scenario: the flag off leaves a PROXY prefix as HTTP
 - GIVEN `--proxy-protocol` is off
 - WHEN a client sends a valid PROXY v1 line and then an HTTP request on the same connection
@@ -31,6 +42,11 @@ the accept loop for that wait.
 - GIVEN `--proxy-protocol` is on and the TCP peer is inside a trusted CIDR
 - WHEN the first bytes are an HTTP request
 - THEN the connection is closed and the client receives no HTTP response
+
+#### Scenario: the accept loop ending fails the HTTP task
+- GIVEN `--proxy-protocol` is on and the server is not shutting down
+- WHEN the accept loop or its queue ends
+- THEN the HTTP task returns an error
 
 #### Scenario: a stalled trusted peer does not stall another connection
 - GIVEN `--proxy-protocol` is on and the TCP peer is inside a trusted CIDR

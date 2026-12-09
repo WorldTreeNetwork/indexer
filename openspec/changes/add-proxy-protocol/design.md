@@ -75,16 +75,42 @@ extractor and still does not use the address.
 The listener always yields `ObservedPeer`, so the handlers have one
 type.
 
-- Flag off: a thin `Listener` whose `accept` is the tokio accept plus
-  `proxy_header: false`. No bytes are read. This is today's path.
-- Flag on: a background accept loop. A peer that does not need a header
-  is queued at once. A trusted peer's header read is its own task with
+- Flag off: a thin `Listener` whose `accept` calls axum's
+  `Listener::accept` for `TcpListener`, then wraps the address as
+  `ObservedPeer { proxy_header: false }`. No bytes are read. Accept
+  errors stay axum's: a connection-level error (`ConnectionRefused`,
+  `ConnectionAborted`, `ConnectionReset`) is skipped, and any other
+  error is logged and retried after 1 second. The loop does not end.
+- Flag on: one supervised accept task, and a bounded queue of 128
+  connections that have been accepted but not yet handed to hyper.
+  That budget counts a socket waiting on a header read and a socket
+  waiting in the queue as the same 128. When the budget is full the
+  accept task waits before the next `accept`. It does not drop a
+  socket it has already accepted, and it does not spawn past the
+  budget. A peer that does not need a header is queued at once. A
+  trusted peer's header read is its own task, inside the budget, with
   the 5 second timeout, then the task queues `(stream, ObservedPeer)`
-  or drops the socket. `axum::serve` accepts from that queue, so one
-  stalled peer cannot hold the accept loop. The header read uses
-  `peek` / `try_read` and consumes only the header bytes, so hyper sees
-  the HTTP that follows. Shutdown watches the same stop flag as the
-  rest of `start`.
+  or drops the socket. Accept errors use the same two outcomes as
+  axum: a connection-level error continues, and any other error is
+  logged and retried after 1 second. The header read uses `peek` /
+  `try_read` and consumes only the header bytes, so hyper sees the
+  HTTP that follows.
+
+The accept task returns `Ok` only when the server's stop flag is set.
+The HTTP task is `tokio::select` of that task and `axum::serve` on the
+queue. If the accept task or the queue ends while the stop flag is
+clear, the HTTP task returns an error. `RunningServer::run_until_signal`
+already leaves the process when a task in `Tasks` returns an error
+(`app.rs` `run_until_signal`), so systemd restarts the whole server
+instead of serving UDP with HTTP gone. Shutdown still returns `Ok`:
+the stop flag is set, the accept task returns `Ok`, and axum's
+graceful shutdown finishes the serve side.
+
+One test drives that select with an accept future that returns an
+error and a serve future that stays pending, and asserts the HTTP task
+errors. A second asserts that an accept future returning `Ok` (the
+stop flag) plus a serve future returning `Ok` is success, so shutdown
+is not a crash.
 
 `--proxy-protocol` is a clap flag on `ClientAddrArgs`, default false,
 next to `--trusted-proxy`. `Config` stores the bool (default false) so
@@ -118,7 +144,9 @@ socket address, so `::ffff:203.0.113.8` becomes `203.0.113.8`.
 Unit tests cover the parser (both versions, UNKNOWN, LOCAL, UNSPEC,
 TLV tail, oversize length, bad family, bad v1 line) and the refusal
 gate (many calls in one second, one log decision, a later second logs
-again). Integration tests on a real listener cover: flag off ignores a
+again). The HTTP-task select is tested directly: an accept future that errors
+fails the task, and an accept future that returns `Ok` during shutdown
+does not. Integration tests on a real listener cover: flag off ignores a
 prefix; untrusted peer serves ordinary HTTP and does not honour a
 prefix; trusted peer with HTTP-first, a too-long v1 line, or a v2
 length of 2049 gets no response and stores no peer; v1 and v2 sources
@@ -136,3 +164,16 @@ the flag off. The gateway ships with its option off. Operators turn
 both on together. Until then the unit does not set `--trusted-proxy`
 for this gateway, because `X-Forwarded-For` would be spoofable on the
 second request.
+
+The production unit sets `--mesh-per-ip 4096` because every mesh
+connection shares the gateway's address today. After this flip the cap
+counts the PROXY source, so 4096 per client is the whole mesh and one
+address can take every signalling slot. The same unit edit that adds
+`--proxy-protocol` and `--trusted-proxy` also sets `--mesh-per-ip` to
+a per-client value, the default 32 unless the operator picks another
+number. This change does not edit `catalog.service`.
+
+A client that connects from the gateway's own address, such as `curl`
+on the host to the guest, is closed with no HTTP response once the
+flag is on. That peer is trusted and must send a PROXY header. The
+README says so.
