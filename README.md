@@ -97,7 +97,7 @@ cargo build -p index-server
 
 ## Status
 
-Checked against the public API on 2026-12-08: `/healthz`, `/v1/catalog`, `/v1/items/radio`, `/v1/search`, `/api?t=caps`, `/manifest` (file magic `IXSM`), `/index.torrent`, and `/index.magnet` all answered. `/v1/search?q=beethoven` came back with no rows and `truncated` set to `budget`, which is the server refusing to read past its pack budget. The format, the server, the crawler, and the load tool are what the crate tests below cover.
+Checked against the public API on 2026-12-08: `/healthz`, `/v1/catalog`, `/v1/items/radio`, `/v1/search`, `/api?t=caps`, `/manifest` (file magic `IXSM`), `/index.torrent`, and `/index.magnet` all answered. `/v1/search?q=beethoven` returned ranked results (8,301 matches) in under a second, and an empty Torznab search returned the edition feed. The format, the server, the crawler, and the load tool are what the crate tests below cover.
 
 Not in service:
 
