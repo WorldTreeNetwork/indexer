@@ -14,7 +14,7 @@ JSON:
 - `GET /v1/catalog` — an unsigned JSON summary of the manifest in service: sequence, id, publisher key, chunk size, and segments.
 - `GET /chunks/{root}` — one content-addressed chunk of the catalogue.
 
-Torznab is `GET /api`. `t=caps` returns capabilities. `t=search`, `tvsearch`, `movie`, `music`, and `book` search on `q`. Each hit links to the Archive's own `.torrent` for the item and also carries a magnet with the Archive's trackers and webseed. The handler does not read an API key. `t=audio` is listed in the caps document and is not accepted.
+Torznab is `GET /api`. `t=caps` returns capabilities. `t=search`, `tvsearch`, `movie`, `music`, `audio`, and `book` search on `q`; a typed search returns only its own category family. A search with no `q` returns a feed ordered by catalogue edition, newest first, which is what client indexer tests and RSS polling ask for. Each hit links to the Archive's own `.torrent` for the item and also carries a magnet with the Archive's trackers and webseed. The handler does not read an API key.
 
 The catalogue is also a torrent:
 
@@ -52,8 +52,8 @@ The website's magnet names the Archive's trackers `http://bt1.archive.org:6969/a
 ## Repository layout
 
 - `crates/index-format` — the catalogue format: bounded segments, piece-aligned chunks, and an Ed25519-signed manifest. The default build does no filesystem, network, or threading, so it can compile for `wasm32`.
-- `crates/index-server` — the one binary: the JSON API, Torznab, and the catalogue torrent.
-- `crates/index-crawler` — scrapes the Archive (`full`, `refresh`, `rollup`) and publishes into a data directory.
+- `crates/index-server` — the one binary: the JSON API, ranked title search, Torznab, and the catalogue torrent. `index-server gc` lists, and with `--delete` removes, pack files the installed catalogue no longer references.
+- `crates/index-crawler` — scrapes the Archive (`full`, `refresh`, `rollup`) and publishes into a data directory. `--min-records` refuses a short first publish; `pubkey` prints the publisher key that `index-server serve` needs.
 - `crates/index-load` — an open-loop load test against `index-server`.
 - `crates/mesh-core` — the sans-IO protocol for trading verified catalogue chunks.
 - `crates/mesh-transport` — WebRTC and QUIC for that protocol, plus a signalling hub. Native WebRTC and QUIC sit behind the `native-peer` feature. The server build does not link them.
