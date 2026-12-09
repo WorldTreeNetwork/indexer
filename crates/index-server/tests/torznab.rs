@@ -326,8 +326,20 @@ async fn title_query_returns_magnets() {
     assert_eq!(get_attr("size"), "1001");
     assert_eq!(get_attr("category"), "3000");
 
-    // Every function answers as a q search; results in identifier order.
-    for t in ["search", "tvsearch", "movie", "music", "book"] {
+    // Only q is honoured. A typed function stays inside its category family,
+    // in identifier order. Extra parameters are ignored.
+    let cases: &[(&str, &[&str])] = &[
+        (
+            "search",
+            &["gd77", "hostile", "jazz", "movie-live", "news-live"],
+        ),
+        ("tvsearch", &["news-live"]),
+        ("movie", &["movie-live", "news-live"]),
+        ("music", &["gd77", "jazz"]),
+        ("audio", &["gd77", "jazz"]),
+        ("book", &["hostile"]),
+    ];
+    for (t, want) in cases {
         let fd = feed(
             &get(&s, &format!("t={t}&q=LIVE&season=1&ep=2&imdbid=tt1"))
                 .await
@@ -338,11 +350,7 @@ async fn title_query_returns_magnets() {
             .iter()
             .map(|i| i.guid.rsplit('/').next().unwrap())
             .collect();
-        assert_eq!(
-            ids,
-            ["gd77", "hostile", "jazz", "movie-live", "news-live"],
-            "{t}"
-        );
+        assert_eq!(ids, *want, "{t}");
     }
     s.shutdown().await.unwrap();
 }
@@ -478,6 +486,9 @@ async fn empty_query_reads_nothing() {
         "t=search&q=",
         "t=search&q=%20--%20",
         "t=tvsearch&apikey=x",
+        "t=audio",
+        "t=audio&q=",
+        "t=audio&q=live&cat=2000",
     ] {
         let fd = feed(&get(&s, q).await.1);
         assert_eq!((fd.total, fd.items.len()), (0, 0), "{q}");
@@ -810,18 +821,36 @@ async fn ranked_order_matches_json_search() {
         "relevance order differs from identifier order"
     );
     let cat_of = |id: &str| categories(rs.iter().find(|r| r.identifier == id).unwrap());
-    for t in ["search", "tvsearch", "movie", "music", "book"] {
+    for (_, t, family) in index_server::torznab::SEARCH_FUNCTIONS {
         for cat in ["", "3000", "2000", "5030", "8000", "3010,7000", "6000"] {
-            let cats: Vec<u32> = cat
+            let requested: Vec<u32> = cat
                 .split(',')
                 .filter(|c| !c.is_empty())
                 .map(|c| c.parse().unwrap())
                 .collect();
-            let want: Vec<String> = order
-                .iter()
-                .filter(|id| cat_matches(&cats, &cat_of(id)))
-                .cloned()
-                .collect();
+            let effective = match *family {
+                None => Some(requested),
+                Some(fam) if requested.is_empty() => Some(vec![fam]),
+                Some(fam) => {
+                    let kept: Vec<u32> = requested
+                        .into_iter()
+                        .filter(|c| c / 1000 == fam / 1000)
+                        .collect();
+                    if kept.is_empty() {
+                        None
+                    } else {
+                        Some(kept)
+                    }
+                }
+            };
+            let want: Vec<String> = match &effective {
+                None => Vec::new(),
+                Some(cats) => order
+                    .iter()
+                    .filter(|id| cat_matches(cats, &cat_of(id)))
+                    .cloned()
+                    .collect(),
+            };
             let (h, b) = get(&s, &format!("t={t}&q=shadow&limit=100&cat={cat}")).await;
             let fd = feed(&b);
             assert_eq!(ids_of(&fd), want, "t={t} cat={cat}");
@@ -932,7 +961,6 @@ async fn ranked_totals_past_the_window_limit_zero_and_depth() {
     assert!(h.get("x-torznab-truncated").is_none());
     for q in [
         "t=search&q=common&offset=20&limit=10",
-        "t=movie&q=common&offset=11&limit=10",
         "t=search&q=common&offset=21&limit=0",
         "t=search&q=common&offset=18446744073709551615",
     ] {
@@ -942,6 +970,13 @@ async fn ranked_totals_past_the_window_limit_zero_and_depth() {
         assert_eq!(fd.total, 30, "{q}");
         assert_eq!(h["x-torznab-truncated"], "depth", "{q}");
     }
+    // Half the matches are audio. A typed function past the depth keeps that
+    // family's total, not the unfiltered 30.
+    let (h, b) = get(&s, "t=audio&q=common&offset=11&limit=10").await;
+    let fd = feed(&b);
+    assert!(fd.items.is_empty());
+    assert_eq!(fd.total, 15);
+    assert_eq!(h["x-torznab-truncated"], "depth");
     // A filtered page past the depth keeps the filtered exact total.
     let (h, b) = get(&s, "t=search&q=common&offset=20&limit=10&cat=3010").await;
     assert_eq!(feed(&b).total, 15);

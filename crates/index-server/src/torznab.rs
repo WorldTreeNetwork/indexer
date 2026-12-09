@@ -226,12 +226,56 @@ pub fn categories(r: &Record) -> Vec<u32> {
     out
 }
 
-/// Family match: same thousand.
+/// Family match: same thousand. An empty request matches everything.
 pub fn cat_matches(requested: &[u32], item: &[u32]) -> bool {
     requested.is_empty()
         || requested
             .iter()
             .any(|c| item.iter().any(|k| c / 1000 == k / 1000))
+}
+
+/// Caps element, `t=` value, and the category family a typed search restricts
+/// to. `None` is a general search. Caps and dispatch both come from this
+/// table, so an advertised function cannot drift from an accepted one.
+pub const SEARCH_FUNCTIONS: &[(&str, &str, Option<u32>)] = &[
+    ("search", "search", None),
+    ("tv-search", "tvsearch", Some(5000)),
+    ("movie-search", "movie", Some(2000)),
+    ("music-search", "music", Some(3000)),
+    ("audio-search", "audio", Some(3000)),
+    ("book-search", "book", Some(7000)),
+];
+
+/// `Some` when `t` is advertised. The inner value is that function's family.
+fn search_family(t: &str) -> Option<Option<u32>> {
+    SEARCH_FUNCTIONS
+        .iter()
+        .find(|(_, name, _)| *name == t)
+        .map(|(_, _, family)| *family)
+}
+
+/// The category list a search actually uses.
+///
+/// A general search keeps the client's list, and an empty list matches every
+/// category. A typed search with no `cat` uses its family. A typed search
+/// keeps only the requested ids in its family. `None` means that intersection
+/// is empty: that must not be passed on, because an empty list matches all.
+fn effective_cats(family: Option<u32>, cats: Vec<u32>) -> Option<Vec<u32>> {
+    let Some(fam) = family else {
+        return Some(cats);
+    };
+    if cats.is_empty() {
+        return Some(vec![fam]);
+    }
+    let kept: Vec<u32> = cats
+        .into_iter()
+        .filter(|c| c / 1000 == fam / 1000)
+        .collect();
+    if kept.is_empty() {
+        None
+    } else {
+        Some(kept)
+    }
 }
 
 // ---------------------------------------------------------------- text helpers
@@ -375,15 +419,11 @@ pub fn caps_xml() -> String {
         "  <limits max=\"{LIMIT_MAX}\" default=\"{LIMIT_DEFAULT}\"/>"
     );
     s.push_str("  <searching>\n");
-    for f in [
-        "search",
-        "tv-search",
-        "movie-search",
-        "music-search",
-        "audio-search",
-        "book-search",
-    ] {
-        let _ = writeln!(s, "    <{f} available=\"yes\" supportedParams=\"q\"/>");
+    for (element, _, _) in SEARCH_FUNCTIONS {
+        let _ = writeln!(
+            s,
+            "    <{element} available=\"yes\" supportedParams=\"q\"/>"
+        );
     }
     s.push_str("  </searching>\n  <categories>\n");
     for (id, name) in CATEGORIES {
@@ -475,7 +515,7 @@ async fn api(State(st): State<AppState>, Query(p): Query<HashMap<String, String>
     match p.get("t").map(String::as_str) {
         None | Some("") => error(200, "Missing parameter (t)"),
         Some("caps") => xml(caps_xml(), "application/xml; charset=utf-8"),
-        Some("search" | "tvsearch" | "movie" | "music" | "book") => search(st, p).await,
+        Some(t) if search_family(t).is_some() => search(st, p).await,
         Some(_) => error(202, "No such function"),
     }
 }
@@ -624,6 +664,10 @@ pub(crate) async fn scan_titles(
 }
 
 async fn search(st: AppState, p: HashMap<String, String>) -> Response {
+    let family = match p.get("t").map(String::as_str).and_then(search_family) {
+        Some(f) => f,
+        None => return error(202, "No such function"),
+    };
     let rt = st.torznab();
     let cats = match param_cats(&p) {
         Ok(c) => c,
@@ -658,6 +702,11 @@ async fn search(st: AppState, p: HashMap<String, String>) -> Response {
     if tokens == 0 {
         return empty(0);
     }
+    // An empty intersection is not an empty list: an empty list matches all.
+    let cats = match effective_cats(family, cats) {
+        Some(c) => c,
+        None => return empty(0),
+    };
     if let Some(reader) = ed.ranked.clone() {
         let req = exec::Request {
             q,
@@ -774,6 +823,32 @@ mod tests {
         assert_eq!(categories(&r("software", &[])), [4000]);
         assert_eq!(categories(&r("", &[])), [8000]);
         assert_eq!(categories(&r("Movies", &["tvnews"])), [8000]);
+    }
+
+    #[test]
+    fn advertised_functions_are_the_dispatch_table() {
+        let xml = caps_xml();
+        for (element, t, family) in SEARCH_FUNCTIONS {
+            assert!(
+                xml.contains(&format!(
+                    "<{element} available=\"yes\" supportedParams=\"q\"/>"
+                )),
+                "{element}"
+            );
+            assert_eq!(search_family(t), Some(*family));
+        }
+        assert_eq!(search_family("nope"), None);
+        assert_eq!(effective_cats(None, vec![]), Some(vec![]));
+        assert_eq!(
+            effective_cats(Some(3000), vec![2000, 3010]),
+            Some(vec![3010])
+        );
+        assert_eq!(effective_cats(Some(3000), vec![]), Some(vec![3000]));
+        assert_eq!(effective_cats(Some(3000), vec![2000]), None);
+        assert_eq!(
+            effective_cats(Some(5000), vec![5030, 3010]),
+            Some(vec![5030])
+        );
     }
 }
 
