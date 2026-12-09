@@ -114,8 +114,8 @@ fn plan(
         let entry = entry.with_context(|| format!("reading {}", dir.display()))?;
         let path = entry.path();
         // `lstat`: a symlink child's age is its own, and a directory stays.
-        let meta = fs::symlink_metadata(&path)
-            .with_context(|| format!("statting {}", path.display()))?;
+        let meta =
+            fs::symlink_metadata(&path).with_context(|| format!("statting {}", path.display()))?;
         let kind = meta.file_type();
         if !kind.is_file() && !kind.is_symlink() {
             continue;
@@ -164,14 +164,9 @@ mod tests {
             .into_iter()
             .map(Entry::Live)
             .collect();
-        let fixture = testing::Fixture::create(
-            dir.path(),
-            testing::test_key(7),
-            16384,
-            1 << 20,
-            entries,
-        )
-        .unwrap();
+        let fixture =
+            testing::Fixture::create(dir.path(), testing::test_key(7), 16384, 1 << 20, entries)
+                .unwrap();
         (dir, fixture)
     }
 
@@ -213,14 +208,23 @@ mod tests {
         let data = dir.path();
         let leftover = store::segments_dir(data).join("leftover.bin");
         std::fs::write(&leftover, b"old-pack").unwrap();
-        let mtime = set_mtime(&leftover, SystemTime::now() - Duration::from_secs(48 * 3600));
+        let mtime = set_mtime(
+            &leftover,
+            SystemTime::now() - Duration::from_secs(48 * 3600),
+        );
         let now = mtime + Duration::from_secs(48 * 3600);
         let manifest_before = std::fs::read(store::manifest_path(data)).unwrap();
         let pack = store::pack_path(data, fixture.manifest.segments[0].seq);
         let pack_before = std::fs::read(&pack).unwrap();
 
-        let planned = plan(data, &fixture.public_key(), Duration::from_secs(24 * 3600), now, false)
-            .unwrap();
+        let planned = plan(
+            data,
+            &fixture.public_key(),
+            Duration::from_secs(24 * 3600),
+            now,
+            false,
+        )
+        .unwrap();
         let text = report(&planned, false);
 
         assert_eq!(planned.len(), 1);
@@ -229,7 +233,10 @@ mod tests {
         assert!(text.contains(&format!("8 {}", leftover.display())));
         assert!(text.ends_with("would delete 1 files, 8 bytes\n"));
         assert_eq!(std::fs::read(&leftover).unwrap(), b"old-pack");
-        assert_eq!(std::fs::read(store::manifest_path(data)).unwrap(), manifest_before);
+        assert_eq!(
+            std::fs::read(store::manifest_path(data)).unwrap(),
+            manifest_before
+        );
         assert_eq!(std::fs::read(&pack).unwrap(), pack_before);
     }
 
@@ -244,7 +251,10 @@ mod tests {
         std::fs::write(&leftover, b"old-pack").unwrap();
         std::fs::write(&young, b"still-writing").unwrap();
         std::fs::write(&tmp, b"tmp").unwrap();
-        let old = set_mtime(&leftover, SystemTime::now() - Duration::from_secs(48 * 3600));
+        let old = set_mtime(
+            &leftover,
+            SystemTime::now() - Duration::from_secs(48 * 3600),
+        );
         set_mtime(&tmp, old);
         let now = old + Duration::from_secs(48 * 3600);
         set_mtime(&young, now);
@@ -267,7 +277,10 @@ mod tests {
         assert!(!tmp.exists());
         assert_eq!(std::fs::read(&young).unwrap(), b"still-writing");
         assert_eq!(std::fs::read(&pack).unwrap(), pack_before);
-        assert_eq!(std::fs::read(store::manifest_path(data)).unwrap(), manifest_before);
+        assert_eq!(
+            std::fs::read(store::manifest_path(data)).unwrap(),
+            manifest_before
+        );
         assert_eq!(std::fs::read(&lock).unwrap(), lock_before);
         assert_eq!(std::fs::read(search.join("gen")).unwrap(), b"index");
         assert!(text.contains("deleted 2 files, 11 bytes\n"));
@@ -279,7 +292,10 @@ mod tests {
         let data = dir.path();
         let boundary = store::segments_dir(data).join("boundary.bin");
         std::fs::write(&boundary, b"edge").unwrap();
-        let mtime = set_mtime(&boundary, SystemTime::now() - Duration::from_secs(24 * 3600));
+        let mtime = set_mtime(
+            &boundary,
+            SystemTime::now() - Duration::from_secs(24 * 3600),
+        );
         let now = mtime + Duration::from_secs(24 * 3600);
         let planned = plan(
             data,
@@ -316,7 +332,10 @@ mod tests {
         let data = dir.path();
         let leftover = store::segments_dir(data).join("leftover.bin");
         std::fs::write(&leftover, b"old-pack").unwrap();
-        let mtime = set_mtime(&leftover, SystemTime::now() - Duration::from_secs(48 * 3600));
+        let mtime = set_mtime(
+            &leftover,
+            SystemTime::now() - Duration::from_secs(48 * 3600),
+        );
         let now = mtime + Duration::from_secs(48 * 3600);
         let err = plan(
             data,
@@ -340,7 +359,10 @@ mod tests {
         let data = dir.path();
         let leftover = store::segments_dir(data).join("leftover.bin");
         std::fs::write(&leftover, b"old-pack").unwrap();
-        let mtime = set_mtime(&leftover, SystemTime::now() - Duration::from_secs(48 * 3600));
+        let mtime = set_mtime(
+            &leftover,
+            SystemTime::now() - Duration::from_secs(48 * 3600),
+        );
         let now = mtime + Duration::from_secs(48 * 3600);
         let holder = Publisher::open(data).unwrap();
         let err = plan(
@@ -351,7 +373,10 @@ mod tests {
             true,
         )
         .unwrap_err();
-        assert!(format!("{err:#}").contains("publisher lock is held"), "{err:#}");
+        assert!(
+            format!("{err:#}").contains("publisher lock is held"),
+            "{err:#}"
+        );
         assert_eq!(std::fs::read(&leftover).unwrap(), b"old-pack");
         drop(holder);
         let planned = plan(
@@ -371,14 +396,28 @@ mod tests {
         let root = tempfile::tempdir().unwrap();
         let missing = root.path().join("no-such-data");
         let key = testing::test_key(7).verifying_key();
-        let err = plan(&missing, &key, Duration::from_secs(1), SystemTime::now(), true).unwrap_err();
+        let err = plan(
+            &missing,
+            &key,
+            Duration::from_secs(1),
+            SystemTime::now(),
+            true,
+        )
+        .unwrap_err();
         assert!(format!("{err:#}").contains("does not exist"), "{err:#}");
         assert!(!missing.exists());
         assert!(!missing.join(store::LOCK_FILE).exists());
 
         let empty = root.path().join("empty");
         std::fs::create_dir(&empty).unwrap();
-        let err = plan(&empty, &key, Duration::from_secs(1), SystemTime::now(), true).unwrap_err();
+        let err = plan(
+            &empty,
+            &key,
+            Duration::from_secs(1),
+            SystemTime::now(),
+            true,
+        )
+        .unwrap_err();
         assert!(format!("{err:#}").contains("is missing"), "{err:#}");
         assert!(!empty.join(store::LOCK_FILE).exists());
         assert!(!store::segments_dir(&empty).exists());
@@ -450,7 +489,10 @@ mod tests {
         symlink(&real, &segments).unwrap();
         let leftover = real.join("leftover.bin");
         std::fs::write(&leftover, b"moved").unwrap();
-        let mtime = set_mtime(&leftover, SystemTime::now() - Duration::from_secs(48 * 3600));
+        let mtime = set_mtime(
+            &leftover,
+            SystemTime::now() - Duration::from_secs(48 * 3600),
+        );
         let now = mtime + Duration::from_secs(48 * 3600);
         let pack = store::pack_path(data, fixture.manifest.segments[0].seq);
         let pack_before = std::fs::read(&pack).unwrap();
@@ -465,7 +507,11 @@ mod tests {
         .unwrap();
         assert_eq!(planned.len(), 1);
         assert!(!leftover.exists());
-        assert!(segments.symlink_metadata().unwrap().file_type().is_symlink());
+        assert!(segments
+            .symlink_metadata()
+            .unwrap()
+            .file_type()
+            .is_symlink());
         assert_eq!(std::fs::read(&pack).unwrap(), pack_before);
     }
 }
