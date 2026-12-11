@@ -610,3 +610,81 @@ async fn indexing_off_does_not_read_an_existing_search_dir() {
         before
     );
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn library_search_relevance() {
+    #[derive(serde::Deserialize)]
+    struct Document {
+        id: String,
+        title: String,
+        mediatype: Option<String>,
+    }
+
+    #[derive(serde::Deserialize)]
+    struct Judgment {
+        query: String,
+        relevant: Vec<String>,
+        within: usize,
+        required_today: bool,
+    }
+
+    let docs: Vec<Document> =
+        serde_json::from_str(include_str!("fixtures/library-search/records.json")).unwrap();
+    let cases: Vec<Judgment> =
+        serde_json::from_str(include_str!("fixtures/library-search/queries.json")).unwrap();
+    let records = docs
+        .iter()
+        .enumerate()
+        .map(|(i, doc)| {
+            rec(
+                &doc.id,
+                u8::try_from(i).unwrap(),
+                &doc.title,
+                doc.mediatype.as_deref().unwrap_or("texts"),
+            )
+        })
+        .collect();
+    let dir = tempfile::tempdir().unwrap();
+    let fixture = make(dir.path(), records, 1000);
+    let server = serve_full(&fixture, search_cfg(), |_| {}).await;
+    wait_ranked(&server, 1).await;
+    let client = reqwest::Client::new();
+    let mut passed = 0;
+    for case in &cases {
+        assert!(!case.relevant.is_empty() && case.relevant.len() <= case.within);
+        for id in &case.relevant {
+            assert!(docs.iter().any(|doc| &doc.id == id), "unknown target {id}");
+        }
+        let page = client
+            .get(url(&server, "/v1/search"))
+            .query(&[("q", &case.query)])
+            .send()
+            .await
+            .unwrap()
+            .error_for_status()
+            .unwrap()
+            .json::<SearchJson>()
+            .await
+            .unwrap();
+        assert_eq!(page.truncated, None, "{}", case.query);
+        let hits = ids(&page);
+        let ranks: Vec<_> = case
+            .relevant
+            .iter()
+            .map(|id| hits.iter().position(|h| *h == id).map(|i| i + 1))
+            .collect();
+        let satisfied = ranks.iter().all(|r| r.is_some_and(|n| n <= case.within));
+        eprintln!(
+            "{}: targets {:?}, ranks {:?}, cutoff {}",
+            case.query, case.relevant, ranks, case.within
+        );
+        assert!(
+            !case.required_today || satisfied,
+            "baseline regression for {}",
+            case.query
+        );
+        passed += usize::from(satisfied);
+    }
+    eprintln!("Relevance judgments satisfied: {passed}/{}", cases.len());
+    server.shutdown().await.unwrap();
+}

@@ -1,0 +1,85 @@
+[
+  {
+    "id": "lib01",
+    "title": "Motivation at Work",
+    "subject": [
+      "Organizational motivation"
+    ]
+  },
+  {
+    "id": "lib02",
+    "title": "Motivation for Runners",
+    "subject": [
+      "Sports psychology"
+    ]
+  },
+  {
+    "id": "lib03",
+    "title": "The Assembly Line",
+    "creator": "Ford Motor Co.",
+    "description": "Training film from the automobile company.",
+    "mediatype": "movies"
+  },
+  {
+    "id": "lib04",
+    "title": "Crossing the Ford",
+    "subject": [
+      "Rivers"
+    ]
+  },
+  {
+    "id": "lib05",
+    "title": "Pattern Book",
+    "subject": [
+      "Art deco motifs"
+    ]
+  },
+  {
+    "id": "lib06",
+    "title": "Pattern Book",
+    "subject": [
+      "Art nouveau motifs"
+    ]
+  },
+  {
+    "id": "lib07",
+    "title": "Medical Encyclopedia"
+  },
+  {
+    "id": "lib08",
+    "title": "Exercises in Mathematics",
+    "creator": "Beer, Gerald Alan"
+  },
+  {
+    "id": "lib09",
+    "title": "Mathematics of Brewing Beer",
+    "subject": [
+      "Brewing"
+    ]
+  },
+  {
+    "id": "lib10",
+    "title": "The Hitchhiker’s Guide to the Galaxy",
+    "creator": "Adams, Douglas",
+    "year": 1979
+  },
+  {
+    "id": "lib11",
+    "title": "Reading Douglas Adams",
+    "creator": "Example, Robin",
+    "description": "A discussion of comic science fiction."
+  },
+  {
+    "id": "lib12",
+    "title": "The Hitchhiker’s Guide to the Galaxy",
+    "creator": "Adams, Douglas",
+    "year": 1990,
+    "mediatype": "audio"
+  },
+  {
+    "id": "lib13",
+    "title": "Night Watch",
+    "description": "Field recordings of owls at dusk.",
+    "mediatype": "audio"
+  }
+]

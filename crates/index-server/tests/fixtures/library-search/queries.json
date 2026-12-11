@@ -1,0 +1,123 @@
+[
+  {
+    "query": "motivation",
+    "relevant": [
+      "lib01",
+      "lib02"
+    ],
+    "within": 2,
+    "source": "fig2.1:41",
+    "required_today": true
+  },
+  {
+    "query": "organizational motivation",
+    "relevant": [
+      "lib01"
+    ],
+    "within": 1,
+    "source": "fig2.1:42",
+    "required_today": false
+  },
+  {
+    "query": "ford motor co.",
+    "relevant": [
+      "lib03"
+    ],
+    "within": 1,
+    "source": "fig2.1:43",
+    "required_today": false
+  },
+  {
+    "query": "motifs art deco",
+    "relevant": [
+      "lib05"
+    ],
+    "within": 1,
+    "source": "fig2.1:58",
+    "required_today": false
+  },
+  {
+    "query": "motifs art nouveau",
+    "relevant": [
+      "lib06"
+    ],
+    "within": 1,
+    "source": "fig2.1:59",
+    "required_today": false
+  },
+  {
+    "query": "medical encyclopedia",
+    "relevant": [
+      "lib07"
+    ],
+    "within": 1,
+    "source": "fig2.1:60",
+    "required_today": true
+  },
+  {
+    "query": "beer mathematics",
+    "relevant": [
+      "lib08"
+    ],
+    "within": 1,
+    "source": "section2.1",
+    "required_today": false
+  },
+  {
+    "query": "Douglas Adams",
+    "relevant": [
+      "lib10",
+      "lib12"
+    ],
+    "within": 2,
+    "source": "project",
+    "required_today": false
+  },
+  {
+    "query": "hitchhiker guide",
+    "relevant": [
+      "lib10",
+      "lib12"
+    ],
+    "within": 2,
+    "source": "constructed",
+    "required_today": true
+  },
+  {
+    "query": "Adams hitchhiker",
+    "relevant": [
+      "lib10",
+      "lib12"
+    ],
+    "within": 2,
+    "source": "constructed",
+    "required_today": false
+  },
+  {
+    "query": "hitchhiker 1979",
+    "relevant": [
+      "lib10"
+    ],
+    "within": 1,
+    "source": "constructed",
+    "required_today": false
+  },
+  {
+    "query": "owls at dusk",
+    "relevant": [
+      "lib13"
+    ],
+    "within": 1,
+    "source": "constructed",
+    "required_today": false
+  },
+  {
+    "query": "lib03",
+    "relevant": [
+      "lib03"
+    ],
+    "within": 1,
+    "source": "exact-id",
+    "required_today": true
+  }
+]
