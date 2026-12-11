@@ -13,11 +13,16 @@ export const load: PageLoad = async ({ url, fetch }) => {
 	if (!identifier) error(404, 'No item was named');
 	const record = await getRecord(identifier, fetch);
 	if (!record) error(404, `${identifier} is not in the catalogue`);
-	const [{ detail, extras }, shelf] = await Promise.all([
+	const enrichment = Promise.all([
 		getDetail(record, fetch),
 		record.mediatype === 'collection'
 			? getMembers(record.identifier, 24, fetch)
 			: Promise.resolve({ members: [], total: 0 })
-	]);
-	return { detail, extras, members: shelf.members, membersTotal: shelf.total };
+	]).then(([{ detail, extras }, shelf]) => ({
+		detail,
+		extras,
+		members: shelf.members,
+		membersTotal: shelf.total
+	}));
+	return { record, enrichment };
 };
