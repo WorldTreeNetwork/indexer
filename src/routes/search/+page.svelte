@@ -28,6 +28,24 @@
 	let loading = $state(false);
 	let failure = $state<string | null>(null);
 	const counts = $derived(result.counts);
+	const words = $derived(
+		query.q
+			.trim()
+			.split(/\s+/)
+			.filter((word) => /[\p{L}\p{N}]/u.test(word))
+	);
+	const fewerWords = $derived(
+		!loading &&
+			!failure &&
+			result.total === 0 &&
+			result.records.length === 0 &&
+			!result.truncated &&
+			!result.totalIsLowerBound &&
+			!result.exact &&
+			words.length > 1
+			? words.map((_, removed) => words.filter((_, i) => i !== removed).join(' '))
+			: []
+	);
 	// Relevance is the catalogue's order. Identifier reorders the page in hand
 	// (the catalogue has no sort); a scan answer is already in identifier order.
 	const records = $derived(
@@ -231,6 +249,21 @@
 								Every word has to appear in the title or identifier. Try fewer words.
 							{/if}
 						</p>
+						{#if fewerWords.length > 0}
+							<nav
+								aria-label="Try fewer words"
+								class="mt-4 flex flex-wrap justify-center gap-x-4 gap-y-2 text-sm"
+							>
+								{#each fewerWords as q, i (i)}
+									<a
+										class="text-gilt-700 underline underline-offset-4"
+										href={searchHref({ ...query, q, page: 1 })}
+									>
+										{q}
+									</a>
+								{/each}
+							</nav>
+						{/if}
 					</div>
 				{:else}
 					<ol
