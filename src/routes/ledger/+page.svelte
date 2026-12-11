@@ -3,6 +3,7 @@
 	import Hash from '#lib/components/Hash.svelte';
 	import LedgerPanel from '#lib/components/LedgerPanel.svelte';
 	import MeshPanel from '#lib/components/MeshPanel.svelte';
+	import TorznabGuide from '#lib/components/TorznabGuide.svelte';
 	import { useMesh } from '#lib/indexer/context.ts';
 	import { formatCount } from '#lib/indexer/format.ts';
 	import { onMount } from 'svelte';
@@ -30,7 +31,7 @@
 		},
 		{
 			title: 'Torznab, for media managers',
-			body: 'Add this as a Torznab indexer in Prowlarr, Sonarr, Radarr or Lidarr. Any API key is accepted; none is needed.',
+			body: 'Search the catalogue from Prowlarr. No API key is needed. How to add it, and its limits, are set out below.',
 			rows: [
 				['Endpoint', ENDPOINTS.torznab],
 				['Capabilities', `${ENDPOINTS.torznab}?t=caps`]
@@ -96,6 +97,8 @@
 			{/each}
 		</ul>
 	</section>
+
+	<TorznabGuide />
 
 	<section aria-labelledby="lookup-h">
 		<h2 id="lookup-h" class="inscription text-lg text-ink-900">Look up directly</h2>
