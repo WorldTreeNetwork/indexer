@@ -173,6 +173,11 @@ async fn search(State(st): State<AppState>, Query(p): Query<HashMap<String, Stri
     }
 
     if tokens == 0 {
+        if kind.is_some() {
+            if let Some(reader) = ed.ranked.clone() {
+                return ranked(&st, snap, reader, String::new(), kind, out).await;
+            }
+        }
         return respond(&snap, out);
     }
     if let Some(reader) = ed.ranked.clone() {
@@ -253,8 +258,10 @@ async fn ranked(
     kind: Option<String>,
     mut out: SearchJson,
 ) -> Response {
-    out.ranked = true;
+    let browse = q.is_empty();
+    out.ranked = !browse;
     out.search_sequence = Some(reader.sequence());
+    let browse_kind = kind.clone();
     let req = exec::Request {
         q,
         filter: kind.map_or(Filter::All, Filter::Mediatype),
@@ -262,10 +269,19 @@ async fn ranked(
         offset: out.offset,
         limit: out.limit,
     };
-    match exec::execute(st, snap.clone(), reader, req).await {
+    let outcome = if browse {
+        exec::execute_by_edition(st, snap.clone(), reader, req.filter, out.offset, out.limit).await
+    } else {
+        exec::execute(st, snap.clone(), reader, req).await
+    };
+    match outcome {
         Outcome::Page { hits, records } => {
             out.total = hits.total;
-            out.counts = hits.counts;
+            out.counts = if browse {
+                BTreeMap::from([(browse_kind.expect("hall requires a mediatype"), hits.total)])
+            } else {
+                hits.counts
+            };
             if hits.too_deep {
                 out.truncated = Some("depth".into());
             }

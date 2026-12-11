@@ -39,7 +39,7 @@
 	// Ask the catalog whenever the URL's search changes; a newer search wins.
 	$effect(() => {
 		const q = query;
-		if (!q.q.trim()) {
+		if (!q.q.trim() && (q.mediatype === 'all' || q.mediatype === undefined)) {
 			result = empty(q);
 			failure = null;
 			loading = false;
@@ -153,9 +153,9 @@
 						{result.total === 1 ? 'result' : 'results'}{:else}No results{/if}
 					for <em class="text-gilt-700">“{query.q}”</em>
 					{#if typeInfo}<span class="text-ink-500">in {typeInfo.label}</span>{/if}
-				{:else if typeInfo}Search within {typeInfo.label}{:else}Search the catalogue{/if}
+				{:else if typeInfo}{typeInfo.label}{:else}Search the catalogue{/if}
 			</h1>
-			{#if query.q && result.total > query.perPage}
+			{#if (query.q || typeInfo) && result.total > query.perPage}
 				<p class="font-mono text-xs text-stone-500">
 					{formatCount((query.page - 1) * query.perPage + 1)}–{formatCount(
 						Math.min(query.page * query.perPage, result.total)
@@ -180,13 +180,10 @@
 		{/if}
 
 		<div class="mt-4">
-			{#if !query.q}
+			{#if !query.q.trim() && !typeInfo}
 				<div class="stone keyline flex flex-col items-center gap-4 px-6 py-14 text-center">
-					{#if typeInfo}<MediaGlyph mediatype={typeInfo.id} class="size-12 text-gilt-600" />{/if}
 					<p class="max-w-md font-serif text-xl text-ink-800">
-						{typeInfo
-							? typeInfo.description
-							: 'Search by words in the title, or paste an infohash or an exact identifier.'}
+						Search by words in the title, or paste an infohash or an exact identifier.
 					</p>
 					<p class="text-sm text-ink-500">
 						Try
@@ -210,7 +207,11 @@
 					Searching the catalogue…
 				</p>
 			{:else}
-				<SearchNotice {result} />
+				{#if query.q.trim() || result.truncated}
+					<SearchNotice result={query.q.trim() ? result : { ...result, ranked: true }} />
+				{:else if typeInfo}
+					<p class="mb-4 text-sm text-ink-500">Newest catalogue edition first.</p>
+				{/if}
 
 				{#if result.records.length === 0 && result.truncated === 'depth'}
 					<!-- Past the ranked depth: the notice above says so. -->
@@ -249,7 +250,7 @@
 						{query}
 						total={result.total}
 						totalIsLowerBound={result.totalIsLowerBound}
-						depth={result.ranked ? RANKED_DEPTH : undefined}
+						depth={result.ranked || (!query.q.trim() && typeInfo) ? RANKED_DEPTH : undefined}
 					/>
 				</div>
 			{/if}
@@ -271,7 +272,7 @@
 					Sorting by identifier reorders the page you are on; the catalogue ranks only by relevance.
 				</li>
 				<li>Paste a 40-character infohash or an exact identifier to go straight to one item.</li>
-				<li>The catalogue answers searches; it does not yet list a whole hall at once.</li>
+				<li>Choose a hall without search words to browse in newest catalogue edition order.</li>
 			</ul>
 		</details>
 	</section>
