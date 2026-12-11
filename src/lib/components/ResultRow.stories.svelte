@@ -43,3 +43,19 @@
 		await expect(canvasElement.querySelector('img')).not.toBeVisible();
 	}}
 />
+
+<!-- Each collection opens its own item record, including names needing URL encoding. -->
+<Story
+	name="Collection links"
+	args={{ record: { ...film, collections: ['prelinger', 'a collection & more/#?'] } }}
+	play={async ({ canvas }) => {
+		await expect(canvas.getByRole('link', { name: 'prelinger' })).toHaveAttribute(
+			'href',
+			'/item/?id=prelinger'
+		);
+		await expect(canvas.getByRole('link', { name: 'a collection & more/#?' })).toHaveAttribute(
+			'href',
+			'/item/?id=a%20collection%20%26%20more%2F%23%3F'
+		);
+	}}
+/>

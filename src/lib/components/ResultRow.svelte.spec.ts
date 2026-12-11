@@ -26,3 +26,31 @@ it('loads a lazy thumbnail and preserves the row after failure, then retries a n
 	image.dispatchEvent(new Event('error'));
 	expect(replacement.hidden).toBe(false);
 });
+
+it('links each collection to its encoded item and updates links with the record', async () => {
+	const record = {
+		...getRecord('nosferatu_1922')!,
+		collections: ['prelinger', 'a collection & more/#?']
+	};
+	const screen = await render(ResultRow, { record });
+	await expect
+		.element(screen.getByRole('link', { name: 'prelinger', exact: true }))
+		.toHaveAttribute('href', '/item/?id=prelinger');
+	const encoded = screen.getByRole('link', { name: record.collections[1], exact: true });
+	await expect
+		.element(encoded)
+		.toHaveAttribute('href', '/item/?id=a%20collection%20%26%20more%2F%23%3F');
+	await expect.element(encoded).toBeVisible();
+	await expect
+		.element(screen.getByRole('link', { name: 'Open', exact: true }))
+		.toHaveAttribute('href', '/item/?id=nosferatu_1922');
+	await screen.rerender({ record: { ...record, collections: ['next_collection'] } });
+	await expect
+		.element(screen.getByRole('link', { name: 'prelinger', exact: true }))
+		.not.toBeInTheDocument();
+	await expect
+		.element(screen.getByRole('link', { name: 'next_collection', exact: true }))
+		.toHaveAttribute('href', '/item/?id=next_collection');
+	await screen.rerender({ record: { ...record, collections: [] } });
+	await expect.element(screen.getByText(/^In /)).not.toBeInTheDocument();
+});

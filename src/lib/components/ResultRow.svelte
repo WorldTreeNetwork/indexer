@@ -61,7 +61,13 @@
 		</p>
 		{#if record.collections.length}
 			<p class="mt-1 text-sm text-ink-500 italic">
-				In {record.collections.join(', ')}
+				In {#each record.collections as collection, i (i)}{#if i > 0},
+					{/if}<a
+						href={itemHref(collection)}
+						class="underline decoration-gilt-500 underline-offset-4 hover:text-ink-900 focus-visible:outline-2 focus-visible:outline-offset-2"
+					>
+						{collection}
+					</a>{/each}
 			</p>
 		{/if}
 		<p class="mt-2 hidden text-sm sm:block">
