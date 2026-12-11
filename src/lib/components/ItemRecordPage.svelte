@@ -88,7 +88,7 @@
 <!-- The reading room -->
 <section class="stone border-b border-stone-300" aria-label="View this item">
 	<div class="mx-auto max-w-6xl px-4 py-10 sm:px-8">
-		{#if enriched}
+		{#if enriched && !enriched.extras.unavailable}
 			<MediaViewer
 				{detail}
 				members={enriched?.members ?? []}
@@ -97,7 +97,9 @@
 			/>
 		{:else}
 			<p role="status">
-				{failed ? 'Archive details could not be loaded.' : 'Loading Archive details…'}
+				{failed || enriched?.extras.unavailable
+					? 'Archive details could not be loaded.'
+					: 'Loading Archive details…'}
 			</p>
 		{/if}
 		<p class="mt-4 text-center text-xs text-stone-500 italic">
@@ -113,13 +115,15 @@
 			<div class="deco-rule mt-2 text-[0.5rem]" aria-hidden="true">◆</div>
 			<p class="mt-4 max-w-prose text-lg leading-relaxed whitespace-pre-line text-ink-800">
 				{detail.description ||
-					(enriched?.extras?.missing
-						? 'The Internet Archive has no description for this item.'
-						: enriched
-							? 'No description.'
-							: failed
-								? 'Archive details could not be loaded.'
-								: 'Loading Archive details…')}
+					(enriched?.extras?.unavailable
+						? 'Archive details could not be loaded.'
+						: enriched?.extras?.missing
+							? 'The Internet Archive has no description for this item.'
+							: enriched
+								? 'No description.'
+								: failed
+									? 'Archive details could not be loaded.'
+									: 'Loading Archive details…')}
 			</p>
 		</section>
 
@@ -170,15 +174,17 @@
 
 	<aside class="space-y-6">
 		{#if detail.mediatype !== 'collection'}
-			<SwarmPanel record={detail} />
+			<SwarmPanel {record} extras={enriched?.extras} />
 		{/if}
-		<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- archive.org item page -->
-		<a
-			href={archiveUrl}
-			rel="external"
-			class="inscription block border border-ink-800 px-4 py-3 text-center text-xs text-ink-800 hover:bg-ink-800 hover:text-gilt-300"
-		>
-			View at the Internet Archive
-		</a>
+		{#if detail.mediatype === 'collection'}
+			<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- archive.org item page -->
+			<a
+				href={archiveUrl}
+				rel="external"
+				class="inscription block border border-ink-800 px-4 py-3 text-center text-xs text-ink-800 hover:bg-ink-800 hover:text-gilt-300"
+			>
+				View at the Internet Archive
+			</a>
+		{/if}
 	</aside>
 </div>

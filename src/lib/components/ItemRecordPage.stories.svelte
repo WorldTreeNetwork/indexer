@@ -49,3 +49,36 @@
 		})
 	}}
 />
+
+<!-- Metadata failure retains the signed record and gives no download action. -->
+<Story
+	name="Metadata request failed"
+	args={{
+		record,
+		enrichment: Promise.resolve({
+			...loaded,
+			detail: { ...loaded.detail, description: '' },
+			extras: { missing: false, restricted: false, unavailable: true }
+		})
+	}}
+/>
+<!-- A lending item sends the reader to the Archive with public availability. -->
+<Story
+	name="Restricted lending"
+	args={{
+		record,
+		enrichment: Promise.resolve({
+			...loaded,
+			extras: {
+				missing: false,
+				restricted: true,
+				availability: {
+					available_to_browse: true,
+					available_to_borrow: false,
+					available_browsable_copies: 1,
+					max_browsable_copies: 1
+				}
+			}
+		})
+	}}
+/>

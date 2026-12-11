@@ -23,7 +23,55 @@ interface MetadataJson {
 }
 
 /** What the viewers need beyond `ItemDetail`. */
+export interface LoanAvailability {
+	available_to_browse: boolean;
+	available_to_borrow: boolean;
+	available_browsable_copies?: number;
+	max_browsable_copies?: number;
+	available_borrowable_copies?: number;
+	max_borrowable_copies?: number;
+}
+
+export async function getLoanAvailability(
+	identifier: string,
+	f: Fetch = fetch
+): Promise<LoanAvailability | null> {
+	try {
+		const response = await f(
+			`${ARCHIVE}/services/loans/loan/?${new URLSearchParams({ action: 'availability', identifier })}`,
+			{ credentials: 'omit', signal: AbortSignal.timeout(8000) }
+		);
+		if (!response.ok) return null;
+		const j: unknown = await response.json();
+		if (!j || typeof j !== 'object' || !('status' in j) || !('lending_status' in j)) return null;
+		const raw = j.lending_status;
+		if (!raw || typeof raw !== 'object') return null;
+		const status = raw as Record<string, unknown>;
+		if (
+			j.status !== 'OK' ||
+			typeof status?.available_to_browse !== 'boolean' ||
+			typeof status?.available_to_borrow !== 'boolean'
+		)
+			return null;
+		const copies = (value: unknown) =>
+			typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : undefined;
+		return {
+			available_to_browse: status.available_to_browse,
+			available_to_borrow: status.available_to_borrow,
+			available_browsable_copies: copies(status.available_browsable_copies),
+			max_browsable_copies: copies(status.max_browsable_copies),
+			available_borrowable_copies: copies(status.available_borrowable_copies),
+			max_borrowable_copies: copies(status.max_borrowable_copies)
+		};
+	} catch {
+		return null;
+	}
+}
+
 export interface ArchiveExtras {
+	/** Failed metadata request: absence has not been established. */
+	unavailable?: boolean;
+	availability?: LoanAvailability | null;
 	/** Scanned page count, for the book reader. */
 	pages?: number;
 	/** Lending-library or dark: pages and files cannot be fetched directly. */
@@ -80,10 +128,13 @@ export async function getDetail(
 	f: Fetch = fetch
 ): Promise<{ detail: ItemDetail; extras: ArchiveExtras }> {
 	let j: MetadataJson = {};
+	let unavailable = false;
 	try {
 		const r = await f(`${ARCHIVE}/metadata/${encodeURIComponent(record.identifier)}`);
 		if (r.ok) j = (await r.json()) as MetadataJson;
+		else if (r.status !== 404 && r.status !== 410) unavailable = true;
 	} catch {
+		unavailable = true;
 		// archive.org unreachable: show the catalog's record alone.
 	}
 	const m = j.metadata ?? {};
@@ -116,7 +167,9 @@ export async function getDetail(
 		extras: {
 			pages: Number.isFinite(pages) && pages > 0 ? pages : undefined,
 			restricted,
-			missing: !j.metadata
+			missing: !unavailable && !j.metadata,
+			unavailable,
+			availability: restricted ? await getLoanAvailability(record.identifier, f) : undefined
 		}
 	};
 }
