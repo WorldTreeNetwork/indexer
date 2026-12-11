@@ -3,6 +3,7 @@
 	(title, identifier, type, size, collections, infohash) and its magnet.
 -->
 <script lang="ts">
+	import { thumbUrl } from '#lib/indexer/archive.ts';
 	import { formatBytes, magnetUri } from '#lib/indexer/format.ts';
 	import { mediatypeInfo } from '#lib/indexer/mediatypes.ts';
 	import { itemHref } from '#lib/indexer/search-url.ts';
@@ -26,6 +27,19 @@
 	class="group grid grid-cols-[2.5rem_1fr] gap-x-4 border-b border-stone-300 py-5 sm:grid-cols-[3rem_1fr_auto]"
 >
 	<div class="flex flex-col items-center gap-2 pt-1 text-gilt-600">
+		{#key record.identifier}
+			<img
+				src={thumbUrl(record.identifier)}
+				alt=""
+				loading="lazy"
+				width="48"
+				height="64"
+				class="h-16 w-full object-contain"
+				onerror={(event) => {
+					event.currentTarget.setAttribute('hidden', '');
+				}}
+			/>
+		{/key}
 		<MediaGlyph mediatype={record.mediatype} class="size-8" />
 		{#if ordinal !== undefined}
 			<span class="font-mono text-[0.65rem] text-stone-500">{ordinal}</span>

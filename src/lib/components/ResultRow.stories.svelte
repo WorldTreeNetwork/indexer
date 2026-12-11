@@ -28,3 +28,18 @@
 
 <!-- An item with no mediatype and no collections. -->
 <Story name="Unclassified" args={{ record: { ...unclassified, collections: [] } }} />
+
+<!-- A failed thumbnail leaves the useful catalogue row and magnet visible. -->
+<Story
+	name="Broken thumbnail"
+	args={{ record: film, ordinal: 1 }}
+	play={async ({ canvas, canvasElement }) => {
+		canvasElement.querySelector('img')!.dispatchEvent(new Event('error'));
+		await expect(canvas.getByRole('link', { name: film.title })).toBeVisible();
+		await expect(canvas.getByRole('link', { name: 'Magnet' })).toHaveAttribute(
+			'href',
+			magnetUri(film.infohash, film.title, film.identifier)
+		);
+		await expect(canvasElement.querySelector('img')).not.toBeVisible();
+	}}
+/>
