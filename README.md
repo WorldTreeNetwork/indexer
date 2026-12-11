@@ -10,11 +10,13 @@ JSON:
 
 - `GET /v1/items/{identifier}` — the visible record for one Archive identifier.
 - `GET /v1/infohash/{hex}` — the visible records with that 40-hex-digit v1 infohash.
-- `GET /v1/search` — title search. Parameters are `q`, `limit` (default 25, maximum 100), `offset`, and `type` (a mediatype, or `unclassified`). A single token that is an identifier, or 40 hex digits, is looked up directly.
+- `GET /v1/search` — title search. Parameters are `q`, `limit` (default 25, maximum 100), `offset`, and `type` (a mediatype, or `unclassified`). A single token that is an identifier, or 40 hex digits, is looked up directly. With a published search index, a query with no catalogue tokens and a specific `type` browses that hall in newest catalogue edition order; exact lookups take precedence. Hall pages use the search depth and read budgets, report `ranked: false` and `search_sequence`, and count only the selected type. Without a ready index, or without a specific type, an empty query returns no records.
 - `GET /v1/catalog` — an unsigned JSON summary of the manifest in service: sequence, id, publisher key, chunk size, and segments.
 - `GET /chunks/{root}` — one content-addressed chunk of the catalogue.
 
 Torznab is `GET /api`. `t=caps` returns capabilities. `t=search`, `tvsearch`, `movie`, `music`, `audio`, and `book` search on `q`; a typed search returns only its own category family. A search with no `q` returns a feed ordered by catalogue edition, newest first, which is what client indexer tests and RSS polling ask for. Each hit links to the Archive's own `.torrent` for the item and also carries a magnet with the Archive's trackers and webseed. The handler does not read an API key.
+
+For Prowlarr, add a Generic Torznab indexer with URL `https://catalog.worldtree.network`, API Path `/api`, and an empty API Key. The website’s ledger includes the category mapping and setup guide. Sonarr and Radarr will mostly fail to parse Archive titles as release names. Searches have no year, season, episode or quality fields; result dates describe the catalogue snapshot, and results carry no seeder or peer counts.
 
 The catalogue is also a torrent:
 
@@ -47,7 +49,17 @@ A chunk is accepted only when its length is the manifest's chunk size, its BEP 5
 
 An item's files stay at the Internet Archive. This project does not seed them and does not host them. A catalogue record is the identifier, the v1 infohash (`btih`), the title, the size, the mediatype, and the collections.
 
+On an item page, download and magnet actions appear only after Archive metadata confirms a public item. Restricted items link to the Archive for reading or borrowing with the visitor’s own login and show public browse/borrow availability and copy counts when available. Failed availability requests mean unknown availability. Missing or withdrawn items and failed metadata requests have distinct messages; neither offers these download actions. The site holds no Archive account credentials.
+
 The website's magnet names the Archive's trackers `http://bt1.archive.org:6969/announce` and `http://bt2.archive.org:6969/announce`, the webseed `https://archive.org/download/`, and the item's own torrent file as `xs`. That file is the Archive's, at `https://archive.org/download/<identifier>/<identifier>_archive.torrent`. The torrent for the item `radio` announces those two trackers and lists Archive webseeds, including `https://archive.org/download/`.
+
+## Browsing the website
+
+Choose a hall without search words to browse newest catalogue editions first. Result rows show lazy Archive thumbnails (hidden if loading fails) alongside the media glyph. Collection names link to catalogue item pages; a collection absent from the catalogue follows the normal item-not-found path.
+
+Item pages show the signed catalogue record before Archive descriptions, files, viewers and collection members finish loading. Archive failures leave that record visible. These extra details come from archive.org and are outside the signed catalogue.
+
+For a complete, non-exact multiword search with no matches, the site offers links that each remove one word, preserving the hall and resetting to page one. Loading, errors, truncated answers and lower-bound totals suppress those suggestions.
 
 ## Repository layout
 
