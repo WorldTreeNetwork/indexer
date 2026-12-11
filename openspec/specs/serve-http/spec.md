@@ -184,7 +184,7 @@ index state's sequence SHALL NOT exceed the manifest's. A `q` of 40 hex
 digits SHALL resolve to every visible record with that infohash and
 `exact: "infohash"`. A `q` that is one token equal to a visible identifier
 SHALL resolve to that record and `exact: "identifier"`. Exact lookups SHALL
-set `ranked` false and `search_sequence` null. Otherwise, when a ranked
+set `ranked` false and `search_sequence` null. Otherwise, for a query with one or more `index_format::tokenize` tokens, when a ranked
 title index is ready, the server SHALL answer from it: every analyzed query
 term SHALL match the title or the identifier's components, matches SHALL be
 ordered by relevance (ties by ascending identifier), `total` and `counts`
@@ -197,18 +197,32 @@ equals `type`, SHALL be left out of the page without refilling it, and
 other matches SHALL be returned with their served fields. When
 `offset + limit` exceeds the configured ranked depth (default 10,000), the
 server SHALL return no records with the exact `total` and `counts` and
-`truncated: "depth"`. When no ranked index is ready, the server SHALL run
+`truncated: "depth"`. For a query with one or more `index_format::tokenize` tokens, when no ranked index is ready, the server SHALL run
 the Torznab title scan (every query token in the title, ascending
 identifier, at most `max_window` matches, the same chunk budget and
-admission limits) with `ranked` false and `search_sequence` null. In every
-case the server SHALL count the resolved or matched records per mediatype
+admission limits) with `ranked` false and `search_sequence` null. For exact lookups and queries with one or more `index_format::tokenize` tokens the server SHALL count the resolved or matched records per mediatype
 into `counts`, keep those whose mediatype equals `type` when given
 (`unclassified` means empty; absent, empty or `all` means no filter), set
 `total` to the kept count, and return the `offset`/`limit` page of them.
 `offset` SHALL default to 0; `limit` SHALL default to 25 and be capped at
-100. A non-numeric `offset` or `limit` SHALL be 400 with a JSON error. An
-empty `q`, or one with no terms after analysis, SHALL return no records and
-a total of 0. Ranked searches SHALL take the same admission permits and
+100. A non-numeric `offset` or `limit` SHALL be 400 with a JSON error. A
+query whose `index_format::tokenize` output is empty, after exact lookup misses, with no mediatype filter
+(absent, empty or `all`) SHALL return no records and total 0 without a feed,
+scan or pack read. With a mediatype filter and no published ranked reader,
+it SHALL also return no records and total 0, `ranked` false,
+`search_sequence` null, without a scan or pack read. With a filter and a
+published reader it SHALL use `execute_by_edition` with `Filter::Mediatype`
+(`unclassified` maps to the empty mediatype), newest catalogue segment first
+then identifier ascending. This hall answer SHALL set `ranked` false,
+`search_sequence` to the index sequence, `total` to the exact filtered edition
+count, `total_is_lower_bound` false, and `counts` only to the requested API
+mediatype with that count. It SHALL use offset/limit pagination and the same
+admission, hydration budget, error and depth rules as relevance search:
+past depth returns no records and the exact total with `truncated: "depth"`;
+admission refusal or budget exhaustion returns no records and `truncated`
+`busy` or `budget`. A missing served record or changed served mediatype SHALL
+be dropped without refilling the page, while total stays the index count.
+This ordering is catalogue edition order, not publication date or relevance. Ranked searches SHALL take the same admission permits and
 queue as the scan and Torznab and SHALL hold the permit until all of their
 index work and record reads end, even if the client disconnects; every
 pack read for page records SHALL count against that request's chunk budget.
@@ -262,6 +276,20 @@ read or decode a record SHALL be a 500 JSON error, not a dropped match.
 - GIVEN a ready ranked index, a chunk budget of 1 and page records spread over cold chunks
 - WHEN a client searches
 - THEN the answer is 200 with no records and `truncated` is `budget`
+
+#### Scenario: browse a hall
+- GIVEN records in multiple halls and catalogue segments
+- WHEN GET /v1/search?type=texts is requested without q
+- THEN only texts are returned in edition feed order with pagination
+
+#### Scenario: empty unfiltered search
+- WHEN GET /v1/search is requested with no q and no type filter
+- THEN records is empty and total is zero
+
+#### Scenario: analyzer-dropped token remains a title query
+- GIVEN a q containing a non-identifier token of at least 40 bytes retained by index_format::tokenize but dropped by ranked analysis
+- WHEN requested with or without a mediatype filter
+- THEN a published reader returns an empty ranked title result and never browses a hall; without a reader the existing title scan runs
 
 ### Requirement: Catalog summary as JSON
 The server SHALL answer `GET /v1/catalog` with the served manifest as JSON:
