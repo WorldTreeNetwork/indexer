@@ -1,0 +1,166 @@
+{
+  "schema_version": 1,
+  "judge": "Original builder-authored regression judgments (8a03b67), binary-to-graded conversion",
+  "provenance": "Development only; all original relevant labels mapped to grade 2. No independently inferred grades. Original queries.json remains authoritative for required cutoffs.",
+  "queries": [
+    {
+      "query_id": "d001",
+      "text": "motivation",
+      "intent": "subject",
+      "grades": [
+        {
+          "candidate_id": "lib01",
+          "grade": 2
+        },
+        {
+          "candidate_id": "lib02",
+          "grade": 2
+        }
+      ]
+    },
+    {
+      "query_id": "d002",
+      "text": "organizational motivation",
+      "intent": "subject",
+      "grades": [
+        {
+          "candidate_id": "lib01",
+          "grade": 2
+        }
+      ]
+    },
+    {
+      "query_id": "d003",
+      "text": "ford motor co.",
+      "intent": "creator",
+      "grades": [
+        {
+          "candidate_id": "lib03",
+          "grade": 2
+        }
+      ]
+    },
+    {
+      "query_id": "d004",
+      "text": "motifs art deco",
+      "intent": "subject",
+      "grades": [
+        {
+          "candidate_id": "lib05",
+          "grade": 2
+        }
+      ]
+    },
+    {
+      "query_id": "d005",
+      "text": "motifs art nouveau",
+      "intent": "subject",
+      "grades": [
+        {
+          "candidate_id": "lib06",
+          "grade": 2
+        }
+      ]
+    },
+    {
+      "query_id": "d006",
+      "text": "medical encyclopedia",
+      "intent": "title",
+      "grades": [
+        {
+          "candidate_id": "lib07",
+          "grade": 2
+        }
+      ]
+    },
+    {
+      "query_id": "d007",
+      "text": "beer mathematics",
+      "intent": "creator",
+      "grades": [
+        {
+          "candidate_id": "lib08",
+          "grade": 2
+        }
+      ]
+    },
+    {
+      "query_id": "d008",
+      "text": "Douglas Adams",
+      "intent": "creator",
+      "grades": [
+        {
+          "candidate_id": "lib10",
+          "grade": 2
+        },
+        {
+          "candidate_id": "lib12",
+          "grade": 2
+        }
+      ]
+    },
+    {
+      "query_id": "d009",
+      "text": "hitchhiker guide",
+      "intent": "title",
+      "grades": [
+        {
+          "candidate_id": "lib10",
+          "grade": 2
+        },
+        {
+          "candidate_id": "lib12",
+          "grade": 2
+        }
+      ]
+    },
+    {
+      "query_id": "d010",
+      "text": "Adams hitchhiker",
+      "intent": "creator",
+      "grades": [
+        {
+          "candidate_id": "lib10",
+          "grade": 2
+        },
+        {
+          "candidate_id": "lib12",
+          "grade": 2
+        }
+      ]
+    },
+    {
+      "query_id": "d011",
+      "text": "hitchhiker 1979",
+      "intent": "edition",
+      "grades": [
+        {
+          "candidate_id": "lib10",
+          "grade": 2
+        }
+      ]
+    },
+    {
+      "query_id": "d012",
+      "text": "owls at dusk",
+      "intent": "description",
+      "grades": [
+        {
+          "candidate_id": "lib13",
+          "grade": 2
+        }
+      ]
+    },
+    {
+      "query_id": "d013",
+      "text": "lib03",
+      "intent": "exact-id",
+      "grades": [
+        {
+          "candidate_id": "lib03",
+          "grade": 2
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "queries": 32,
+  "candidates": 40,
+  "sha256": {
+    "holdout-queries.json": "e545b2921c9fce18736acd94ca17560e006330addb5414ff723442d8b13bd60f",
+    "holdout-candidates.json": "d28b8252c21490f414045256257fb31fcc591d42c4b77d8ff0993d096de33df6"
+  }
+}

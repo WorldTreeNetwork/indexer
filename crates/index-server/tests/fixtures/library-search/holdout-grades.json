@@ -1,0 +1,500 @@
+{
+  "schema_version": 1,
+  "judge": "OpenAI gpt-6.3-astra (Codex)",
+  "provenance": "Blind model judgments over synthetic inputs; no retrieval inspected",
+  "queries": [
+    {
+      "query_id": "q001",
+      "intent": "creator",
+      "note": "Any work credited to Mira Stone qualifies.",
+      "grades": [
+        {
+          "candidate_id": "c53959",
+          "grade": 3,
+          "reason": "Mira Stone wrote the 1982 Lantern Keeper."
+        },
+        {
+          "candidate_id": "c88979",
+          "grade": 3,
+          "reason": "The revised edition credits Mira Stone."
+        },
+        {
+          "candidate_id": "c40645",
+          "grade": 3,
+          "reason": "Le Gardien du phare credits Mira Stone."
+        }
+      ]
+    },
+    {
+      "query_id": "q002",
+      "intent": "edition",
+      "note": "The year selects a particular publication. The French translation is a likely related work based on creator and lighthouse subject.",
+      "grades": [
+        {
+          "candidate_id": "c53959",
+          "grade": 3,
+          "reason": "The Lantern Keeper has the requested 1982 date."
+        },
+        {
+          "candidate_id": "c88979",
+          "grade": 2,
+          "reason": "Same title and creator, but the revised edition dates to 2004."
+        },
+        {
+          "candidate_id": "c40645",
+          "grade": 1,
+          "reason": "Stone’s translated lighthouse novel may be the same work, but dates to 1993 and has a different title."
+        }
+      ]
+    },
+    {
+      "query_id": "q003",
+      "intent": "edition",
+      "note": "I interpret revised as an explicit edition requirement.",
+      "grades": [
+        {
+          "candidate_id": "c88979",
+          "grade": 3,
+          "reason": "The Lantern Keeper explicitly identifies a revised edition with an extra map."
+        },
+        {
+          "candidate_id": "c53959",
+          "grade": 2,
+          "reason": "The 1982 title and creator match, with no revision indicated."
+        },
+        {
+          "candidate_id": "c40645",
+          "grade": 1,
+          "reason": "Stone’s French lighthouse novel is a plausible translation of the work with no evidence of revision."
+        }
+      ]
+    },
+    {
+      "query_id": "q004",
+      "intent": "language",
+      "note": "The French title means the lighthouse keeper. Creator, translated title and subject strongly suggest the intended novel, though the source title is unstated.",
+      "grades": [
+        {
+          "candidate_id": "c40645",
+          "grade": 3,
+          "reason": "Stone’s Le Gardien du phare is catalogued in French and described as a French translation of a lighthouse novel."
+        },
+        {
+          "candidate_id": "c53959",
+          "grade": 1,
+          "reason": "Exact title and lighthouse story, but the 1982 text is English."
+        },
+        {
+          "candidate_id": "c88979",
+          "grade": 1,
+          "reason": "The revised text has the exact title but is in English."
+        }
+      ]
+    },
+    {
+      "query_id": "q005",
+      "intent": "creator",
+      "note": "River could identify either title. No discipline or genre is specified.",
+      "grades": [
+        {
+          "candidate_id": "c29763",
+          "grade": 3,
+          "reason": "Alex Kim’s River Geometry covers river channels."
+        },
+        {
+          "candidate_id": "c50313",
+          "grade": 3,
+          "reason": "Alex Kim’s River Songs collects songs beside rivers."
+        }
+      ]
+    },
+    {
+      "query_id": "q006",
+      "intent": "creator",
+      "note": "Sam may abbreviate Samuel, but the records do not establish that they are the same person.",
+      "grades": [
+        {
+          "candidate_id": "c65221",
+          "grade": 3,
+          "reason": "Sam Lee’s The Quiet Orchard follows a family tending apple trees."
+        },
+        {
+          "candidate_id": "c21001",
+          "grade": 3,
+          "reason": "Sam Lee is credited on this translated novel about a family apple orchard."
+        },
+        {
+          "candidate_id": "c10939",
+          "grade": 1,
+          "reason": "The orchard title fits and Samuel Lee is a possible name variant, but the creator match is uncertain."
+        }
+      ]
+    },
+    {
+      "query_id": "q007",
+      "intent": "title",
+      "note": "The family story and matching translated synopsis support reading the English work as the novel. The namesake photograph collection conflicts with the requested genre.",
+      "grades": [
+        {
+          "candidate_id": "c65221",
+          "grade": 3,
+          "reason": "The Quiet Orchard has the exact title and a narrative about a family facing drought."
+        },
+        {
+          "candidate_id": "c21001",
+          "grade": 2,
+          "reason": "Sam Lee’s Spanish orchard novel shares the family apple orchard premise and appears to be a translation."
+        }
+      ]
+    },
+    {
+      "query_id": "q008",
+      "intent": "language",
+      "note": "I take orchard as a title or subject clue for a translated work.",
+      "grades": [
+        {
+          "candidate_id": "c21001",
+          "grade": 3,
+          "reason": "The Spanish record explicitly describes a Spanish translation of an apple orchard novel."
+        },
+        {
+          "candidate_id": "c65221",
+          "grade": 1,
+          "reason": "Sam Lee’s English family orchard story is a likely source work but fails the Spanish requirement."
+        }
+      ]
+    },
+    {
+      "query_id": "q009",
+      "intent": "description",
+      "note": "The query describes a scene or sound without specifying a medium.",
+      "grades": [
+        {
+          "candidate_id": "c74260",
+          "grade": 3,
+          "reason": "The description explicitly places calling owls at dusk across a marsh."
+        },
+        {
+          "candidate_id": "c42407",
+          "grade": 2,
+          "reason": "The nocturnal bird audio guide includes owls, though calls at dusk are unconfirmed."
+        }
+      ]
+    },
+    {
+      "query_id": "q010",
+      "intent": "format",
+      "note": "For Night Signals the recording description and text classification leave playable audio uncertain.",
+      "grades": [
+        {
+          "candidate_id": "c42407",
+          "grade": 3,
+          "reason": "An audio field guide explicitly covering nocturnal birds including owls."
+        },
+        {
+          "candidate_id": "c74260",
+          "grade": 1,
+          "reason": "Owl recordings at dusk are pertinent, but the item is listed as text and no guide is described."
+        }
+      ]
+    },
+    {
+      "query_id": "q011",
+      "intent": "subject",
+      "note": "No language is explicitly requested.",
+      "grades": [
+        {
+          "candidate_id": "c79440",
+          "grade": 3,
+          "reason": "The bicycle repair manual includes brake adjustment."
+        },
+        {
+          "candidate_id": "c55443",
+          "grade": 3,
+          "reason": "Réparer son vélo is a repair manual covering bicycle brakes."
+        }
+      ]
+    },
+    {
+      "query_id": "q012",
+      "intent": "creator",
+      "note": "The diary requirement distinguishes the travel account from repair instructions.",
+      "grades": [
+        {
+          "candidate_id": "c97220",
+          "grade": 3,
+          "reason": "Jo Wells describes a cycling trip across mountain passes in a travel diary."
+        }
+      ]
+    },
+    {
+      "query_id": "q013",
+      "intent": "title",
+      "note": "The French phrase closely matches a title and also means repairing a bicycle. French is a likely preference, though no language is expressly named.",
+      "grades": [
+        {
+          "candidate_id": "c55443",
+          "grade": 3,
+          "reason": "Réparer son vélo closely matches the phrase and covers bicycle repairs in French."
+        },
+        {
+          "candidate_id": "c79440",
+          "grade": 2,
+          "reason": "Practical Bicycle Repair covers the requested activity in English, including brakes, tires and chains."
+        }
+      ]
+    },
+    {
+      "query_id": "q014",
+      "intent": "subject",
+      "note": "Rice flour and gluten-free recipes are both central.",
+      "grades": [
+        {
+          "candidate_id": "c77054",
+          "grade": 3,
+          "reason": "The description specifies gluten-free bread recipes using rice and millet flour."
+        }
+      ]
+    },
+    {
+      "query_id": "q015",
+      "intent": "creator",
+      "note": "I read farming as agricultural production.",
+      "grades": [
+        {
+          "candidate_id": "c45456",
+          "grade": 3,
+          "reason": "Priya Shah’s The Wheat Harvest covers the history of cereal farming."
+        }
+      ]
+    },
+    {
+      "query_id": "q016",
+      "intent": "description",
+      "note": "Both kinds of illustration are requested.",
+      "grades": [
+        {
+          "candidate_id": "c85471",
+          "grade": 3,
+          "reason": "The atlas contains both maps and photographs of closed railway stations."
+        }
+      ]
+    },
+    {
+      "query_id": "q017",
+      "intent": "description",
+      "note": "The year constrains the requested timetable.",
+      "grades": [
+        {
+          "candidate_id": "c50509",
+          "grade": 3,
+          "reason": "Railway Timetables is dated 1976 and lists passenger train departures."
+        }
+      ]
+    },
+    {
+      "query_id": "q018",
+      "intent": "format",
+      "note": "The text offers the same novel but cannot satisfy the spoken format.",
+      "grades": [
+        {
+          "candidate_id": "c20683",
+          "grade": 3,
+          "reason": "Desert Rain is an unabridged spoken recording classified as audio."
+        },
+        {
+          "candidate_id": "c29587",
+          "grade": 1,
+          "reason": "Robin Bell’s same-title 1990 novel is listed as text."
+        }
+      ]
+    },
+    {
+      "query_id": "q019",
+      "intent": "description",
+      "note": "I read botanist and flowers as plot clues. Matching author, title, year and unabridged status support applying the synopsis to the recording.",
+      "grades": [
+        {
+          "candidate_id": "c29587",
+          "grade": 3,
+          "reason": "Robin Bell’s novel follows a botanist studying desert flowers."
+        },
+        {
+          "candidate_id": "c20683",
+          "grade": 3,
+          "reason": "The unabridged recording matches the author, title and year of Bell’s botanist novel."
+        }
+      ]
+    },
+    {
+      "query_id": "q020",
+      "intent": "subject",
+      "note": "I interpret rainfall as a weather topic. The novel’s title alone does not establish coverage.",
+      "grades": [
+        {
+          "candidate_id": "c17820",
+          "grade": 3,
+          "reason": "Desert Weather describes measurements of rainfall in arid regions."
+        }
+      ]
+    },
+    {
+      "query_id": "q021",
+      "intent": "subject",
+      "note": "Ownership and borrowing disambiguate the programming language.",
+      "grades": [
+        {
+          "candidate_id": "c75311",
+          "grade": 3,
+          "reason": "Introduction to Rust explicitly covers programming with ownership and borrowing."
+        }
+      ]
+    },
+    {
+      "query_id": "q022",
+      "intent": "creator",
+      "note": "Corrosion identifies the chemistry work.",
+      "grades": [
+        {
+          "candidate_id": "c50138",
+          "grade": 3,
+          "reason": "Jordan Fox’s Rust on Iron covers corrosion chemistry."
+        }
+      ]
+    },
+    {
+      "query_id": "q023",
+      "intent": "creator",
+      "note": "The broader container guide may help with balcony growing.",
+      "grades": [
+        {
+          "candidate_id": "c61906",
+          "grade": 3,
+          "reason": "Elena Cruz covers growing vegetables in containers on small balconies."
+        },
+        {
+          "candidate_id": "c75945",
+          "grade": 2,
+          "reason": "Cruz covers urban small-space container planting, without specifying balconies or vegetables."
+        }
+      ]
+    },
+    {
+      "query_id": "q024",
+      "intent": "subject",
+      "note": "Watering is the specific technique sought.",
+      "grades": [
+        {
+          "candidate_id": "c75945",
+          "grade": 3,
+          "reason": "Small Space Gardens explicitly covers container planting and watering."
+        },
+        {
+          "candidate_id": "c61906",
+          "grade": 1,
+          "reason": "The balcony book covers growing vegetables in containers but gives no indication of watering advice."
+        }
+      ]
+    },
+    {
+      "query_id": "q025",
+      "intent": "language",
+      "note": "German is treated as a language constraint on choral material.",
+      "grades": [
+        {
+          "candidate_id": "c99238",
+          "grade": 3,
+          "reason": "Ada Moss’s German-language collection contains German songs for choir."
+        }
+      ]
+    },
+    {
+      "query_id": "q026",
+      "intent": "subject",
+      "note": "Winter qualifies the astronomical subject.",
+      "grades": [
+        {
+          "candidate_id": "c24095",
+          "grade": 3,
+          "reason": "Winter Stars combines the seasonal title with an illustrated constellation guide."
+        }
+      ]
+    },
+    {
+      "query_id": "q027",
+      "intent": "title",
+      "note": "Child is a plot clue. The missing creator does not affect this request.",
+      "grades": [
+        {
+          "candidate_id": "c49228",
+          "grade": 3,
+          "reason": "The Paper Bridge describes a child building a bridge from folded paper."
+        }
+      ]
+    },
+    {
+      "query_id": "q028",
+      "intent": "exact-id",
+      "note": "Only the exact identifier qualifies.",
+      "grades": [
+        {
+          "candidate_id": "c95481",
+          "grade": 3,
+          "reason": "Ocean Currents has identifier c95481."
+        }
+      ]
+    },
+    {
+      "query_id": "q029",
+      "intent": "typo",
+      "note": "I read lantrn as lantern. No edition is specified.",
+      "grades": [
+        {
+          "candidate_id": "c53959",
+          "grade": 3,
+          "reason": "The corrected title matches the 1982 Lantern Keeper."
+        },
+        {
+          "candidate_id": "c88979",
+          "grade": 3,
+          "reason": "The revised edition also bears the corrected title The Lantern Keeper."
+        },
+        {
+          "candidate_id": "c40645",
+          "grade": 2,
+          "reason": "The matching Stone attribution and translated lighthouse keeper title suggest a French version of the intended work."
+        }
+      ]
+    },
+    {
+      "query_id": "q030",
+      "intent": "title",
+      "note": "The exact title suffices despite the absent description.",
+      "grades": [
+        {
+          "candidate_id": "c95481",
+          "grade": 3,
+          "reason": "Ocean Currents matches the full query."
+        }
+      ]
+    },
+    {
+      "query_id": "q031",
+      "intent": "no-match",
+      "note": "No candidate connects cooking with Victorian submarines. Bread recipes alone give no evidence of that setting.",
+      "grades": []
+    },
+    {
+      "query_id": "q032",
+      "intent": "subject",
+      "note": "I read Japanese as the language being taught. The textbook itself is catalogued in English.",
+      "grades": [
+        {
+          "candidate_id": "c68908",
+          "grade": 3,
+          "reason": "Learning Japanese is explicitly a beginning Japanese language textbook."
+        }
+      ]
+    }
+  ]
+}

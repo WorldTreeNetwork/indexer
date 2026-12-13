@@ -1,0 +1,63 @@
+development d001 intent=subject ranks=[("lib01", 2, Some(1)), ("lib02", 2, Some(2))] rr10=Some(1.0) ndcg10=Some(1.0) recall10=Some(1.0) zero=false
+development d002 intent=subject ranks=[("lib01", 2, None)] rr10=Some(0.0) ndcg10=Some(-0.0) recall10=Some(0.0) zero=true
+development d003 intent=creator ranks=[("lib03", 2, None)] rr10=Some(0.0) ndcg10=Some(-0.0) recall10=Some(0.0) zero=true
+development d004 intent=subject ranks=[("lib05", 2, None)] rr10=Some(0.0) ndcg10=Some(-0.0) recall10=Some(0.0) zero=true
+development d005 intent=subject ranks=[("lib06", 2, None)] rr10=Some(0.0) ndcg10=Some(-0.0) recall10=Some(0.0) zero=true
+development d006 intent=title ranks=[("lib07", 2, Some(1))] rr10=Some(1.0) ndcg10=Some(1.0) recall10=Some(1.0) zero=false
+development d007 intent=creator ranks=[("lib08", 2, None)] rr10=Some(0.0) ndcg10=Some(0.0) recall10=Some(0.0) zero=false
+development d008 intent=creator ranks=[("lib10", 2, None), ("lib12", 2, None)] rr10=Some(0.0) ndcg10=Some(0.0) recall10=Some(0.0) zero=false
+development d009 intent=title ranks=[("lib10", 2, Some(1)), ("lib12", 2, Some(2))] rr10=Some(1.0) ndcg10=Some(1.0) recall10=Some(1.0) zero=false
+development d010 intent=creator ranks=[("lib10", 2, None), ("lib12", 2, None)] rr10=Some(0.0) ndcg10=Some(-0.0) recall10=Some(0.0) zero=true
+development d011 intent=edition ranks=[("lib10", 2, None)] rr10=Some(0.0) ndcg10=Some(-0.0) recall10=Some(0.0) zero=true
+development d012 intent=description ranks=[("lib13", 2, None)] rr10=Some(0.0) ndcg10=Some(-0.0) recall10=Some(0.0) zero=true
+development d013 intent=exact-id ranks=[("lib03", 2, Some(1))] rr10=Some(1.0) ndcg10=Some(1.0) recall10=Some(1.0) zero=false
+development ALL n=13 binary_n=13 graded_n=13 MRR@10=0.307692 nDCG@10=0.307692 recall@10=0.307692 zero_rate=0.538462 no_match_abstain=0/0
+development creator n=4 binary_n=4 graded_n=4 MRR@10=0.000000 nDCG@10=0.000000 recall@10=0.000000 zero_rate=0.500000 no_match_abstain=0/0
+development description n=1 binary_n=1 graded_n=1 MRR@10=0.000000 nDCG@10=0.000000 recall@10=0.000000 zero_rate=1.000000 no_match_abstain=0/0
+development edition n=1 binary_n=1 graded_n=1 MRR@10=0.000000 nDCG@10=0.000000 recall@10=0.000000 zero_rate=1.000000 no_match_abstain=0/0
+development exact-id n=1 binary_n=1 graded_n=1 MRR@10=1.000000 nDCG@10=1.000000 recall@10=1.000000 zero_rate=0.000000 no_match_abstain=0/0
+development subject n=4 binary_n=4 graded_n=4 MRR@10=0.250000 nDCG@10=0.250000 recall@10=0.250000 zero_rate=0.750000 no_match_abstain=0/0
+development title n=2 binary_n=2 graded_n=2 MRR@10=1.000000 nDCG@10=1.000000 recall@10=1.000000 zero_rate=0.000000 no_match_abstain=0/0
+holdout q001 intent=creator ranks=[("c53959", 3, None), ("c88979", 3, None), ("c40645", 3, None)] rr10=Some(0.0) ndcg10=Some(-0.0) recall10=Some(0.0) zero=true
+holdout q002 intent=edition ranks=[("c53959", 3, None), ("c88979", 2, None), ("c40645", 1, None)] rr10=Some(0.0) ndcg10=Some(-0.0) recall10=Some(0.0) zero=true
+holdout q003 intent=edition ranks=[("c88979", 3, None), ("c53959", 2, None), ("c40645", 1, None)] rr10=Some(0.0) ndcg10=Some(-0.0) recall10=Some(0.0) zero=true
+holdout q004 intent=language ranks=[("c40645", 3, None), ("c53959", 1, None), ("c88979", 1, None)] rr10=Some(0.0) ndcg10=Some(-0.0) recall10=Some(0.0) zero=true
+holdout q005 intent=creator ranks=[("c29763", 3, None), ("c50313", 3, None)] rr10=Some(0.0) ndcg10=Some(-0.0) recall10=Some(0.0) zero=true
+holdout q006 intent=creator ranks=[("c65221", 3, None), ("c21001", 3, None), ("c10939", 1, None)] rr10=Some(0.0) ndcg10=Some(-0.0) recall10=Some(0.0) zero=true
+holdout q007 intent=title ranks=[("c65221", 3, None), ("c21001", 2, None)] rr10=Some(0.0) ndcg10=Some(-0.0) recall10=Some(0.0) zero=true
+holdout q008 intent=language ranks=[("c21001", 3, None), ("c65221", 1, None)] rr10=Some(0.0) ndcg10=Some(-0.0) recall10=Some(0.0) zero=true
+holdout q009 intent=description ranks=[("c74260", 3, None), ("c42407", 2, None)] rr10=Some(0.0) ndcg10=Some(-0.0) recall10=Some(0.0) zero=true
+holdout q010 intent=format ranks=[("c42407", 3, None), ("c74260", 1, None)] rr10=Some(0.0) ndcg10=Some(-0.0) recall10=Some(0.0) zero=true
+holdout q011 intent=subject ranks=[("c79440", 3, None), ("c55443", 3, None)] rr10=Some(0.0) ndcg10=Some(-0.0) recall10=Some(0.0) zero=true
+holdout q012 intent=creator ranks=[("c97220", 3, None)] rr10=Some(0.0) ndcg10=Some(-0.0) recall10=Some(0.0) zero=true
+holdout q013 intent=title ranks=[("c55443", 3, Some(1)), ("c79440", 2, None)] rr10=Some(1.0) ndcg10=Some(0.7871546029909718) recall10=Some(0.5) zero=false
+holdout q014 intent=subject ranks=[("c77054", 3, None)] rr10=Some(0.0) ndcg10=Some(-0.0) recall10=Some(0.0) zero=true
+holdout q015 intent=creator ranks=[("c45456", 3, None)] rr10=Some(0.0) ndcg10=Some(-0.0) recall10=Some(0.0) zero=true
+holdout q016 intent=description ranks=[("c85471", 3, None)] rr10=Some(0.0) ndcg10=Some(-0.0) recall10=Some(0.0) zero=true
+holdout q017 intent=description ranks=[("c50509", 3, None)] rr10=Some(0.0) ndcg10=Some(-0.0) recall10=Some(0.0) zero=true
+holdout q018 intent=format ranks=[("c20683", 3, None), ("c29587", 1, None)] rr10=Some(0.0) ndcg10=Some(-0.0) recall10=Some(0.0) zero=true
+holdout q019 intent=description ranks=[("c29587", 3, None), ("c20683", 3, None)] rr10=Some(0.0) ndcg10=Some(-0.0) recall10=Some(0.0) zero=true
+holdout q020 intent=subject ranks=[("c17820", 3, None)] rr10=Some(0.0) ndcg10=Some(-0.0) recall10=Some(0.0) zero=true
+holdout q021 intent=subject ranks=[("c75311", 3, None)] rr10=Some(0.0) ndcg10=Some(-0.0) recall10=Some(0.0) zero=true
+holdout q022 intent=creator ranks=[("c50138", 3, None)] rr10=Some(0.0) ndcg10=Some(-0.0) recall10=Some(0.0) zero=true
+holdout q023 intent=creator ranks=[("c61906", 3, None), ("c75945", 2, None)] rr10=Some(0.0) ndcg10=Some(-0.0) recall10=Some(0.0) zero=true
+holdout q024 intent=subject ranks=[("c75945", 3, None), ("c61906", 1, None)] rr10=Some(0.0) ndcg10=Some(-0.0) recall10=Some(0.0) zero=true
+holdout q025 intent=language ranks=[("c99238", 3, None)] rr10=Some(0.0) ndcg10=Some(-0.0) recall10=Some(0.0) zero=true
+holdout q026 intent=subject ranks=[("c24095", 3, None)] rr10=Some(0.0) ndcg10=Some(-0.0) recall10=Some(0.0) zero=true
+holdout q027 intent=title ranks=[("c49228", 3, None)] rr10=Some(0.0) ndcg10=Some(-0.0) recall10=Some(0.0) zero=true
+holdout q028 intent=exact-id ranks=[("c95481", 3, Some(1))] rr10=Some(1.0) ndcg10=Some(1.0) recall10=Some(1.0) zero=false
+holdout q029 intent=typo ranks=[("c53959", 3, None), ("c88979", 3, None), ("c40645", 2, None)] rr10=Some(0.0) ndcg10=Some(-0.0) recall10=Some(0.0) zero=true
+holdout q030 intent=title ranks=[("c95481", 3, Some(1))] rr10=Some(1.0) ndcg10=Some(1.0) recall10=Some(1.0) zero=false
+holdout q031 intent=no-match ranks=[] rr10=None ndcg10=None recall10=None zero=true
+holdout q032 intent=subject ranks=[("c68908", 3, None)] rr10=Some(0.0) ndcg10=Some(-0.0) recall10=Some(0.0) zero=true
+holdout ALL n=32 binary_n=31 graded_n=31 MRR@10=0.096774 nDCG@10=0.089908 recall@10=0.080645 zero_rate=0.906250 no_match_abstain=1/1
+holdout creator n=7 binary_n=7 graded_n=7 MRR@10=0.000000 nDCG@10=0.000000 recall@10=0.000000 zero_rate=1.000000 no_match_abstain=0/0
+holdout description n=4 binary_n=4 graded_n=4 MRR@10=0.000000 nDCG@10=0.000000 recall@10=0.000000 zero_rate=1.000000 no_match_abstain=0/0
+holdout edition n=2 binary_n=2 graded_n=2 MRR@10=0.000000 nDCG@10=0.000000 recall@10=0.000000 zero_rate=1.000000 no_match_abstain=0/0
+holdout exact-id n=1 binary_n=1 graded_n=1 MRR@10=1.000000 nDCG@10=1.000000 recall@10=1.000000 zero_rate=0.000000 no_match_abstain=0/0
+holdout format n=2 binary_n=2 graded_n=2 MRR@10=0.000000 nDCG@10=0.000000 recall@10=0.000000 zero_rate=1.000000 no_match_abstain=0/0
+holdout language n=3 binary_n=3 graded_n=3 MRR@10=0.000000 nDCG@10=0.000000 recall@10=0.000000 zero_rate=1.000000 no_match_abstain=0/0
+holdout no-match n=1 binary_n=0 graded_n=0 MRR@10=NA nDCG@10=NA recall@10=NA zero_rate=1.000000 no_match_abstain=1/1
+holdout subject n=7 binary_n=7 graded_n=7 MRR@10=0.000000 nDCG@10=0.000000 recall@10=0.000000 zero_rate=1.000000 no_match_abstain=0/0
+holdout title n=4 binary_n=4 graded_n=4 MRR@10=0.500000 nDCG@10=0.446789 recall@10=0.375000 zero_rate=0.500000 no_match_abstain=0/0
+holdout typo n=1 binary_n=1 graded_n=1 MRR@10=0.000000 nDCG@10=0.000000 recall@10=0.000000 zero_rate=1.000000 no_match_abstain=0/0

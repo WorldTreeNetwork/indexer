@@ -1,0 +1,362 @@
+[
+  {
+    "id": "c74260",
+    "title": "Night Signals",
+    "creator": "Omar Reed",
+    "year": null,
+    "language": null,
+    "description": "Recordings of owls calling across a marsh at dusk.",
+    "mediatype": "texts"
+  },
+  {
+    "id": "c37035",
+    "title": "Copper Wiring",
+    "creator": "Ben Wood",
+    "year": null,
+    "language": null,
+    "description": "Electrical wiring for household circuits.",
+    "mediatype": "texts"
+  },
+  {
+    "id": "c53959",
+    "title": "The Lantern Keeper",
+    "creator": "Mira Stone",
+    "year": 1982,
+    "language": "eng",
+    "description": "A lighthouse keeper records storms and missing ships.",
+    "mediatype": "texts"
+  },
+  {
+    "id": "c45456",
+    "title": "The Wheat Harvest",
+    "creator": "Priya Shah",
+    "year": null,
+    "language": null,
+    "description": "A history of cereal farming.",
+    "mediatype": "texts"
+  },
+  {
+    "id": "c94048",
+    "title": "Bridge Engineering",
+    "creator": "Tariq Malik",
+    "year": 2009,
+    "language": "eng",
+    "description": "Structural design of steel and concrete bridges.",
+    "mediatype": "texts"
+  },
+  {
+    "id": "c29763",
+    "title": "River Geometry",
+    "creator": "Alex Kim",
+    "year": 2011,
+    "language": "eng",
+    "description": "A mathematical introduction to river channel patterns.",
+    "mediatype": "texts"
+  },
+  {
+    "id": "c68908",
+    "title": "Learning Japanese",
+    "creator": "Yuki Sato",
+    "year": 2014,
+    "language": "eng",
+    "description": "A beginning Japanese language textbook.",
+    "mediatype": "texts"
+  },
+  {
+    "id": "c75945",
+    "title": "Small Space Gardens",
+    "creator": "Elena Cruz",
+    "year": null,
+    "language": null,
+    "description": "Container planting and watering for urban homes.",
+    "mediatype": "texts"
+  },
+  {
+    "id": "c85471",
+    "title": "Atlas of Forgotten Stations",
+    "creator": "Inez Park",
+    "year": 1976,
+    "language": "eng",
+    "description": "Maps and photographs of closed railway stations.",
+    "mediatype": "texts"
+  },
+  {
+    "id": "c17820",
+    "title": "Desert Weather",
+    "creator": "Casey North",
+    "year": 2008,
+    "language": null,
+    "description": "Measurements of rainfall in arid regions.",
+    "mediatype": "texts"
+  },
+  {
+    "id": "c29587",
+    "title": "Desert Rain",
+    "creator": "Robin Bell",
+    "year": 1990,
+    "language": "eng",
+    "description": "A novel about a botanist studying desert flowers.",
+    "mediatype": "texts"
+  },
+  {
+    "id": "c40645",
+    "title": "Le Gardien du phare",
+    "creator": "Mira Stone",
+    "year": 1993,
+    "language": "fra",
+    "description": "French translation of a coastal lighthouse novel.",
+    "mediatype": "texts"
+  },
+  {
+    "id": "c50509",
+    "title": "Railway Timetables",
+    "creator": "Inez Park",
+    "year": 1976,
+    "language": null,
+    "description": "Passenger train departure tables.",
+    "mediatype": "texts"
+  },
+  {
+    "id": "c88979",
+    "title": "The Lantern Keeper",
+    "creator": "Mira Stone",
+    "year": 2004,
+    "language": "eng",
+    "description": "Revised edition with an additional coastal map.",
+    "mediatype": "texts"
+  },
+  {
+    "id": "c77054",
+    "title": "Bread Without Wheat",
+    "creator": "Priya Shah",
+    "year": 2018,
+    "language": "eng",
+    "description": "Gluten free bread recipes using rice and millet flour.",
+    "mediatype": "texts"
+  },
+  {
+    "id": "c21001",
+    "title": "Huertos en silencio",
+    "creator": "Sam Lee",
+    "year": 1970,
+    "language": "spa",
+    "description": "Spanish translation of a novel about a family apple orchard.",
+    "mediatype": "texts"
+  },
+  {
+    "id": "c14101",
+    "title": "A History of Chess",
+    "creator": "Victor Chen",
+    "year": 1932,
+    "language": "eng",
+    "description": "Origins and development of chess.",
+    "mediatype": "texts"
+  },
+  {
+    "id": "c99238",
+    "title": "Songs of Winter",
+    "creator": "Ada Moss",
+    "year": 1955,
+    "language": "deu",
+    "description": "A collection of German songs for choir.",
+    "mediatype": "texts"
+  },
+  {
+    "id": "c50313",
+    "title": "River Songs",
+    "creator": "Alex Kim",
+    "year": null,
+    "language": null,
+    "description": "Traditional songs collected beside rivers.",
+    "mediatype": "texts"
+  },
+  {
+    "id": "c65221",
+    "title": "The Quiet Orchard",
+    "creator": "Sam Lee",
+    "year": 1964,
+    "language": "eng",
+    "description": "A family tends apple trees through a drought.",
+    "mediatype": "texts"
+  },
+  {
+    "id": "c75311",
+    "title": "Introduction to Rust",
+    "creator": "Jordan Fox",
+    "year": 2022,
+    "language": "eng",
+    "description": "Programming with ownership and borrowing.",
+    "mediatype": "texts"
+  },
+  {
+    "id": "c79021",
+    "title": "The Orchard Ledger",
+    "creator": "Nell Gray",
+    "year": null,
+    "language": null,
+    "description": "Accounts and sales records from a fruit farm.",
+    "mediatype": "texts"
+  },
+  {
+    "id": "c67227",
+    "title": "Everyday Bread",
+    "creator": "Marco Silva",
+    "year": 2018,
+    "language": "por",
+    "description": "Recipes for wheat loaves and rolls.",
+    "mediatype": "texts"
+  },
+  {
+    "id": "c79440",
+    "title": "Practical Bicycle Repair",
+    "creator": "Jo Wells",
+    "year": 1988,
+    "language": "eng",
+    "description": "Adjust brakes, patch tires and repair bicycle chains.",
+    "mediatype": "texts"
+  },
+  {
+    "id": "c24095",
+    "title": "Winter Stars",
+    "creator": "Ada Moss",
+    "year": null,
+    "language": null,
+    "description": "An illustrated guide to constellations.",
+    "mediatype": "texts"
+  },
+  {
+    "id": "c81382",
+    "title": "The Ceramic Bowl",
+    "creator": "Ruth Green",
+    "year": null,
+    "language": null,
+    "description": "Hand building pottery using local clay.",
+    "mediatype": "texts"
+  },
+  {
+    "id": "c97220",
+    "title": "Bicycle Journeys",
+    "creator": "Jo Wells",
+    "year": 1992,
+    "language": null,
+    "description": "Travel diary of cycling across mountain passes.",
+    "mediatype": "texts"
+  },
+  {
+    "id": "c23280",
+    "title": "Geometry for Beginners",
+    "creator": "Sam Lee",
+    "year": 2011,
+    "language": "eng",
+    "description": "Introductory shapes and proofs.",
+    "mediatype": "texts"
+  },
+  {
+    "id": "c76252",
+    "title": "Lantern Maintenance",
+    "creator": "Peter Vale",
+    "year": 1982,
+    "language": null,
+    "description": "Repairing oil lamps and replacing glass.",
+    "mediatype": "texts"
+  },
+  {
+    "id": "c68935",
+    "title": "Evening on the Marsh",
+    "creator": "Nadia Flores",
+    "year": 2001,
+    "language": null,
+    "description": "Poems about wetlands and evening light.",
+    "mediatype": "texts"
+  },
+  {
+    "id": "c44590",
+    "title": "Mountain Rescue",
+    "creator": "Evan Hill",
+    "year": 1987,
+    "language": null,
+    "description": "Emergency rescue techniques for climbers.",
+    "mediatype": "texts"
+  },
+  {
+    "id": "c50138",
+    "title": "Rust on Iron",
+    "creator": "Jordan Fox",
+    "year": 1980,
+    "language": null,
+    "description": "Corrosion chemistry and protective coatings.",
+    "mediatype": "texts"
+  },
+  {
+    "id": "c42407",
+    "title": "Birds After Sunset",
+    "creator": "Nadia Flores",
+    "year": 2001,
+    "language": "eng",
+    "description": "An audio field guide to nocturnal birds, including owls.",
+    "mediatype": "audio"
+  },
+  {
+    "id": "c55443",
+    "title": "Réparer son vélo",
+    "creator": "Luc Moreau",
+    "year": 1999,
+    "language": "fra",
+    "description": "A manual for bicycle brakes and punctures.",
+    "mediatype": "texts"
+  },
+  {
+    "id": "c95481",
+    "title": "Ocean Currents",
+    "creator": "Dana West",
+    "year": null,
+    "language": null,
+    "description": null,
+    "mediatype": "texts"
+  },
+  {
+    "id": "c49228",
+    "title": "The Paper Bridge",
+    "creator": null,
+    "year": null,
+    "language": null,
+    "description": "A child builds a bridge from folded paper.",
+    "mediatype": "texts"
+  },
+  {
+    "id": "c43404",
+    "title": "The City at Noon",
+    "creator": null,
+    "year": null,
+    "language": null,
+    "description": null,
+    "mediatype": "texts"
+  },
+  {
+    "id": "c10939",
+    "title": "The Quiet Orchard",
+    "creator": "Samuel Lee",
+    "year": 1998,
+    "language": null,
+    "description": "Photographs of abandoned fruit farms.",
+    "mediatype": "texts"
+  },
+  {
+    "id": "c61906",
+    "title": "Gardening on Balconies",
+    "creator": "Elena Cruz",
+    "year": 2016,
+    "language": "spa",
+    "description": "Growing vegetables in containers on small balconies.",
+    "mediatype": "texts"
+  },
+  {
+    "id": "c20683",
+    "title": "Desert Rain",
+    "creator": "Robin Bell",
+    "year": 1990,
+    "language": "eng",
+    "description": "Unabridged spoken recording of the novel.",
+    "mediatype": "audio"
+  }
+]
