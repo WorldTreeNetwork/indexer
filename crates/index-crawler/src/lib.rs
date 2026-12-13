@@ -12,6 +12,7 @@
 //! percent guard does not cover.
 
 mod clock;
+pub mod library;
 pub mod options;
 mod publish;
 mod records;

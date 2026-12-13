@@ -1,0 +1,37 @@
+{
+  "node_id": "indexer-2h4.4",
+  "campaign_id": "indexer-2h4",
+  "change_id": "add-library-metadata",
+  "capability": "ingest-crawler",
+  "role": "worker",
+  "rigor": "architecture",
+  "constraints": {
+    "permission": "write",
+    "paths": [
+      "crates/library-format/",
+      "crates/index-crawler/src/library.rs",
+      "crates/index-crawler/src/main.rs",
+      "crates/index-crawler/src/lib.rs",
+      "crates/index-crawler/Cargo.toml",
+      "crates/index-crawler/tests/library.rs",
+      "Cargo.lock",
+      "ARCHITECTURE.md",
+      "openspec/changes/add-library-metadata/",
+      "groups/indexer-2h4.4/"
+    ],
+    "do_not": [
+      "push",
+      "fold",
+      "production"
+    ]
+  },
+  "acceptance": {
+    "command": "cargo test -p library-format && cargo test -p index-crawler"
+  },
+  "anchors": [
+    "openspec/changes/add-library-metadata/proposal.md",
+    "openspec/changes/add-library-metadata/design.md",
+    "openspec/changes/add-library-metadata/steer.md",
+    "openspec/changes/add-library-metadata/reviews/2026-12-13-round2-advise.md"
+  ]
+}

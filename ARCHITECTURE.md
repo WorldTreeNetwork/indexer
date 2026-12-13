@@ -512,3 +512,51 @@ by category family so `total` stays exact; Torznab collects no counts;
 `offset + limit` past the ranked depth answers zero items with the exact
 total and `X-Torznab-Truncated: depth`. The scan path, its window and the
 Torznab search bound above are unchanged when no reader is published.
+
+## ADR-005: independent unsigned library metadata
+
+Campaign indexer-2h4, Decisions 3 and 4; implementation change
+`add-library-metadata`. Initial design by Fable 5.2, revised by Codex,
+accepted by independent fable-arch-review round 2.
+
+Optional metadata is acquired by `index-crawler library --library DIR`, a
+separate full sweep with no signing-key, data or canonical state arguments.
+It never changes canonical scrape fields or publication. The operator must
+choose a separate library directory; there is no production scheduling or
+placement decision here. Per-process pacing is not aggregate rate isolation.
+
+`library-format` is a network-free codec and reader shared by future crawler
+and server consumers: the crawler already depends on index-server, so putting
+the reader there would create a dependency cycle. It does not alter the signed
+format, peer protocol or WASM. Version 1 is magic-tagged, sorted JSON lines;
+the atomic head records byte length, count, SHA-256 and source configuration.
+Readers verify the entire immutable file before yielding rows and expose the
+normalization version. Verification cost and host fit remain release questions
+in indexer-2h4.11, not claims established by the bounded trials.
+
+Accepted pages and their checksum chain are durable before checkpoint advance.
+Sealing writes and verifies one immutable snapshot before the head is replaced
+and its parent synced. One nonblocking writer lock serializes acquisition.
+Old snapshots are retained; there are no delta or GC commands. Unreferenced
+snapshots may be removed manually after readers stop using them. Corrupt state
+fails closed; restore a verified copy or move the directory aside and acquire
+into a clean directory. There is no command to abandon an in-flight sweep.
+
+Rows store bounded source creator/subject/date/language and oai_updatedate
+values. Year and language codes are derived at read so alias corrections need
+only a local rebuild. Description is reduced at acquisition: bound source
+bytes before HTML parsing, omit scripts/styles, decode entities, collapse
+whitespace, then cap at 4096 UTF-8 bytes. Arrays of descriptions are malformed,
+not present. Requested/present/malformed/clipped remain separate states.
+Identifiers over the codec's 4096-byte constant are skipped and counted.
+
+Each completed full sweep wins whole, regardless of source timestamps, clearing
+missing fields and removed identifiers. No prior row survives a wrong future
+timestamp. Identifier and btih must both match a signed record before enrichment
+is applied; an orphan cannot create membership or a download target. Tokens and
+page validation reject detectable stale/reused pages; an undetectably stale
+Archive response cannot be certified fresh. No metadata-only watermark is
+relied on. A shrink refusal preserves fetch state for --allow-shrink without
+refetching. Query/projection changes require --replace after a finished sweep,
+create a new lineage, and keep generation increasing. Short and prose are both
+supported; neither proves language/year population coverage or production fit.

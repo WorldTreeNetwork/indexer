@@ -11,14 +11,18 @@ use clap::{Args, Parser, Subcommand};
 use index_format::SigningKey;
 
 use index_crawler::options::{
-    Mode, Options, DEFAULT_MAX_ENTRIES, DEFAULT_MIN_INTERVAL_MS, DEFAULT_MIN_PERCENT, DEFAULT_OVERLAP_SECS,
-    DEFAULT_PAGE_SIZE, DEFAULT_QUERY, DEFAULT_ROLLUP_AFTER, DEFAULT_SCRAPE_URL, DEFAULT_SORT_BUDGET,
-    DEFAULT_USER_AGENT,
+    Mode, Options, DEFAULT_MAX_ENTRIES, DEFAULT_MIN_INTERVAL_MS, DEFAULT_MIN_PERCENT,
+    DEFAULT_OVERLAP_SECS, DEFAULT_PAGE_SIZE, DEFAULT_QUERY, DEFAULT_ROLLUP_AFTER,
+    DEFAULT_SCRAPE_URL, DEFAULT_SORT_BUDGET, DEFAULT_USER_AGENT,
 };
 use index_crawler::{public_hex, run, Hooks, ReqwestTransport, SystemClock};
 
 #[derive(Parser)]
-#[command(name = "index-crawler", version, about = "Crawl the Internet Archive scrape API into an index-server data directory")]
+#[command(
+    name = "index-crawler",
+    version,
+    about = "Crawl the Internet Archive scrape API into an index-server data directory"
+)]
 struct Cli {
     #[command(subcommand)]
     cmd: Cmd,
@@ -26,6 +30,8 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Cmd {
+    /// Acquire a separate unsigned full metadata snapshot.
+    Library(LibraryArgs),
     /// Scrape a query and publish a new base.
     Full(RunArgs),
     /// Scrape items changed since the watermark and publish upserts.
@@ -38,6 +44,32 @@ enum Cmd {
         #[arg(long)]
         signing_key: Option<PathBuf>,
     },
+}
+
+#[derive(Args)]
+struct LibraryArgs {
+    #[arg(long)]
+    library: PathBuf,
+    #[arg(long, default_value = DEFAULT_QUERY)]
+    query: String,
+    #[arg(long, default_value = DEFAULT_SCRAPE_URL)]
+    scrape_url: String,
+    #[arg(long)]
+    prose: bool,
+    #[arg(long, default_value_t = DEFAULT_PAGE_SIZE)]
+    page_size: u32,
+    #[arg(long, default_value_t = 67108864)]
+    response_limit: u64,
+    #[arg(long, default_value_t = DEFAULT_MIN_INTERVAL_MS)]
+    min_interval_ms: u64,
+    #[arg(long, default_value = DEFAULT_USER_AGENT)]
+    user_agent: String,
+    #[arg(long)]
+    replace: bool,
+    #[arg(long)]
+    allow_shrink: bool,
+    #[arg(long, default_value_t = DEFAULT_MIN_PERCENT)]
+    min_percent: u32,
 }
 
 #[derive(Args)]
@@ -97,6 +129,34 @@ fn main() -> ExitCode {
 
 fn real_main() -> Result<ExitCode> {
     let cli = Cli::parse();
+    if let Cmd::Library(a) = &cli.cmd {
+        use index_crawler::library;
+        let opts = library::Options {
+            library: a.library.clone(),
+            query: a.query.clone(),
+            scrape_url: a.scrape_url.clone(),
+            prose: a.prose,
+            page_size: a.page_size,
+            response_limit: a.response_limit,
+            min_interval: Duration::from_millis(a.min_interval_ms),
+            user_agent: a.user_agent.clone(),
+            replace: a.replace,
+            allow_shrink: a.allow_shrink,
+            min_percent: a.min_percent,
+        };
+        let mut transport = library::Transport::new(opts.response_limit)?;
+        let head = library::run(
+            &opts,
+            &mut transport,
+            &mut SystemClock::new(),
+            &library::Hooks::default(),
+        )?;
+        println!(
+            "library generation {}: {} rows ({})",
+            head.generation, head.rows, head.sha256
+        );
+        return Ok(ExitCode::SUCCESS);
+    }
     if let Cmd::Pubkey { signing_key } = &cli.cmd {
         let key = load_key(signing_key.as_deref())?;
         println!("publisher-key {}", public_hex(&key));
@@ -106,6 +166,7 @@ fn real_main() -> Result<ExitCode> {
         Cmd::Full(args) => (Mode::Full, args),
         Cmd::Refresh(args) => (Mode::Refresh, args),
         Cmd::Rollup(args) => (Mode::Rollup, args),
+        Cmd::Library(_) => unreachable!("library returned above"),
         Cmd::Pubkey { .. } => unreachable!("pubkey returned above"),
     };
     let key = load_key(args.signing_key.as_deref())?;
@@ -135,13 +196,20 @@ fn real_main() -> Result<ExitCode> {
     if report.published {
         println!(
             "published {} records from {} pages (skipped {} without btih, {} bad, {} oversize)",
-            report.records, report.pages, report.skipped_no_btih, report.skipped_bad, report.skipped_oversize
+            report.records,
+            report.pages,
+            report.skipped_no_btih,
+            report.skipped_bad,
+            report.skipped_oversize
         );
         println!("publisher-key {}", public_hex(&key));
     } else if mode == Mode::Rollup {
         println!("rollup installed nothing");
     } else {
-        println!("installed nothing ({} pages, {} records)", report.pages, report.records);
+        println!(
+            "installed nothing ({} pages, {} records)",
+            report.pages, report.records
+        );
     }
     if report.rolled_up {
         println!("rolled up the delta suffix");
@@ -155,9 +223,14 @@ fn load_key(flag: Option<&std::path::Path>) -> Result<SigningKey> {
     let Some(path) = path else {
         bail!("pass --signing-key or set INDEX_SIGNING_KEY_FILE");
     };
-    let bytes = fs::read(&path).with_context(|| format!("reading signing key from {}", path.display()))?;
+    let bytes =
+        fs::read(&path).with_context(|| format!("reading signing key from {}", path.display()))?;
     if bytes.len() != 32 {
-        bail!("{} is {} bytes; expected 32 raw key bytes", path.display(), bytes.len());
+        bail!(
+            "{} is {} bytes; expected 32 raw key bytes",
+            path.display(),
+            bytes.len()
+        );
     }
     let mut raw = [0u8; 32];
     raw.copy_from_slice(&bytes);
