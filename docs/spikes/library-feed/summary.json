@@ -1,0 +1,506 @@
+[
+  {
+    "sample": "texts-short",
+    "request": {
+      "url": "https://archive.org/services/search/v1/scrape?q=mediatype%3Atexts+AND+btih%3A%2A&count=100&fields=identifier%2Ctitle%2Cmediatype%2Ccreator%2Csubject%2Cdate%2Clanguage%2Cc07caafe124a49482",
+      "at": "2026-12-13T06:02:27.306293+00:00",
+      "status": 200,
+      "headers": {
+        "Server": "nginx/1.26.3",
+        "Date": "Sun, 13 Dec 2026 06:02:28 GMT",
+        "Content-Type": "application/json; charset=UTF-8",
+        "Transfer-Encoding": "chunked",
+        "Connection": "close",
+        "Cache-Control": "no-cache",
+        "Access-Control-Allow-Origin": "*",
+        "Access-Control-Allow-Headers": "Accept-Encoding,Accept-Language,Authorization,Baggage,Cache-Control,Content-Length,Content-Range,DNT,Pragma,Range,Sentry-Trace,X-Requested-With",
+        "Strict-Transport-Security": "max-age=15724800",
+        "Onion-Location": "https://archivep75mbjunhxc6x4j5mwjmomyxb573v42baldlqu56ruil2oiad.onion/services/search/v1/scrape?q=mediatype%3Atexts+AND+btih%3A%2A&count=100&fields=identifier%2Ctitle%2Cmediatype%2Ccreator%2Csubject%2Cdate%2Clanguage%2Cc07caafe124a49482",
+        "Content-Security-Policy": "report-uri https://archive.org/services/csp-report; default-src *; img-src * data: blob:; object-src 'none'; media-src * blob:; connect-src * data:; style-src 'unsafe-inline' https://archive.org/ https://archive.org https://esm.archive.org/ https://esm.ext.archive.org/ https://offshoot.prod.archive.org/ https://av.archive.org/css/ https://av.dev.archive.org/css/ https://accounts.google.com/gsi/ https://synerg.adp.com/; script-src 'nonce-66942d22d5f0480f538cf3105141fbc0' https://archive.org/includes/ https://archive.org/includes/ https://archive.org/components/ https://archive.org/components/ https://archive.org/v/ https://archive.org/v/ https://archive.org/upload/app/ https://archive.org/offshoot_assets/ https://archive.org/offshoot_assets/ https://esm.archive.org/ https://esm.ext.archive.org/ https://polyfill.archive.org/v3/polyfill.min.js https://offshoot.prod.archive.org/ https://av.archive.org/ https://av.dev.archive.org/ https://openlibrary.org/query.json https://emularity-engine.ux-b.archive.org/ https://emularity-config.ux-b.archive.org/ https://emularity-bios.ux-b.archive.org/ https://archive.org/services/emularity/ https://archive.org/services/emularity/ 'wasm-unsafe-eval' 'sha256-CoX53XgCdkM1zegYEEpMUeYIZnv663inNm8bQv2VRbM=' https://accounts.google.com/gsi/ https://www.google.com/recaptcha/ https://www.recaptcha.net/recaptcha/ https://www.gstatic.com/recaptcha/ https://workforcenow.adp.com/ https://synerg.adp.com/ https://apollo.archive.org",
+        "Referrer-Policy": "no-referrer-when-downgrade"
+      },
+      "elapsed_seconds": 1.1241018772125244
+    },
+    "bytes": 31892,
+    "sha256": "71ca5d1ca7c3b7c255d9026a8831777fc1399d59c5c27e09b341126a489b38d0",
+    "items": 100,
+    "cursor_present": true,
+    "fields": {
+      "creator": {
+        "present": 23,
+        "missing": 77,
+        "multivalued": 0
+      },
+      "subject": {
+        "present": 96,
+        "missing": 4,
+        "multivalued": 33
+      },
+      "date": {
+        "present": 36,
+        "missing": 64,
+        "multivalued": 0
+      },
+      "language": {
+        "present": 57,
+        "missing": 43,
+        "multivalued": 0
+      },
+      "description": {
+        "present": 0,
+        "missing": 100,
+        "multivalued": 0
+      }
+    },
+    "wrong_medium": 0,
+    "year": {
+      "single_year": 36,
+      "ambiguous_or_unparsed": 0
+    },
+    "description": {
+      "over_4096_utf8": 0,
+      "max_utf8_bytes": 0
+    }
+  },
+  {
+    "sample": "texts-prose",
+    "request": {
+      "url": "https://archive.org/services/search/v1/scrape?q=mediatype%3Atexts+AND+btih%3A%2A&count=100&fields=identifier%2Ctitle%2Cmediatype%2Ccreator%2Csubject%2Cdate%2Clanguage%2Cdescription%2Cc0fd216d0652231d1",
+      "at": "2026-12-13T06:02:29.432006+00:00",
+      "status": 200,
+      "headers": {
+        "Server": "nginx/1.26.3",
+        "Date": "Sun, 13 Dec 2026 06:02:30 GMT",
+        "Content-Type": "application/json; charset=UTF-8",
+        "Transfer-Encoding": "chunked",
+        "Connection": "close",
+        "Cache-Control": "no-cache",
+        "Access-Control-Allow-Origin": "*",
+        "Access-Control-Allow-Headers": "Accept-Encoding,Accept-Language,Authorization,Baggage,Cache-Control,Content-Length,Content-Range,DNT,Pragma,Range,Sentry-Trace,X-Requested-With",
+        "Strict-Transport-Security": "max-age=15724800",
+        "Onion-Location": "https://archivep75mbjunhxc6x4j5mwjmomyxb573v42baldlqu56ruil2oiad.onion/services/search/v1/scrape?q=mediatype%3Atexts+AND+btih%3A%2A&count=100&fields=identifier%2Ctitle%2Cmediatype%2Ccreator%2Csubject%2Cdate%2Clanguage%2Cdescription%2Cc0fd216d0652231d1",
+        "Content-Security-Policy": "report-uri https://archive.org/services/csp-report; default-src *; img-src * data: blob:; object-src 'none'; media-src * blob:; connect-src * data:; style-src 'unsafe-inline' https://archive.org/ https://archive.org https://esm.archive.org/ https://esm.ext.archive.org/ https://offshoot.prod.archive.org/ https://av.archive.org/css/ https://av.dev.archive.org/css/ https://accounts.google.com/gsi/ https://synerg.adp.com/; script-src 'nonce-46845443fa4b19a3440b15f838a33d68' https://archive.org/includes/ https://archive.org/includes/ https://archive.org/components/ https://archive.org/components/ https://archive.org/v/ https://archive.org/v/ https://archive.org/upload/app/ https://archive.org/offshoot_assets/ https://archive.org/offshoot_assets/ https://esm.archive.org/ https://esm.ext.archive.org/ https://polyfill.archive.org/v3/polyfill.min.js https://offshoot.prod.archive.org/ https://av.archive.org/ https://av.dev.archive.org/ https://openlibrary.org/query.json https://emularity-engine.ux-b.archive.org/ https://emularity-config.ux-b.archive.org/ https://emularity-bios.ux-b.archive.org/ https://archive.org/services/emularity/ https://archive.org/services/emularity/ 'wasm-unsafe-eval' 'sha256-CoX53XgCdkM1zegYEEpMUeYIZnv663inNm8bQv2VRbM=' https://accounts.google.com/gsi/ https://www.google.com/recaptcha/ https://www.recaptcha.net/recaptcha/ https://www.gstatic.com/recaptcha/ https://workforcenow.adp.com/ https://synerg.adp.com/ https://apollo.archive.org",
+        "Referrer-Policy": "no-referrer-when-downgrade"
+      },
+      "elapsed_seconds": 1.2125454042106867
+    },
+    "bytes": 62231,
+    "sha256": "a43bdb52caf414b752f5aee9503ec2bdbe09face8da79ae66cafbd5a4865328d",
+    "items": 100,
+    "cursor_present": true,
+    "fields": {
+      "creator": {
+        "present": 23,
+        "missing": 77,
+        "multivalued": 0
+      },
+      "subject": {
+        "present": 96,
+        "missing": 4,
+        "multivalued": 33
+      },
+      "date": {
+        "present": 36,
+        "missing": 64,
+        "multivalued": 0
+      },
+      "language": {
+        "present": 57,
+        "missing": 43,
+        "multivalued": 0
+      },
+      "description": {
+        "present": 98,
+        "missing": 2,
+        "multivalued": 0
+      }
+    },
+    "wrong_medium": 0,
+    "year": {
+      "single_year": 36,
+      "ambiguous_or_unparsed": 0
+    },
+    "description": {
+      "over_4096_utf8": 0,
+      "max_utf8_bytes": 1929
+    }
+  },
+  {
+    "sample": "audio-short",
+    "request": {
+      "url": "https://archive.org/services/search/v1/scrape?q=mediatype%3Aaudio+AND+btih%3A%2A&count=100&fields=identifier%2Ctitle%2Cmediatype%2Ccreator%2Csubject%2Cdate%2Clanguage%2Cca1a1baff538f5286",
+      "at": "2026-12-13T06:02:31.646515+00:00",
+      "status": 200,
+      "headers": {
+        "Server": "nginx/1.26.3",
+        "Date": "Sun, 13 Dec 2026 06:02:32 GMT",
+        "Content-Type": "application/json; charset=UTF-8",
+        "Transfer-Encoding": "chunked",
+        "Connection": "close",
+        "Cache-Control": "no-cache",
+        "Access-Control-Allow-Origin": "*",
+        "Access-Control-Allow-Headers": "Accept-Encoding,Accept-Language,Authorization,Baggage,Cache-Control,Content-Length,Content-Range,DNT,Pragma,Range,Sentry-Trace,X-Requested-With",
+        "Strict-Transport-Security": "max-age=15724800",
+        "Onion-Location": "https://archivep75mbjunhxc6x4j5mwjmomyxb573v42baldlqu56ruil2oiad.onion/services/search/v1/scrape?q=mediatype%3Aaudio+AND+btih%3A%2A&count=100&fields=identifier%2Ctitle%2Cmediatype%2Ccreator%2Csubject%2Cdate%2Clanguage%2Cca1a1baff538f5286",
+        "Content-Security-Policy": "report-uri https://archive.org/services/csp-report; default-src *; img-src * data: blob:; object-src 'none'; media-src * blob:; connect-src * data:; style-src 'unsafe-inline' https://archive.org/ https://archive.org https://esm.archive.org/ https://esm.ext.archive.org/ https://offshoot.prod.archive.org/ https://av.archive.org/css/ https://av.dev.archive.org/css/ https://accounts.google.com/gsi/ https://synerg.adp.com/; script-src 'nonce-add33809d9c957a19765f9e3dfb8e359' https://archive.org/includes/ https://archive.org/includes/ https://archive.org/components/ https://archive.org/components/ https://archive.org/v/ https://archive.org/v/ https://archive.org/upload/app/ https://archive.org/offshoot_assets/ https://archive.org/offshoot_assets/ https://esm.archive.org/ https://esm.ext.archive.org/ https://polyfill.archive.org/v3/polyfill.min.js https://offshoot.prod.archive.org/ https://av.archive.org/ https://av.dev.archive.org/ https://openlibrary.org/query.json https://emularity-engine.ux-b.archive.org/ https://emularity-config.ux-b.archive.org/ https://emularity-bios.ux-b.archive.org/ https://archive.org/services/emularity/ https://archive.org/services/emularity/ 'wasm-unsafe-eval' 'sha256-CoX53XgCdkM1zegYEEpMUeYIZnv663inNm8bQv2VRbM=' https://accounts.google.com/gsi/ https://www.google.com/recaptcha/ https://www.recaptcha.net/recaptcha/ https://www.gstatic.com/recaptcha/ https://workforcenow.adp.com/ https://synerg.adp.com/ https://apollo.archive.org",
+        "Referrer-Policy": "no-referrer-when-downgrade"
+      },
+      "elapsed_seconds": 0.6827574069611728
+    },
+    "bytes": 24969,
+    "sha256": "0deadfb4454af46fd12a877a9c40b33b90f19f015271d7d85477d454ec7ed3ef",
+    "items": 100,
+    "cursor_present": true,
+    "fields": {
+      "creator": {
+        "present": 38,
+        "missing": 62,
+        "multivalued": 0
+      },
+      "subject": {
+        "present": 100,
+        "missing": 0,
+        "multivalued": 29
+      },
+      "date": {
+        "present": 20,
+        "missing": 80,
+        "multivalued": 0
+      },
+      "language": {
+        "present": 20,
+        "missing": 80,
+        "multivalued": 0
+      },
+      "description": {
+        "present": 0,
+        "missing": 100,
+        "multivalued": 0
+      }
+    },
+    "wrong_medium": 0,
+    "year": {
+      "single_year": 20,
+      "ambiguous_or_unparsed": 0
+    },
+    "description": {
+      "over_4096_utf8": 0,
+      "max_utf8_bytes": 0
+    }
+  },
+  {
+    "sample": "audio-prose",
+    "request": {
+      "url": "https://archive.org/services/search/v1/scrape?q=mediatype%3Aaudio+AND+btih%3A%2A&count=100&fields=identifier%2Ctitle%2Cmediatype%2Ccreator%2Csubject%2Cdate%2Clanguage%2Cdescription%2Cce707266c088a69ce",
+      "at": "2026-12-13T06:02:33.330626+00:00",
+      "status": 200,
+      "headers": {
+        "Server": "nginx/1.26.3",
+        "Date": "Sun, 13 Dec 2026 06:02:33 GMT",
+        "Content-Type": "application/json; charset=UTF-8",
+        "Transfer-Encoding": "chunked",
+        "Connection": "close",
+        "Cache-Control": "no-cache",
+        "Access-Control-Allow-Origin": "*",
+        "Access-Control-Allow-Headers": "Accept-Encoding,Accept-Language,Authorization,Baggage,Cache-Control,Content-Length,Content-Range,DNT,Pragma,Range,Sentry-Trace,X-Requested-With",
+        "Strict-Transport-Security": "max-age=15724800",
+        "Onion-Location": "https://archivep75mbjunhxc6x4j5mwjmomyxb573v42baldlqu56ruil2oiad.onion/services/search/v1/scrape?q=mediatype%3Aaudio+AND+btih%3A%2A&count=100&fields=identifier%2Ctitle%2Cmediatype%2Ccreator%2Csubject%2Cdate%2Clanguage%2Cdescription%2Cce707266c088a69ce",
+        "Content-Security-Policy": "report-uri https://archive.org/services/csp-report; default-src *; img-src * data: blob:; object-src 'none'; media-src * blob:; connect-src * data:; style-src 'unsafe-inline' https://archive.org/ https://archive.org https://esm.archive.org/ https://esm.ext.archive.org/ https://offshoot.prod.archive.org/ https://av.archive.org/css/ https://av.dev.archive.org/css/ https://accounts.google.com/gsi/ https://synerg.adp.com/; script-src 'nonce-23d8ab308def8288101bc1c663707476' https://archive.org/includes/ https://archive.org/includes/ https://archive.org/components/ https://archive.org/components/ https://archive.org/v/ https://archive.org/v/ https://archive.org/upload/app/ https://archive.org/offshoot_assets/ https://archive.org/offshoot_assets/ https://esm.archive.org/ https://esm.ext.archive.org/ https://polyfill.archive.org/v3/polyfill.min.js https://offshoot.prod.archive.org/ https://av.archive.org/ https://av.dev.archive.org/ https://openlibrary.org/query.json https://emularity-engine.ux-b.archive.org/ https://emularity-config.ux-b.archive.org/ https://emularity-bios.ux-b.archive.org/ https://archive.org/services/emularity/ https://archive.org/services/emularity/ 'wasm-unsafe-eval' 'sha256-CoX53XgCdkM1zegYEEpMUeYIZnv663inNm8bQv2VRbM=' https://accounts.google.com/gsi/ https://www.google.com/recaptcha/ https://www.recaptcha.net/recaptcha/ https://www.gstatic.com/recaptcha/ https://workforcenow.adp.com/ https://synerg.adp.com/ https://apollo.archive.org",
+        "Referrer-Policy": "no-referrer-when-downgrade"
+      },
+      "elapsed_seconds": 0.6562583618797362
+    },
+    "bytes": 67106,
+    "sha256": "f0bb8eda19e357aea32dbe78cda2805301513a8e4085b7a529f3634e41d0a749",
+    "items": 100,
+    "cursor_present": true,
+    "fields": {
+      "creator": {
+        "present": 38,
+        "missing": 62,
+        "multivalued": 0
+      },
+      "subject": {
+        "present": 100,
+        "missing": 0,
+        "multivalued": 29
+      },
+      "date": {
+        "present": 20,
+        "missing": 80,
+        "multivalued": 0
+      },
+      "language": {
+        "present": 20,
+        "missing": 80,
+        "multivalued": 0
+      },
+      "description": {
+        "present": 98,
+        "missing": 2,
+        "multivalued": 0
+      }
+    },
+    "wrong_medium": 0,
+    "year": {
+      "single_year": 20,
+      "ambiguous_or_unparsed": 0
+    },
+    "description": {
+      "over_4096_utf8": 1,
+      "max_utf8_bytes": 22042
+    }
+  },
+  {
+    "sample": "movies-short",
+    "request": {
+      "url": "https://archive.org/services/search/v1/scrape?q=mediatype%3Amovies+AND+btih%3A%2A&count=100&fields=identifier%2Ctitle%2Cmediatype%2Ccreator%2Csubject%2Cdate%2Clanguage%2Ccd1261f20cf9d68c2",
+      "at": "2026-12-13T06:02:34.988407+00:00",
+      "status": 200,
+      "headers": {
+        "Server": "nginx/1.26.3",
+        "Date": "Sun, 13 Dec 2026 06:02:35 GMT",
+        "Content-Type": "application/json; charset=UTF-8",
+        "Transfer-Encoding": "chunked",
+        "Connection": "close",
+        "Cache-Control": "no-cache",
+        "Access-Control-Allow-Origin": "*",
+        "Access-Control-Allow-Headers": "Accept-Encoding,Accept-Language,Authorization,Baggage,Cache-Control,Content-Length,Content-Range,DNT,Pragma,Range,Sentry-Trace,X-Requested-With",
+        "Strict-Transport-Security": "max-age=15724800",
+        "Onion-Location": "https://archivep75mbjunhxc6x4j5mwjmomyxb573v42baldlqu56ruil2oiad.onion/services/search/v1/scrape?q=mediatype%3Amovies+AND+btih%3A%2A&count=100&fields=identifier%2Ctitle%2Cmediatype%2Ccreator%2Csubject%2Cdate%2Clanguage%2Ccd1261f20cf9d68c2",
+        "Content-Security-Policy": "report-uri https://archive.org/services/csp-report; default-src *; img-src * data: blob:; object-src 'none'; media-src * blob:; connect-src * data:; style-src 'unsafe-inline' https://archive.org/ https://archive.org https://esm.archive.org/ https://esm.ext.archive.org/ https://offshoot.prod.archive.org/ https://av.archive.org/css/ https://av.dev.archive.org/css/ https://accounts.google.com/gsi/ https://synerg.adp.com/; script-src 'nonce-5e18a7626c4ed0ef0d0696376c0971b6' https://archive.org/includes/ https://archive.org/includes/ https://archive.org/components/ https://archive.org/components/ https://archive.org/v/ https://archive.org/v/ https://archive.org/upload/app/ https://archive.org/offshoot_assets/ https://archive.org/offshoot_assets/ https://esm.archive.org/ https://esm.ext.archive.org/ https://polyfill.archive.org/v3/polyfill.min.js https://offshoot.prod.archive.org/ https://av.archive.org/ https://av.dev.archive.org/ https://openlibrary.org/query.json https://emularity-engine.ux-b.archive.org/ https://emularity-config.ux-b.archive.org/ https://emularity-bios.ux-b.archive.org/ https://archive.org/services/emularity/ https://archive.org/services/emularity/ 'wasm-unsafe-eval' 'sha256-CoX53XgCdkM1zegYEEpMUeYIZnv663inNm8bQv2VRbM=' https://accounts.google.com/gsi/ https://www.google.com/recaptcha/ https://www.recaptcha.net/recaptcha/ https://www.gstatic.com/recaptcha/ https://workforcenow.adp.com/ https://synerg.adp.com/ https://apollo.archive.org",
+        "Referrer-Policy": "no-referrer-when-downgrade"
+      },
+      "elapsed_seconds": 0.7202166561037302
+    },
+    "bytes": 18080,
+    "sha256": "5d9f98da13d9257cc11857d77f6fb81a2367e7c4fd259fe473cba4accc6af0cc",
+    "items": 100,
+    "cursor_present": true,
+    "fields": {
+      "creator": {
+        "present": 24,
+        "missing": 76,
+        "multivalued": 0
+      },
+      "subject": {
+        "present": 99,
+        "missing": 1,
+        "multivalued": 21
+      },
+      "date": {
+        "present": 20,
+        "missing": 80,
+        "multivalued": 0
+      },
+      "language": {
+        "present": 23,
+        "missing": 77,
+        "multivalued": 0
+      },
+      "description": {
+        "present": 0,
+        "missing": 100,
+        "multivalued": 0
+      }
+    },
+    "wrong_medium": 0,
+    "year": {
+      "single_year": 20,
+      "ambiguous_or_unparsed": 0
+    },
+    "description": {
+      "over_4096_utf8": 0,
+      "max_utf8_bytes": 0
+    }
+  },
+  {
+    "sample": "movies-prose",
+    "request": {
+      "url": "https://archive.org/services/search/v1/scrape?q=mediatype%3Amovies+AND+btih%3A%2A&count=100&fields=identifier%2Ctitle%2Cmediatype%2Ccreator%2Csubject%2Cdate%2Clanguage%2Cdescription%2Cc5a17c010663051b4",
+      "at": "2026-12-13T06:02:36.710510+00:00",
+      "status": 200,
+      "headers": {
+        "Server": "nginx/1.26.3",
+        "Date": "Sun, 13 Dec 2026 06:02:37 GMT",
+        "Content-Type": "application/json; charset=UTF-8",
+        "Transfer-Encoding": "chunked",
+        "Connection": "close",
+        "Cache-Control": "no-cache",
+        "Access-Control-Allow-Origin": "*",
+        "Access-Control-Allow-Headers": "Accept-Encoding,Accept-Language,Authorization,Baggage,Cache-Control,Content-Length,Content-Range,DNT,Pragma,Range,Sentry-Trace,X-Requested-With",
+        "Strict-Transport-Security": "max-age=15724800",
+        "Onion-Location": "https://archivep75mbjunhxc6x4j5mwjmomyxb573v42baldlqu56ruil2oiad.onion/services/search/v1/scrape?q=mediatype%3Amovies+AND+btih%3A%2A&count=100&fields=identifier%2Ctitle%2Cmediatype%2Ccreator%2Csubject%2Cdate%2Clanguage%2Cdescription%2Cc5a17c010663051b4",
+        "Content-Security-Policy": "report-uri https://archive.org/services/csp-report; default-src *; img-src * data: blob:; object-src 'none'; media-src * blob:; connect-src * data:; style-src 'unsafe-inline' https://archive.org/ https://archive.org https://esm.archive.org/ https://esm.ext.archive.org/ https://offshoot.prod.archive.org/ https://av.archive.org/css/ https://av.dev.archive.org/css/ https://accounts.google.com/gsi/ https://synerg.adp.com/; script-src 'nonce-658bb8bd42ecf4942c14305842c30a2d' https://archive.org/includes/ https://archive.org/includes/ https://archive.org/components/ https://archive.org/components/ https://archive.org/v/ https://archive.org/v/ https://archive.org/upload/app/ https://archive.org/offshoot_assets/ https://archive.org/offshoot_assets/ https://esm.archive.org/ https://esm.ext.archive.org/ https://polyfill.archive.org/v3/polyfill.min.js https://offshoot.prod.archive.org/ https://av.archive.org/ https://av.dev.archive.org/ https://openlibrary.org/query.json https://emularity-engine.ux-b.archive.org/ https://emularity-config.ux-b.archive.org/ https://emularity-bios.ux-b.archive.org/ https://archive.org/services/emularity/ https://archive.org/services/emularity/ 'wasm-unsafe-eval' 'sha256-CoX53XgCdkM1zegYEEpMUeYIZnv663inNm8bQv2VRbM=' https://accounts.google.com/gsi/ https://www.google.com/recaptcha/ https://www.recaptcha.net/recaptcha/ https://www.gstatic.com/recaptcha/ https://workforcenow.adp.com/ https://synerg.adp.com/ https://apollo.archive.org",
+        "Referrer-Policy": "no-referrer-when-downgrade"
+      },
+      "elapsed_seconds": 0.7518995148129761
+    },
+    "bytes": 60346,
+    "sha256": "295aa0983bdf5591900240b762e92486ae5471ed88b01ab4a4a9bd3996da764a",
+    "items": 100,
+    "cursor_present": true,
+    "fields": {
+      "creator": {
+        "present": 24,
+        "missing": 76,
+        "multivalued": 0
+      },
+      "subject": {
+        "present": 99,
+        "missing": 1,
+        "multivalued": 21
+      },
+      "date": {
+        "present": 20,
+        "missing": 80,
+        "multivalued": 0
+      },
+      "language": {
+        "present": 23,
+        "missing": 77,
+        "multivalued": 0
+      },
+      "description": {
+        "present": 98,
+        "missing": 2,
+        "multivalued": 0
+      }
+    },
+    "wrong_medium": 0,
+    "year": {
+      "single_year": 20,
+      "ambiguous_or_unparsed": 0
+    },
+    "description": {
+      "over_4096_utf8": 2,
+      "max_utf8_bytes": 8551
+    }
+  },
+  {
+    "sample": "software-short",
+    "request": {
+      "url": "https://archive.org/services/search/v1/scrape?q=mediatype%3Asoftware+AND+btih%3A%2A&count=100&fields=identifier%2Ctitle%2Cmediatype%2Ccreator%2Csubject%2Cdate%2Clanguage%2Ccc45e6300470b0c30",
+      "at": "2026-12-13T06:02:38.464294+00:00",
+      "status": 200,
+      "headers": {
+        "Server": "nginx/1.26.3",
+        "Date": "Sun, 13 Dec 2026 06:02:38 GMT",
+        "Content-Type": "application/json; charset=UTF-8",
+        "Transfer-Encoding": "chunked",
+        "Connection": "close",
+        "Cache-Control": "no-cache",
+        "Access-Control-Allow-Origin": "*",
+        "Access-Control-Allow-Headers": "Accept-Encoding,Accept-Language,Authorization,Baggage,Cache-Control,Content-Length,Content-Range,DNT,Pragma,Range,Sentry-Trace,X-Requested-With",
+        "Strict-Transport-Security": "max-age=15724800",
+        "Onion-Location": "https://archivep75mbjunhxc6x4j5mwjmomyxb573v42baldlqu56ruil2oiad.onion/services/search/v1/scrape?q=mediatype%3Asoftware+AND+btih%3A%2A&count=100&fields=identifier%2Ctitle%2Cmediatype%2Ccreator%2Csubject%2Cdate%2Clanguage%2Ccc45e6300470b0c30",
+        "Content-Security-Policy": "report-uri https://archive.org/services/csp-report; default-src *; img-src * data: blob:; object-src 'none'; media-src * blob:; connect-src * data:; style-src 'unsafe-inline' https://archive.org/ https://archive.org https://esm.archive.org/ https://esm.ext.archive.org/ https://offshoot.prod.archive.org/ https://av.archive.org/css/ https://av.dev.archive.org/css/ https://accounts.google.com/gsi/ https://synerg.adp.com/; script-src 'nonce-fd9e76796355d0ca3116c4339a5a259d' https://archive.org/includes/ https://archive.org/includes/ https://archive.org/components/ https://archive.org/components/ https://archive.org/v/ https://archive.org/v/ https://archive.org/upload/app/ https://archive.org/offshoot_assets/ https://archive.org/offshoot_assets/ https://esm.archive.org/ https://esm.ext.archive.org/ https://polyfill.archive.org/v3/polyfill.min.js https://offshoot.prod.archive.org/ https://av.archive.org/ https://av.dev.archive.org/ https://openlibrary.org/query.json https://emularity-engine.ux-b.archive.org/ https://emularity-config.ux-b.archive.org/ https://emularity-bios.ux-b.archive.org/ https://archive.org/services/emularity/ https://archive.org/services/emularity/ 'wasm-unsafe-eval' 'sha256-CoX53XgCdkM1zegYEEpMUeYIZnv663inNm8bQv2VRbM=' https://accounts.google.com/gsi/ https://www.google.com/recaptcha/ https://www.recaptcha.net/recaptcha/ https://www.gstatic.com/recaptcha/ https://workforcenow.adp.com/ https://synerg.adp.com/ https://apollo.archive.org",
+        "Referrer-Policy": "no-referrer-when-downgrade"
+      },
+      "elapsed_seconds": 0.2840002388693392
+    },
+    "bytes": 22689,
+    "sha256": "ec0abb78e2b6c8f51ea89d8f521e15b66e308827263d8f5c3bf0851a8dcf4888",
+    "items": 100,
+    "cursor_present": true,
+    "fields": {
+      "creator": {
+        "present": 57,
+        "missing": 43,
+        "multivalued": 0
+      },
+      "subject": {
+        "present": 96,
+        "missing": 4,
+        "multivalued": 49
+      },
+      "date": {
+        "present": 49,
+        "missing": 51,
+        "multivalued": 0
+      },
+      "language": {
+        "present": 51,
+        "missing": 49,
+        "multivalued": 0
+      },
+      "description": {
+        "present": 0,
+        "missing": 100,
+        "multivalued": 0
+      }
+    },
+    "wrong_medium": 0,
+    "year": {
+      "single_year": 49,
+      "ambiguous_or_unparsed": 0
+    },
+    "description": {
+      "over_4096_utf8": 0,
+      "max_utf8_bytes": 0
+    }
+  },
+  {
+    "sample": "software-prose",
+    "request": {
+      "url": "https://archive.org/services/search/v1/scrape?q=mediatype%3Asoftware+AND+btih%3A%2A&count=100&fields=identifier%2Ctitle%2Cmediatype%2Ccreator%2Csubject%2Cdate%2Clanguage%2Cdescription%2Ccf883fdd888eaa7b5",
+      "at": "2026-12-13T06:02:39.750806+00:00",
+      "status": 200,
+      "headers": {
+        "Server": "nginx/1.26.3",
+        "Date": "Sun, 13 Dec 2026 06:02:40 GMT",
+        "Content-Type": "application/json; charset=UTF-8",
+        "Transfer-Encoding": "chunked",
+        "Connection": "close",
+        "Cache-Control": "no-cache",
+        "Access-Control-Allow-Origin": "*",
+        "Access-Control-Allow-Headers": "Accept-Encoding,Accept-Language,Authorization,Baggage,Cache-Control,Content-Length,Content-Range,DNT,Pragma,Range,Sentry-Trace,X-Requested-With",
+        "Strict-Transport-Security": "max-age=15724800",
+        "Onion-Location": "https://archivep75mbjunhxc6x4j5mwjmomyxb573v42baldlqu56ruil2oiad.onion/services/search/v1/scrape?q=mediatype%3Asoftware+AND+btih%3A%2A&count=100&fields=identifier%2Ctitle%2Cmediatype%2Ccreator%2Csubject%2Cdate%2Clanguage%2Cdescription%2Ccf883fdd888eaa7b5",
+        "Content-Security-Policy": "report-uri https://archive.org/services/csp-report; default-src *; img-src * data: blob:; object-src 'none'; media-src * blob:; connect-src * data:; style-src 'unsafe-inline' https://archive.org/ https://archive.org https://esm.archive.org/ https://esm.ext.archive.org/ https://offshoot.prod.archive.org/ https://av.archive.org/css/ https://av.dev.archive.org/css/ https://accounts.google.com/gsi/ https://synerg.adp.com/; script-src 'nonce-c6be1879659c0075e8d724ae4d3ef84b' https://archive.org/includes/ https://archive.org/includes/ https://archive.org/components/ https://archive.org/components/ https://archive.org/v/ https://archive.org/v/ https://archive.org/upload/app/ https://archive.org/offshoot_assets/ https://archive.org/offshoot_assets/ https://esm.archive.org/ https://esm.ext.archive.org/ https://polyfill.archive.org/v3/polyfill.min.js https://offshoot.prod.archive.org/ https://av.archive.org/ https://av.dev.archive.org/ https://openlibrary.org/query.json https://emularity-engine.ux-b.archive.org/ https://emularity-config.ux-b.archive.org/ https://emularity-bios.ux-b.archive.org/ https://archive.org/services/emularity/ https://archive.org/services/emularity/ 'wasm-unsafe-eval' 'sha256-CoX53XgCdkM1zegYEEpMUeYIZnv663inNm8bQv2VRbM=' https://accounts.google.com/gsi/ https://www.google.com/recaptcha/ https://www.recaptcha.net/recaptcha/ https://www.gstatic.com/recaptcha/ https://workforcenow.adp.com/ https://synerg.adp.com/ https://apollo.archive.org",
+        "Referrer-Policy": "no-referrer-when-downgrade"
+      },
+      "elapsed_seconds": 0.4790578573010862
+    },
+    "bytes": 112953,
+    "sha256": "247c224e53ef8ea7a908558c6158238ef551ae0ecdfcdc56847b8b77ecc20396",
+    "items": 100,
+    "cursor_present": true,
+    "fields": {
+      "creator": {
+        "present": 57,
+        "missing": 43,
+        "multivalued": 0
+      },
+      "subject": {
+        "present": 96,
+        "missing": 4,
+        "multivalued": 49
+      },
+      "date": {
+        "present": 49,
+        "missing": 51,
+        "multivalued": 0
+      },
+      "language": {
+        "present": 51,
+        "missing": 49,
+        "multivalued": 0
+      },
+      "description": {
+        "present": 100,
+        "missing": 0,
+        "multivalued": 0
+      }
+    },
+    "wrong_medium": 0,
+    "year": {
+      "single_year": 49,
+      "ambiguous_or_unparsed": 0
+    },
+    "description": {
+      "over_4096_utf8": 4,
+      "max_utf8_bytes": 7061
+    }
+  }
+]

@@ -1,0 +1,131 @@
+[
+  {
+    "sample": "texts-short",
+    "bytes": 31892,
+    "sha256": "71ca5d1ca7c3b7c255d9026a8831777fc1399d59c5c27e09b341126a489b38d0",
+    "items": 100,
+    "cursor_present": true,
+    "wrong_medium": 0,
+    "year": {
+      "single_year": 36,
+      "ambiguous_or_unparsed": 0
+    },
+    "description": {
+      "over_4096_utf8": 0,
+      "max_utf8_bytes": 0
+    }
+  },
+  {
+    "sample": "texts-prose",
+    "bytes": 62231,
+    "sha256": "a43bdb52caf414b752f5aee9503ec2bdbe09face8da79ae66cafbd5a4865328d",
+    "items": 100,
+    "cursor_present": true,
+    "wrong_medium": 0,
+    "year": {
+      "single_year": 36,
+      "ambiguous_or_unparsed": 0
+    },
+    "description": {
+      "over_4096_utf8": 0,
+      "max_utf8_bytes": 1929
+    }
+  },
+  {
+    "sample": "audio-short",
+    "bytes": 24969,
+    "sha256": "0deadfb4454af46fd12a877a9c40b33b90f19f015271d7d85477d454ec7ed3ef",
+    "items": 100,
+    "cursor_present": true,
+    "wrong_medium": 0,
+    "year": {
+      "single_year": 20,
+      "ambiguous_or_unparsed": 0
+    },
+    "description": {
+      "over_4096_utf8": 0,
+      "max_utf8_bytes": 0
+    }
+  },
+  {
+    "sample": "audio-prose",
+    "bytes": 67106,
+    "sha256": "f0bb8eda19e357aea32dbe78cda2805301513a8e4085b7a529f3634e41d0a749",
+    "items": 100,
+    "cursor_present": true,
+    "wrong_medium": 0,
+    "year": {
+      "single_year": 20,
+      "ambiguous_or_unparsed": 0
+    },
+    "description": {
+      "over_4096_utf8": 1,
+      "max_utf8_bytes": 22042
+    }
+  },
+  {
+    "sample": "movies-short",
+    "bytes": 18080,
+    "sha256": "5d9f98da13d9257cc11857d77f6fb81a2367e7c4fd259fe473cba4accc6af0cc",
+    "items": 100,
+    "cursor_present": true,
+    "wrong_medium": 0,
+    "year": {
+      "single_year": 20,
+      "ambiguous_or_unparsed": 0
+    },
+    "description": {
+      "over_4096_utf8": 0,
+      "max_utf8_bytes": 0
+    }
+  },
+  {
+    "sample": "movies-prose",
+    "bytes": 60346,
+    "sha256": "295aa0983bdf5591900240b762e92486ae5471ed88b01ab4a4a9bd3996da764a",
+    "items": 100,
+    "cursor_present": true,
+    "wrong_medium": 0,
+    "year": {
+      "single_year": 20,
+      "ambiguous_or_unparsed": 0
+    },
+    "description": {
+      "over_4096_utf8": 2,
+      "max_utf8_bytes": 8551
+    }
+  },
+  {
+    "sample": "software-short",
+    "bytes": 22689,
+    "sha256": "ec0abb78e2b6c8f51ea89d8f521e15b66e308827263d8f5c3bf0851a8dcf4888",
+    "items": 100,
+    "cursor_present": true,
+    "wrong_medium": 0,
+    "year": {
+      "single_year": 49,
+      "ambiguous_or_unparsed": 0
+    },
+    "description": {
+      "over_4096_utf8": 0,
+      "max_utf8_bytes": 0
+    }
+  },
+  {
+    "sample": "software-prose",
+    "bytes": 112953,
+    "sha256": "247c224e53ef8ea7a908558c6158238ef551ae0ecdfcdc56847b8b77ecc20396",
+    "items": 100,
+    "cursor_present": true,
+    "wrong_medium": 0,
+    "year": {
+      "single_year": 49,
+      "ambiguous_or_unparsed": 0
+    },
+    "description": {
+      "over_4096_utf8": 4,
+      "max_utf8_bytes": 7061
+    }
+  }
+]
+PASS: 400 unique paired rows, media membership, 4096-byte description corpus
