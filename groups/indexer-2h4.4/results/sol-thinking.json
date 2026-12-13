@@ -1,0 +1,57 @@
+{
+  "node_id": "indexer-2h4.4",
+  "change_id": "add-library-metadata",
+  "disposition": "pass",
+  "commit": {
+    "sha": "e00d778fd6a2622fee2af348318fd4cc5e43f684",
+    "paths": [
+      "ARCHITECTURE.md",
+      "Cargo.lock",
+      "crates/index-crawler/Cargo.toml",
+      "crates/index-crawler/src/lib.rs",
+      "crates/index-crawler/src/library.rs",
+      "crates/index-crawler/src/main.rs",
+      "crates/index-crawler/tests/library.rs",
+      "crates/library-format/Cargo.toml",
+      "crates/library-format/src/lib.rs",
+      "groups/indexer-2h4.4/packet.json",
+      "openspec/changes/add-library-metadata/design.md",
+      "openspec/changes/add-library-metadata/proposal.md",
+      "openspec/changes/add-library-metadata/reviews/2026-12-13-advise.md",
+      "openspec/changes/add-library-metadata/reviews/2026-12-13-round2-advise.md",
+      "openspec/changes/add-library-metadata/specs/ingest-crawler/spec.md",
+      "openspec/changes/add-library-metadata/steer.md",
+      "openspec/changes/add-library-metadata/tasks.md"
+    ]
+  },
+  "summary": "Independent bounded short/prose full sweeps with durable pages/checkpoint and verified atomic snapshots; network-free library-format reader and ADR-005. Canonical signed publication preserved.",
+  "verified": [
+    "cargo test -p library-format: 3 passed",
+    "cargo test -p index-crawler: 46 passed (13 unit, 21 canonical, 12 library)",
+    "cargo clippy -p library-format -p index-crawler --all-targets -- -D warnings: passed",
+    "scoped rustfmt check and git diff --check: passed"
+  ],
+  "reviews": [
+    {
+      "reader": "fable-arch-review",
+      "round": 1,
+      "verdict": "send-back",
+      "path": "openspec/changes/add-library-metadata/reviews/2026-12-13-advise.md"
+    },
+    {
+      "reader": "fable-arch-review",
+      "round": 2,
+      "verdict": "accept",
+      "path": "openspec/changes/add-library-metadata/reviews/2026-12-13-round2-advise.md"
+    }
+  ],
+  "limits": [
+    "Fault hooks simulate seal boundaries, not hardware power loss",
+    "No live Archive tests, production capacity/coverage/scheduling/placement approval; release questions remain indexer-2h4.11",
+    "No fold or push"
+  ],
+  "eyes": [],
+  "signature": {
+    "content_hash": "sha256:45971e33af51b63419741877cd3e1043fb962108d54d514ef8306bc8afb86e10"
+  }
+}
