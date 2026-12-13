@@ -1,0 +1,6 @@
+    Finished `release` profile [optimized] target(s) in 0.06s
+
+thread 'main' (2159502) panicked at src/main.rs:183:9:
+assertion failed: counts[0] > 0 && counts[1] >= counts[0]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+{"exit_code": 101, "elapsed_seconds": 0.31459573516622186, "max_rss_kib": 43012, "user_seconds": 0.165867, "system_seconds": 0.07498099999999999, "major_faults": 0, "minor_faults": 12466}
