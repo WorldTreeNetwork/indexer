@@ -265,6 +265,7 @@ struct Inner {
     index_torrent: crate::index_torrent::Runtime,
     mesh: crate::mesh::Runtime,
     ranked: crate::ranked::Runtime,
+    library: crate::library::Runtime,
     forwarded_for_scope: crate::client_addr::ForwardedForScope,
 }
 
@@ -294,6 +295,7 @@ impl AppState {
         mesh.note_manifest(*snap.id());
         let snap = Arc::new(snap);
         let ranked = crate::ranked::Runtime::new(cfg.search.clone(), data, snap.clone());
+        let library = crate::library::Runtime::new(cfg.library.clone(), data, ranked.root())?;
         Ok(AppState(Arc::new(Inner {
             data: data.to_path_buf(),
             key,
@@ -301,6 +303,7 @@ impl AppState {
             current: ArcSwap::from_pointee(Edition {
                 snapshot: snap,
                 ranked: None,
+                library: None,
             }),
             edition_gate: Mutex::new(()),
             reload_lock: Mutex::new(()),
@@ -309,6 +312,7 @@ impl AppState {
             index_torrent: crate::index_torrent::Runtime::new(cfg.index_torrent.clone()),
             mesh,
             ranked,
+            library,
             forwarded_for_scope: cfg.forwarded_for_scope,
         })))
     }
@@ -354,6 +358,29 @@ impl AppState {
         self.0.current.store(Arc::new(Edition {
             snapshot: cur.snapshot.clone(),
             ranked: Some(r),
+            library: cur.library.clone().filter(|r| r.compatible(&cur.snapshot)),
+        }));
+        true
+    }
+
+    pub fn library(&self) -> &crate::library::Runtime {
+        &self.0.library
+    }
+
+    pub(crate) fn publish_library(&self, r: Arc<crate::library::Reader>) -> bool {
+        let _gate = self
+            .0
+            .edition_gate
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        let cur = self.0.current.load_full();
+        if r.acquire(&cur.snapshot).is_err() {
+            return false;
+        }
+        self.0.current.store(Arc::new(Edition {
+            snapshot: cur.snapshot.clone(),
+            ranked: cur.ranked.clone(),
+            library: Some(r),
         }));
         true
     }
@@ -474,6 +501,13 @@ impl AppState {
                     self.0.current.store(Arc::new(Edition {
                         snapshot: snap.clone(),
                         ranked,
+                        library: self
+                            .0
+                            .current
+                            .load()
+                            .library
+                            .clone()
+                            .filter(|r| r.compatible(&snap)),
                     }));
                 }
                 self.0.ranked.adopted(snap);

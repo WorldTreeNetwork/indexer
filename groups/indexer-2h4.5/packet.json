@@ -1,0 +1,31 @@
+{
+  "node_id": "indexer-2h4.5",
+  "campaign_id": "indexer-2h4",
+  "change_id": "add-library-index",
+  "capability": "serve-http",
+  "role": "worker",
+  "rigor": "architecture",
+  "constraints": {
+    "permission": "write",
+    "paths": [
+      "crates/index-server/",
+      "Cargo.lock",
+      "ARCHITECTURE.md",
+      "openspec/changes/add-library-index/",
+      "groups/indexer-2h4.5/"
+    ],
+    "do_not": [
+      "push",
+      "fold",
+      "production"
+    ]
+  },
+  "acceptance": {
+    "command": "cargo test -p index-server"
+  },
+  "anchors": [
+    "openspec/changes/add-library-index/design.md#round-1-safety-amendments-f1f3",
+    "openspec/changes/add-library-index/steer.md",
+    "openspec/changes/add-library-index/reviews/2026-12-14-round2-advise.md"
+  ]
+}

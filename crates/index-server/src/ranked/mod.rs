@@ -224,6 +224,7 @@ pub struct Runtime {
     /// The newest adopted snapshot, for the indexer. Sending never blocks.
     notify: watch::Sender<Arc<Snapshot>>,
     stats: Stats,
+    pub(crate) rebuilding: std::sync::atomic::AtomicBool,
 }
 
 impl Runtime {
@@ -236,6 +237,7 @@ impl Runtime {
             root,
             notify,
             stats: Stats::default(),
+            rebuilding: std::sync::atomic::AtomicBool::new(false),
         }
     }
 
@@ -396,6 +398,7 @@ impl RankedReader {
 pub struct Edition {
     pub snapshot: Arc<Snapshot>,
     pub ranked: Option<Arc<RankedReader>>,
+    pub library: Option<Arc<crate::library::Reader>>,
 }
 
 #[cfg(test)]

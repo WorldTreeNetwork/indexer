@@ -560,3 +560,74 @@ relied on. A shrink refusal preserves fetch state for --allow-shrink without
 refetching. Query/projection changes require --replace after a finished sweep,
 create a new lineage, and keep generation increasing. Short and prose are both
 supported; neither proves language/year population coverage or production fit.
+
+## ADR-006: optional recoverable combined library index
+
+Campaign indexer-2h4, Decisions 2, 5 and 6. Initial architecture by Fable 5.2,
+reconciled by Codex; independent fable-arch-review accepted round 2 of
+`add-library-index`. This is bounded local implementation, not production
+capacity approval. The 26c2c30 repeated-corpus trial does not establish host fit.
+
+The optional `index-server serve --library DIR` source is the ADR-005 corpus.
+It requires `--library-index-max-bytes N` and `--library-max-lag-secs N`, both
+positive. Without the source flag there is no library task, directory or reader.
+Existing title and Torznab paths stay unchanged. Derived files live under
+`<data>/library-index` or `--library-index-dir`, disjoint from source/title files.
+
+One full streaming join creates one document per visible signed identifier.
+Enrichment binds both identifier and infohash; orphans cannot create records.
+`library/1` includes stemmed/plain titles, identifier components, unstemmed
+creator values with 64-position boundaries, subjects, typed year/language,
+and bounded stored evidence. Unknowns remain unknown. `--library-description
+on` adds frequency-only prose postings only with a prose source. No prose
+snippets are stored: successor ranking/HTTP code gets field-and-term evidence.
+Alias expansion is .9 and must bump library normalization and rebuild.
+
+Writer/search threads default to one, heap to 50 MB, minimum rebuild interval
+to 30 seconds. `--library-index-threads`, `--library-search-threads`,
+`--library-writer-heap` (decimal MB), and `--library-rebuild-secs` configure
+validated bounds. Byte checks refuse an oversized generation at batch and
+commit/merge boundaries; they are not a hard disk quota or an OS memory cap.
+Active, rollback and staging generations may coexist, plus externally pinned
+readers. Indexing yields at batches while the title full rebuild flag is set;
+title never waits for library. These are scheduling mechanisms, not host-fit
+claims. Representative load, rollup starvation and availability belong to .11.
+
+Catalogue proof reuses ranked/store's publisher, exact manifest identity,
+chunk-size and unchanged-segment append checks. Matching publisher and lower
+sequence alone are insufficient. Rollups can invalidate proof and force a
+rebuild. Every edition composition checks proof, including title-reader swaps
+and catalogue adoption; query acquisition checks it again. Source lineage,
+normalization, generation, digest and sweep must agree; an equal-generation
+conflict fails closed until a different source version/lineage is supplied.
+Title analyzer-version changes also invalidate the embedded history payload,
+intentionally causing a safe library rebuild.
+
+A source/catalogue change triggers a full replacement; changes during a build
+coalesce rather than restart every append. Publication revalidates inputs,
+then attaches the reader under the edition gate. A static current target does
+not rebuild or expire merely from age. Trailing or transient-source-failure
+readers expire inside per-query acquisition. The conservative persisted lag
+origin is captured before either input is pinned and written in the first
+commit. Restart or repeated reads never reset it. A late change to an old
+current generation can therefore withdraw it immediately for a rebuild. A
+backward clock step before the origin withdraws; a smaller backward step that
+still follows the origin cannot be detected and is accepted. .11 must measure
+the resulting availability cliff and whether rebuilding keeps up.
+
+Generations are immutable random-ID directories. The first commit is
+unverified; the data writer finishes merges, files/directories are synced,
+and disk checksums, schema, count and bounded id/hash probes are checked.
+A separate NoMergePolicy writer stamps verified:true, finishes, and syncs.
+The stamp invariant compares segment identities as a set (metadata order may
+change) and every segment data-file checksum. A focused three-segment test
+validates this. No unverified generation can answer, including on restart.
+Startup also requires a fully validated source. Failures leave a prior reader
+usable only while proof and lag permit. Retained generations support source
+rollback when proof still holds; otherwise rebuild. No signed data is changed.
+
+Successors consume `Edition.library`, acquire a new `QueryReader` for each
+query, then use its searcher/fields/analyzers, typed filter helper, hit evidence
+and matched-fields mechanism. They must bind hits against that same edition's
+served record before returning enrichment; .7 owns hydration and unavailability
+responses. This node defines no ranking order, HTTP mode or UI behavior.

@@ -36,6 +36,7 @@ pub struct Config {
     pub mesh: crate::mesh::MeshSignalConfig,
     /// Ranked title index for `/v1/search` (`--search*` flags).
     pub search: crate::ranked::SearchConfig,
+    pub library: crate::library::Config,
 }
 
 impl Config {
@@ -59,6 +60,7 @@ impl Config {
             index_torrent: Default::default(),
             mesh: Default::default(),
             search: Default::default(),
+            library: Default::default(),
         }
     }
 }

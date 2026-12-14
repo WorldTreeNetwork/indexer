@@ -23,6 +23,7 @@ pub mod gc;
 pub mod http;
 pub mod index_torrent;
 pub mod mesh;
+pub mod library;
 mod proxy_listen;
 mod proxy_protocol;
 pub mod ranked;

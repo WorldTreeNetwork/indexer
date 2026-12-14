@@ -602,6 +602,19 @@ impl Indexer {
     /// answering. Superseded, stopped or failed: the unpublished directory
     /// is deleted (nothing else can hold it).
     fn rebuild(&mut self, target: Arc<Snapshot>) -> Result<Outcome> {
+        struct Reset(crate::state::AppState);
+        impl Drop for Reset {
+            fn drop(&mut self) {
+                self.0
+                    .ranked()
+                    .rebuilding
+                    .store(false, std::sync::atomic::Ordering::SeqCst);
+            }
+        }
+        self.rt()
+            .rebuilding
+            .store(true, std::sync::atomic::Ordering::SeqCst);
+        let _reset = Reset(self.st.clone());
         let n = self.next_n;
         self.next_n += 1;
         let dir = store::gen_dir(&self.root, n);

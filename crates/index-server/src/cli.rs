@@ -64,6 +64,8 @@ pub struct ServeArgs {
     pub mesh: crate::mesh::MeshSignalArgs,
     #[command(flatten)]
     pub search: crate::ranked::SearchArgs,
+    #[command(flatten)]
+    pub library: crate::library::Args,
 }
 
 #[derive(Args, Debug)]
@@ -113,6 +115,7 @@ impl ServeArgs {
             index_torrent: self.index_torrent.to_config(),
             mesh: self.mesh.to_config(),
             search: self.search.to_config(),
+            library: self.library.config()?,
             proxy_protocol: self.client_addr.proxy_protocol,
             forwarded_for_scope: self.client_addr.forwarded_for_scope,
             ..Config::new(&self.data, parse_key(&self.publisher_key)?)
