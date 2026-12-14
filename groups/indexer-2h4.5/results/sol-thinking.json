@@ -1,0 +1,69 @@
+{
+  "node_id": "indexer-2h4.5",
+  "change_id": "add-library-index",
+  "disposition": "pass",
+  "commit": {
+    "sha": "a842efaf27c5caf14ad35a158a15a7fef1408143",
+    "paths": [
+      "ARCHITECTURE.md",
+      "Cargo.lock",
+      "crates/index-server/Cargo.toml",
+      "crates/index-server/src/app.rs",
+      "crates/index-server/src/cli.rs",
+      "crates/index-server/src/config.rs",
+      "crates/index-server/src/lib.rs",
+      "crates/index-server/src/library/mod.rs",
+      "crates/index-server/src/library/schema.rs",
+      "crates/index-server/src/library/store.rs",
+      "crates/index-server/src/library/worker.rs",
+      "crates/index-server/src/ranked/indexer.rs",
+      "crates/index-server/src/ranked/mod.rs",
+      "crates/index-server/src/state.rs",
+      "crates/index-server/tests/library_index.rs",
+      "groups/indexer-2h4.5/packet.json",
+      "openspec/changes/add-library-index/design.md",
+      "openspec/changes/add-library-index/proposal.md",
+      "openspec/changes/add-library-index/reviews/2026-12-14-advise.md",
+      "openspec/changes/add-library-index/reviews/2026-12-14-round2-advise.md",
+      "openspec/changes/add-library-index/specs/serve-http/spec.md",
+      "openspec/changes/add-library-index/steer.md",
+      "openspec/changes/add-library-index/tasks.md"
+    ]
+  },
+  "summary": "Optional configurable combined generations with exact signed identity binding, bounded evidence/filters, proven catalogue history, coalesced refresh, internal per-query lag checks, verified immutable publication and rollback. Unconfigured title/Torznab behavior preserved.",
+  "verified": [
+    "cargo test -p index-server: 236 passed across 17 groups",
+    "final cargo test -p index-server --test library_index: 15 passed",
+    "three-segment no-merge payload stamp test: segment identity set and data-file checksums unchanged",
+    "cargo clippy -p index-server --all-targets -- -D warnings: passed",
+    "scoped rustfmt check, git diff --check and packet lint: passed"
+  ],
+  "reviews": [
+    {
+      "reader": "fable-arch-review",
+      "round": 1,
+      "verdict": "send-back",
+      "path": "openspec/changes/add-library-index/reviews/2026-12-14-advise.md"
+    },
+    {
+      "reader": "fable-arch-review",
+      "round": 2,
+      "verdict": "accept",
+      "path": "openspec/changes/add-library-index/reviews/2026-12-14-round2-advise.md"
+    }
+  ],
+  "handoff": [
+    "Edition.library -> Reader.acquire(snapshot) per query -> QueryReader fields/searcher/analyze/typed filter/hit/matched_fields; hydrate with Hit.binds against same edition snapshot",
+    ".6 owns ranking; .7 HTTP/hydration/unavailability; .9 aliases with normalization rebuild; .11 host capacity, conservative lag availability cliff and rollup starvation"
+  ],
+  "limits": [
+    "Fault hooks test commit boundaries, not hardware power loss",
+    "Byte refusal threshold is not a hard peak-disk or OS memory limit",
+    "Backward clock steps still after build-start cannot be detected",
+    "No production access, fold or push"
+  ],
+  "eyes": [],
+  "signature": {
+    "content_hash": "sha256:75c3b1f042cb3833ecef25f2ca4b1872ed8a64ce7ade856d3a2c25dcb8f64a2d"
+  }
+}
