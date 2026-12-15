@@ -1,0 +1,31 @@
+{
+  "node_id": "indexer-2h4.7",
+  "campaign_id": "indexer-2h4",
+  "change_id": "add-library-search",
+  "capability": "serve-http",
+  "rigor": "architecture",
+  "role": "worker",
+  "constraints": {
+    "permission": "write",
+    "paths": [
+      "crates/index-server/",
+      "ARCHITECTURE.md",
+      "openspec/changes/add-library-search/",
+      "groups/indexer-2h4.7/"
+    ],
+    "do_not": [
+      "push",
+      "fold",
+      "production",
+      "modify frozen ranking.rs"
+    ]
+  },
+  "acceptance": {
+    "command": "cargo test -p index-server --test library_http"
+  },
+  "anchors": [
+    "openspec/changes/add-library-search/design.md",
+    "openspec/changes/add-library-search/steer.md",
+    "openspec/changes/add-library-search/reviews/2026-12-15-round3-advise.md"
+  ]
+}

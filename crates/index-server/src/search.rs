@@ -90,19 +90,49 @@ fn counts_of(recs: &[Record]) -> BTreeMap<String, u64> {
 }
 
 async fn search(State(st): State<AppState>, Query(p): Query<HashMap<String, String>>) -> Response {
+    let library_mode = match p.get("mode").map(String::as_str) {
+        None | Some("") | Some("title") => false,
+        Some("library") => true,
+        _ => return crate::library::http::bad("mode must be title or library"),
+    };
+    let library_params = if library_mode {
+        match crate::library::http::Parameters::parse(&p) {
+            Ok(v) => Some(v),
+            Err(e) => return e,
+        }
+    } else {
+        None
+    };
     let offset = match num(&p, "offset", 0) {
         Ok(v) => v,
-        Err(e) => return e,
+        Err(e) => {
+            return if library_mode {
+                crate::library::http::no_store(e)
+            } else {
+                e
+            }
+        }
     };
     let limit = match num(&p, "limit", LIMIT_DEFAULT as u64) {
         Ok(v) => v.min(LIMIT_MAX as u64),
-        Err(e) => return e,
+        Err(e) => {
+            return if library_mode {
+                crate::library::http::no_store(e)
+            } else {
+                e
+            }
+        }
     };
     let kind = mediatype(&p);
     let q = p.get("q").map(|s| s.trim().to_string()).unwrap_or_default();
     let tokens = tokenize(&q).len();
     if tokens > MAX_TOKENS {
-        return bad(&format!("q has more than {MAX_TOKENS} terms"));
+        let e = bad(&format!("q has more than {MAX_TOKENS} terms"));
+        return if library_mode {
+            crate::library::http::no_store(e)
+        } else {
+            e
+        };
     }
     // One edition for the whole request, loaded before admission.
     let ed = st.edition();
@@ -169,22 +199,31 @@ async fn search(State(st): State<AppState>, Query(p): Query<HashMap<String, Stri
             .collect();
         out.total = kept.len() as u64;
         out.records = page_of(kept, offset, limit);
-        return respond(&snap, out);
+        return respond(&snap, out, library_mode);
     }
 
     if tokens == 0 {
+        if library_params
+            .as_ref()
+            .is_some_and(|p| p.has_metadata_filters)
+        {
+            return crate::library::http::bad("year and language filters need a query");
+        }
         if kind.is_some() {
             if let Some(reader) = ed.ranked.clone() {
-                return ranked(&st, snap, reader, String::new(), kind, out).await;
+                return ranked(&st, snap, reader, String::new(), kind, out, library_mode).await;
             }
         }
-        return respond(&snap, out);
+        return respond(&snap, out, library_mode);
+    }
+    if let Some(params) = library_params {
+        return crate::library::http::ranked(&st, ed, q, params, out).await;
     }
     if let Some(reader) = ed.ranked.clone() {
-        return ranked(&st, snap, reader, q, kind, out).await;
+        return ranked(&st, snap, reader, q, kind, out, false).await;
     }
     if limit == 0 {
-        return respond(&snap, out);
+        return respond(&snap, out, library_mode);
     }
     let window = st.torznab().cfg.max_window;
     // Always scan the whole window: counts and the type filter need every match.
@@ -193,11 +232,11 @@ async fn search(State(st): State<AppState>, Query(p): Query<HashMap<String, Stri
         Ok(v) => v,
         Err(ScanFail::Busy) => {
             out.truncated = Some("busy".into());
-            return respond(&snap, out);
+            return respond(&snap, out, library_mode);
         }
         Err(ScanFail::Budget) => {
             out.truncated = Some("budget".into());
-            return respond(&snap, out);
+            return respond(&snap, out, library_mode);
         }
         Err(ScanFail::ShuttingDown) => {
             return (StatusCode::SERVICE_UNAVAILABLE, "shutting down").into_response()
@@ -228,7 +267,7 @@ async fn search(State(st): State<AppState>, Query(p): Query<HashMap<String, Stri
         out.truncated = Some("window".into());
     }
     out.records = page_of(kept, offset, limit);
-    respond(&snap, out)
+    respond(&snap, out, library_mode)
 }
 
 fn page_of(recs: Vec<Record>, offset: u64, limit: u64) -> Vec<RecordJson> {
@@ -257,6 +296,7 @@ async fn ranked(
     q: String,
     kind: Option<String>,
     mut out: SearchJson,
+    library_mode: bool,
 ) -> Response {
     let browse = q.is_empty();
     out.ranked = !browse;
@@ -286,16 +326,16 @@ async fn ranked(
                 out.truncated = Some("depth".into());
             }
             out.records = records.into_iter().map(RecordJson::from).collect();
-            respond(&snap, out)
+            respond(&snap, out, library_mode)
         }
         Outcome::Busy => {
             out.truncated = Some("busy".into());
-            respond(&snap, out)
+            respond(&snap, out, library_mode)
         }
         Outcome::Budget => {
             tracing::warn!("ranked search over its chunk budget; returning no records");
             out.truncated = Some("budget".into());
-            respond(&snap, out)
+            respond(&snap, out, library_mode)
         }
         Outcome::ShuttingDown => (StatusCode::SERVICE_UNAVAILABLE, "shutting down").into_response(),
         Outcome::Index(e) => {
@@ -306,7 +346,10 @@ async fn ranked(
     }
 }
 
-fn respond(snap: &Snapshot, out: SearchJson) -> Response {
+fn respond(snap: &Snapshot, out: SearchJson, library_mode: bool) -> Response {
+    if library_mode {
+        return crate::library::http::respond(snap, out, None);
+    }
     (
         StatusCode::OK,
         [

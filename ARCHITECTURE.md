@@ -631,3 +631,74 @@ query, then use its searcher/fields/analyzers, typed filter helper, hit evidence
 and matched-fields mechanism. They must bind hits against that same edition's
 served record before returning enrichment; .7 owns hydration and unavailability
 responses. This node defines no ranking order, HTTP mode or UI behavior.
+
+## ADR-007: explicit library HTTP protocol and unsigned result context
+
+Campaign indexer-2h4, Decisions 7–10. Fable 5.2 initial protocol draft,
+reconciled by Codex, independently accepted by fable-arch-review round 3 of
+`add-library-search`. Follows ADR-006 without changing its schema/history/lag
+checks or the frozen `library-ranking/1` policy.
+
+Only `GET /v1/search?mode=library` opts in. Absent, empty or `title` mode keeps
+the existing ten-key response and Torznab behavior. No frontend changes here;
+.8 explicitly requests library mode. Unknown mode is JSON 400. Every library
+request validates the decoded raw `type` at 128 UTF-8 bytes before trimming,
+normalization or exact/hall/ranking precedence. All library validation errors
+and unknown-mode errors are no-store. Library 200 responses are no-cache.
+
+Valid exact infohash/identifier lookups and ordinary empty/hall browsing remain
+independent of library availability. They add `mode:library`, `library:null`;
+exact results ignore valid year/language filters. Clients must disclose that
+fact. Empty supplied filters are invalid; after exact misses, a query with no
+tokens and year/language gets 400. Unused form fields must be omitted.
+
+A missing or expired/unvalidated/conflicting reader gives no-store JSON 503:
+`error:library_unavailable`, `mode:library`, advisory
+`reason:not_configured|not_ready|stale`, `retry:title`, plus the pinned
+`x-manifest-sequence`. No records/total/counts are fabricated. Title retry
+removes mode/year/language/identity, restarts offset zero and discloses that
+those filters were lost. Busy, budget and depth remain distinct 200 outcomes.
+
+The local Mjolnir source at 2b6aca3d, gateway `main.rs` lines 654,
+1172–1196 and 1342–1356, forwards bytes through `run_proxy_local` without
+parsing response status. `deploy/catalog/gateway-catalog.toml` selects that
+TCP-backend path. This supports the local 503 contract only; no production
+calls were made and deployed gateway behavior remains .11 evidence.
+
+One Edition supplies reader and snapshot. Presence and supplied page identity
+are checked before admission; acquisition checks lag/history inside the one
+blocking closure owning the shared search permit. The permit survives client
+disconnect through ranking, hydration and explanation. Depth is the smaller
+of configured search depth and 10000; page limit defaults to 25, caps at 100.
+Hydration uses the shared chunk budget. Busy/budget discard partial records
+and context. A stale outage can consume a permit before acquisition refuses it.
+
+Page identity combines policy and immutable generation, echoed separately.
+Mismatch returns empty generation truncation without a permit and instructs a
+restart. A rebuild changes identity; source rollback may reuse an old one.
+Totals describe the index generation. Hydration gets signed records from the
+same served snapshot, rechecks type and exact identifier/infohash binding,
+and drops stale hits without refill. Index/record corruption is a hard 500.
+Nothing unsigned can change RecordJson or any download target.
+
+`library.context` is separate unsigned JSON, one identifier-keyed row per
+returned record. It carries strong/weak tier (absolute rank before drops),
+metadata state, first three creators capped at 128 UTF-8 bytes each, nullable
+year, language codes and normalized matched term/field context. No description
+snippet or raw subject/date/language text is returned. Creators and terms must
+be rendered as text. The explanation helper guards forward-only postings
+seeks, including terms whose first document follows the current hit.
+
+Year syntax is Y/LO-HI/LO-/-HI, inclusive 1..9999. Whitespace around the full
+value is trimmed; decimal leading zeros are accepted; signs and malformed or
+reversed ranges are rejected. Language accepts up to 32 input items before
+deduplication, trims/case-normalizes ASCII codes and retains deduplicated order.
+No alias resolution here. Filter echoes always have type (null/string, empty
+for unclassified), year (null or inclusive {min,max}) and languages (array).
+
+Library counts and tier totals are fully filtered, unlike title-mode counts.
+Filtering can change whether sparse blending activates, so counts from one
+filter state cannot promise another destination total. .8 must keep every
+hall/All navigable without inventing missing counts or treating the selected
+hall total as All. .9 owns self-excluding facet semantics and alias expansion;
+.11 verifies generation churn, conservative lag availability and serving load.

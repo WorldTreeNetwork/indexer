@@ -1,6 +1,7 @@
 //! Optional unsigned combined index. All query access checks compatibility and lag.
-pub mod schema;
+pub mod http;
 pub mod ranking;
+pub mod schema;
 mod store;
 mod worker;
 use crate::state::Snapshot;
@@ -293,7 +294,7 @@ impl QueryReader<'_> {
                     tantivy::schema::IndexRecordOption::Basic,
                 )? {
                     use tantivy::DocSet;
-                    if postings.seek(addr.doc_id) == addr.doc_id {
+                    if postings.doc() <= addr.doc_id && postings.seek(addr.doc_id) == addr.doc_id {
                         names.push(name.into());
                     }
                 }
