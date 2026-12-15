@@ -1,0 +1,60 @@
+{
+  "schema_version": "1.0",
+  "id": "pkt-indexer-2h4.2-act",
+  "node_id": "indexer-2h4.2",
+  "role": "builder",
+  "requester": {
+    "id": "sol-implement",
+    "kind": "model",
+    "harness": "codex",
+    "signing": {
+      "mode": "stand-in",
+      "stand_in_id": "sol-implement"
+    }
+  },
+  "assignee": {
+    "id": "sol-implement",
+    "kind": "model",
+    "harness": "codex",
+    "signing": {
+      "mode": "stand-in",
+      "stand_in_id": "sol-implement"
+    }
+  },
+  "goal": "Expand offline library search evaluation with graded intent metrics and independently judged held-out cases, preserving the original 13 judgments and provenance.",
+  "anchors": [
+    {
+      "symbol": "crates/index-server/tests/fixtures/library-search/README.md",
+      "invariant": "Original provenance and synthetic baseline; no production metric claims"
+    },
+    {
+      "symbol": "crates/index-server/tests/ranked_search.rs",
+      "invariant": "Preserve original 13 judgments and existing passing tests"
+    }
+  ],
+  "acceptance": {
+    "kind": "command",
+    "command": "cargo test -p index-server --test library_search -- --nocapture"
+  },
+  "out_of_scope": [
+    {
+      "item": "Production ranking, metadata acquisition, UI, deployment",
+      "tracked_as": "indexer-2h4"
+    }
+  ],
+  "constraints": {
+    "permission": "write",
+    "paths": [
+      "crates/index-server/tests/fixtures/library-search/",
+      "crates/index-server/tests/library_search.rs"
+    ],
+    "do_not": [
+      "push",
+      "fold",
+      "fan out",
+      "modify other lanes"
+    ]
+  },
+  "load_class": "intention-critical",
+  "rigor": "brief"
+}

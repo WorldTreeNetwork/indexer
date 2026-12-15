@@ -1,0 +1,27 @@
+{
+  "node": "indexer-2h4.1",
+  "rigor": "brief",
+  "goal": "Measure Archive metadata coverage and acquisition cost",
+  "assignee": {
+    "id": "sol-implement",
+    "harness": "codex"
+  },
+  "constraints": {
+    "paths": [
+      "docs/spikes/library-feed/"
+    ],
+    "do_not": [
+      "push",
+      "deploy",
+      "production mutations"
+    ]
+  },
+  "acceptance": {
+    "command": "python3 docs/spikes/library-feed/sample.py --offline"
+  },
+  "inputs": [
+    "crates/index-crawler/src/scrape.rs",
+    "docs/LEARNINGS.md"
+  ],
+  "campaign": "indexer-2h4"
+}

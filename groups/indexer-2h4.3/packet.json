@@ -1,0 +1,27 @@
+{
+  "node": "indexer-2h4.3",
+  "campaign": "indexer-2h4",
+  "rigor": "brief",
+  "goal": "Measure local Tantivy title/short/prose envelope; adjudicate representative-host hypothesis",
+  "assignee": {
+    "id": "sol-implement",
+    "harness": "codex"
+  },
+  "constraints": {
+    "paths": [
+      "docs/spikes/library-capacity/"
+    ],
+    "do_not": [
+      "push",
+      "deploy",
+      "production access"
+    ]
+  },
+  "inputs": [
+    "docs/spikes/library-feed/capacity-corpus.jsonl",
+    "docs/spikes/library-feed/finding.md"
+  ],
+  "acceptance": {
+    "command": "sh docs/spikes/library-capacity/repro-command.sh"
+  }
+}
