@@ -22,7 +22,7 @@ fn main() -> Result<()> {
     }
     std::fs::create_dir_all(out.join("snapshots"))?;
     let sweep = format!("{:032x}", 0xabcdu128 + u128::from(generation));
-    let mut w = SnapshotWriter::new(std::fs::File::create(out.join("snapshots").join(format!("{sweep}.jsonl")))?)?;
+    let mut w = SnapshotWriter::compressed(std::fs::File::create(out.join("snapshots").join(format!("{sweep}.jsonl.zst")))?)?;
     let mut counters = Counters::default();
     let mut last = String::new();
     while let Some(Reverse((id, i))) = heap.pop() {
@@ -33,7 +33,7 @@ fn main() -> Result<()> {
     }
     let (rows, bytes, sha256) = w.finish()?;
     let projection = suffix.trim_start_matches('-').to_owned();
-    let head = Head { version: VERSION, lineage: a[4].clone(), sweep: sweep.clone(), generation, query: "*:*".into(), projection, file: format!("{sweep}.jsonl"), rows, bytes, sha256, counters };
+    let head = Head { version: VERSION, lineage: a[4].clone(), sweep: sweep.clone(), generation, query: "*:*".into(), projection, file: format!("{sweep}.jsonl.zst"), rows, bytes, sha256, counters };
     std::fs::write(out.join("library.json"), serde_json::to_vec(&head)?)?;
     println!("{}", serde_json::to_string(&head)?);
     Ok(())

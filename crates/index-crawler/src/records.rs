@@ -72,8 +72,20 @@ pub fn normalize_item(item: &Value, chunk_size: u32) -> std::result::Result<Stor
     let title = optional_string(obj.get("title"))?;
     let mediatype = optional_string(obj.get("mediatype"))?;
     let collections = collections_of(obj.get("collection"))?;
-    let updated_unix = item_updated(obj.get("oai_updatedate"), obj.get("publicdate"), obj.get("addeddate"));
-    let mut rec = StoredRecord { identifier, infohash, title, size, mediatype, collections, updated_unix };
+    let updated_unix = item_updated(
+        obj.get("oai_updatedate"),
+        obj.get("publicdate"),
+        obj.get("addeddate"),
+    );
+    let mut rec = StoredRecord {
+        identifier,
+        infohash,
+        title,
+        size,
+        mediatype,
+        collections,
+        updated_unix,
+    };
     fit_record(&mut rec, chunk_size)?;
     Ok(rec)
 }
@@ -286,9 +298,15 @@ pub fn parse_timestamp(s: &str) -> Option<u64> {
             let sign: i64 = if rest.starts_with('+') { 1 } else { -1 };
             let body = &rest[1..];
             let (oh, om) = if body.len() == 5 && body.as_bytes().get(2) == Some(&b':') {
-                (body.get(0..2)?.parse::<i64>().ok()?, body.get(3..5)?.parse::<i64>().ok()?)
+                (
+                    body.get(0..2)?.parse::<i64>().ok()?,
+                    body.get(3..5)?.parse::<i64>().ok()?,
+                )
             } else if body.len() == 4 {
-                (body.get(0..2)?.parse::<i64>().ok()?, body.get(2..4)?.parse::<i64>().ok()?)
+                (
+                    body.get(0..2)?.parse::<i64>().ok()?,
+                    body.get(2..4)?.parse::<i64>().ok()?,
+                )
             } else {
                 return None;
             };
@@ -304,7 +322,8 @@ pub fn parse_timestamp(s: &str) -> Option<u64> {
         return None;
     }
     let days = days_from_civil(y, month, day)?;
-    let unix = days * 86400 + i64::from(hour) * 3600 + i64::from(minute) * 60 + i64::from(second) - offset;
+    let unix =
+        days * 86400 + i64::from(hour) * 3600 + i64::from(minute) * 60 + i64::from(second) - offset;
     u64::try_from(unix).ok()
 }
 
@@ -352,7 +371,8 @@ pub fn write_record(w: &mut impl Write, rec: &StoredRecord) -> io::Result<()> {
     write_str(w, &rec.title)?;
     w.write_all(&rec.size.to_le_bytes())?;
     write_str(w, &rec.mediatype)?;
-    let n = u32::try_from(rec.collections.len()).map_err(|_| io::Error::new(io::ErrorKind::InvalidData, "too many collections"))?;
+    let n = u32::try_from(rec.collections.len())
+        .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, "too many collections"))?;
     w.write_all(&n.to_le_bytes())?;
     for c in &rec.collections {
         write_str(w, c)?;
@@ -372,7 +392,10 @@ pub fn read_record(r: &mut impl Read) -> io::Result<StoredRecord> {
     let mediatype = read_string(r)?;
     let n = read_u32(r)? as usize;
     if n > 100_000 {
-        return Err(io::Error::new(io::ErrorKind::InvalidData, "too many collections"));
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "too many collections",
+        ));
     }
     let mut collections = Vec::with_capacity(n);
     for _ in 0..n {
@@ -393,7 +416,8 @@ pub fn read_record(r: &mut impl Read) -> io::Result<StoredRecord> {
 
 fn write_str(w: &mut impl Write, s: &str) -> io::Result<()> {
     let b = s.as_bytes();
-    let n = u32::try_from(b.len()).map_err(|_| io::Error::new(io::ErrorKind::InvalidData, "string too long"))?;
+    let n = u32::try_from(b.len())
+        .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, "string too long"))?;
     w.write_all(&n.to_le_bytes())?;
     w.write_all(b)?;
     Ok(())
@@ -408,7 +432,10 @@ fn read_u32(r: &mut impl Read) -> io::Result<u32> {
 fn read_string(r: &mut impl Read) -> io::Result<String> {
     let n = read_u32(r)? as usize;
     if n > MAX_FIELD {
-        return Err(io::Error::new(io::ErrorKind::InvalidData, "string too long"));
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "string too long",
+        ));
     }
     let mut b = vec![0u8; n];
     r.read_exact(&mut b)?;
@@ -444,7 +471,9 @@ mod tests {
             }
         }
         if lo != lo2 {
-            return Err(anyhow!("encoded length disagrees with SegmentBuilder: builder {lo}, local {lo2}"));
+            return Err(anyhow!(
+                "encoded length disagrees with SegmentBuilder: builder {lo}, local {lo2}"
+            ));
         }
         Ok(())
     }
@@ -468,7 +497,10 @@ mod tests {
 
     fn builder_accepts(title_len: usize, cs: u32) -> bool {
         let rec = sample(title_len);
-        let cfg = BuildConfig { chunk_size: cs, max_entries: 8 };
+        let cfg = BuildConfig {
+            chunk_size: cs,
+            max_entries: 8,
+        };
         let mut store = MemStore::new();
         let mut b = match SegmentBuilder::new(cfg, 1, &mut store) {
             Ok(b) => b,

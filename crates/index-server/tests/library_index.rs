@@ -26,9 +26,12 @@ fn source(
 ) -> Head {
     fs::create_dir_all(dir.join("snapshots")).unwrap();
     let sweep = format!("{generation:032x}");
-    let file = format!("{sweep}.jsonl");
+    // This suite builds from the compressed form the crawler writes; the other library suites
+    // keep uncompressed version 1 fixtures, which the reader must still accept.
+    let file = library_format::snapshot_name(VERSION, &sweep).unwrap();
     let mut w =
-        SnapshotWriter::new(File::create(dir.join("snapshots").join(&file)).unwrap()).unwrap();
+        SnapshotWriter::compressed(File::create(dir.join("snapshots").join(&file)).unwrap())
+            .unwrap();
     for r in records {
         w.push(&Row {
             identifier: r.identifier.clone(),
@@ -313,8 +316,8 @@ fn creator_boundaries_plain_title_and_description_off() {
         .unwrap()
         .unwrap();
     r.creator = Field::source(Some(&json!(["Alice Smith", "Bob Jones"])), true);
-    let mut w = SnapshotWriter::new(
-        File::create(path.join("snapshots/00000000000000000000000000000001.jsonl")).unwrap(),
+    let mut w = SnapshotWriter::compressed(
+        File::create(path.join("snapshots/00000000000000000000000000000001.jsonl.zst")).unwrap(),
     )
     .unwrap();
     w.push(&r).unwrap();

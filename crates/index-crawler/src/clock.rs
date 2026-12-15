@@ -16,7 +16,9 @@ pub struct SystemClock {
 
 impl SystemClock {
     pub fn new() -> Self {
-        Self { start: Instant::now() }
+        Self {
+            start: Instant::now(),
+        }
     }
 }
 
@@ -54,7 +56,11 @@ pub struct ManualClock {
 
 impl Default for ManualClock {
     fn default() -> Self {
-        Self { now: 1_700_000_000, mono: 0, sleeps: Vec::new() }
+        Self {
+            now: 1_700_000_000,
+            mono: 0,
+            sleeps: Vec::new(),
+        }
     }
 }
 
@@ -69,6 +75,8 @@ impl Clock for ManualClock {
 
     fn sleep(&mut self, delay: Duration) {
         self.sleeps.push(delay);
-        self.mono = self.mono.saturating_add(u64::try_from(delay.as_millis()).unwrap_or(u64::MAX));
+        self.mono = self
+            .mono
+            .saturating_add(u64::try_from(delay.as_millis()).unwrap_or(u64::MAX));
     }
 }

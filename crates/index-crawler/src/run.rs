@@ -49,12 +49,17 @@ pub fn run<T: ScrapeTransport, C: Clock>(
     if opts.max_entries == 0 {
         bail!("max_entries must be at least 1");
     }
-    let cfg = BuildConfig { chunk_size: opts.chunk_size, max_entries: opts.max_entries };
-    cfg.validate().map_err(|e| anyhow!("bad build config: {e}"))?;
+    let cfg = BuildConfig {
+        chunk_size: opts.chunk_size,
+        max_entries: opts.max_entries,
+    };
+    cfg.validate()
+        .map_err(|e| anyhow!("bad build config: {e}"))?;
     state::distinct_dirs(&opts.data, &opts.state)?;
 
     if opts.mode == Mode::Rollup {
-        let catalog = state::load_catalog(&opts.state)?.context("rollup requires a catalog from a published full")?;
+        let catalog = state::load_catalog(&opts.state)?
+            .context("rollup requires a catalog from a published full")?;
         check_key(&catalog, key)?;
         if opts.chunk_size != catalog.chunk_size || opts.max_entries != catalog.max_entries {
             bail!("chunk size and max_entries must match the catalog");
@@ -82,8 +87,18 @@ pub fn run<T: ScrapeTransport, C: Clock>(
     let mut catalog = state::load_catalog(&opts.state)?;
     let installed = load_installed(&opts.data, key)?;
     let query = match opts.mode {
-        Mode::Full => prepare_full(opts, key, catalog.as_ref(), installed.as_ref().map(|(_, m)| m))?,
-        Mode::Refresh => prepare_refresh(opts, key, catalog.as_ref(), installed.as_ref().map(|(_, m)| m))?,
+        Mode::Full => prepare_full(
+            opts,
+            key,
+            catalog.as_ref(),
+            installed.as_ref().map(|(_, m)| m),
+        )?,
+        Mode::Refresh => prepare_refresh(
+            opts,
+            key,
+            catalog.as_ref(),
+            installed.as_ref().map(|(_, m)| m),
+        )?,
         Mode::Rollup => unreachable!("rollup returned above"),
     };
 
@@ -94,9 +109,16 @@ pub fn run<T: ScrapeTransport, C: Clock>(
     }
     let mut crawl = if let Some(existing) = crawl {
         if existing.mode != state::mode_name(opts.mode) {
-            bail!("in-progress {} crawl is in this state directory; delete it to start {}", existing.mode, state::mode_name(opts.mode));
+            bail!(
+                "in-progress {} crawl is in this state directory; delete it to start {}",
+                existing.mode,
+                state::mode_name(opts.mode)
+            );
         }
-        if existing.query != query || existing.scrape_url != opts.scrape_url || existing.page_size != opts.page_size {
+        if existing.query != query
+            || existing.scrape_url != opts.scrape_url
+            || existing.page_size != opts.page_size
+        {
             bail!("in-progress crawl used a different query or page size; delete the state directory to start over");
         }
         if existing.chunk_size != opts.chunk_size || existing.max_entries != opts.max_entries {
@@ -106,7 +128,14 @@ pub fn run<T: ScrapeTransport, C: Clock>(
         existing
     } else {
         state::clear_resume(&opts.state)?;
-        let fresh = Crawl::fresh(opts.mode, &query, &opts.scrape_url, opts.page_size, opts.chunk_size, opts.max_entries);
+        let fresh = Crawl::fresh(
+            opts.mode,
+            &query,
+            &opts.scrape_url,
+            opts.page_size,
+            opts.chunk_size,
+            opts.max_entries,
+        );
         state::save_crawl(&opts.state, &fresh)?;
         fresh
     };
@@ -125,10 +154,25 @@ pub fn run<T: ScrapeTransport, C: Clock>(
                 crawl.cursor.as_deref(),
                 &fields,
             );
-            let body = fetch_body(transport, clock, &mut last_request, opts.min_interval, &url, &opts.user_agent)?;
-            match accept_page(&body, crawl.prev_last_id.as_deref(), opts.chunk_size, &crawl.query) {
+            let body = fetch_body(
+                transport,
+                clock,
+                &mut last_request,
+                opts.min_interval,
+                &url,
+                &opts.user_agent,
+            )?;
+            match accept_page(
+                &body,
+                crawl.prev_last_id.as_deref(),
+                opts.chunk_size,
+                &crawl.query,
+            ) {
                 Ok(accepted) => {
-                    state::write_page(&state::page_path(&opts.state, crawl.next_page), &accepted.records)?;
+                    state::write_page(
+                        &state::page_path(&opts.state, crawl.next_page),
+                        &accepted.records,
+                    )?;
                     crawl.next_page += 1;
                     if let Some(last) = accepted.last_id {
                         crawl.prev_last_id = Some(last);
@@ -170,7 +214,10 @@ pub fn run<T: ScrapeTransport, C: Clock>(
         return Ok(report_from(&crawl, records, false, false));
     }
     if opts.mode == Mode::Full {
-        let old = installed.as_ref().map(|(_, m)| publish::manifest_record_count(m)).unwrap_or(0);
+        let old = installed
+            .as_ref()
+            .map(|(_, m)| publish::manifest_record_count(m))
+            .unwrap_or(0);
         if below_min(old, records, opts.min_percent) && !opts.allow_shrink {
             bail!(
                 "refusing to publish {records} records over {old}; below {}% of the installed index (pass --allow-shrink to override)",
@@ -234,7 +281,9 @@ pub fn run<T: ScrapeTransport, C: Clock>(
 
     let mut rolled_up = false;
     if opts.mode == Mode::Refresh && opts.rollup_after > 0 {
-        let delta = segments.len().saturating_sub(catalog.base_segments as usize);
+        let delta = segments
+            .len()
+            .saturating_sub(catalog.base_segments as usize);
         if delta >= opts.rollup_after as usize {
             rolled_up = publish::rollup(
                 &opts.data,
@@ -262,11 +311,19 @@ fn report_from(crawl: &Crawl, records: u64, published: bool, rolled_up: bool) ->
     }
 }
 
-fn prepare_full(opts: &Options, key: &SigningKey, catalog: Option<&Catalog>, manifest: Option<&Manifest>) -> Result<String> {
+fn prepare_full(
+    opts: &Options,
+    key: &SigningKey,
+    catalog: Option<&Catalog>,
+    manifest: Option<&Manifest>,
+) -> Result<String> {
     if let Some(catalog) = catalog {
         check_key(catalog, key)?;
         if catalog.query != opts.query && !opts.replace {
-            bail!("query differs from the catalog ({}); pass --replace to change it", catalog.query);
+            bail!(
+                "query differs from the catalog ({}); pass --replace to change it",
+                catalog.query
+            );
         }
     }
     if let Some(manifest) = manifest {
@@ -277,12 +334,19 @@ fn prepare_full(opts: &Options, key: &SigningKey, catalog: Option<&Catalog>, man
     Ok(opts.query.clone())
 }
 
-fn prepare_refresh(opts: &Options, key: &SigningKey, catalog: Option<&Catalog>, manifest: Option<&Manifest>) -> Result<String> {
+fn prepare_refresh(
+    opts: &Options,
+    key: &SigningKey,
+    catalog: Option<&Catalog>,
+    manifest: Option<&Manifest>,
+) -> Result<String> {
     let catalog = catalog.context("refresh requires a catalog from a published full")?;
     let manifest = manifest.context("refresh requires an installed manifest")?;
     check_key(catalog, key)?;
     if catalog.watermark_unix == 0 {
-        bail!("refresh refused: the catalog watermark is 0 (no parseable item timestamp); run full");
+        bail!(
+            "refresh refused: the catalog watermark is 0 (no parseable item timestamp); run full"
+        );
     }
     if opts.chunk_size != catalog.chunk_size || opts.chunk_size != manifest.chunk_size {
         bail!("chunk size does not match the catalog and the installed manifest");
@@ -290,7 +354,11 @@ fn prepare_refresh(opts: &Options, key: &SigningKey, catalog: Option<&Catalog>, 
     if opts.max_entries != catalog.max_entries {
         bail!("max_entries does not match the catalog");
     }
-    let day = records::unix_to_date(catalog.watermark_unix.saturating_sub(opts.overlap.as_secs()));
+    let day = records::unix_to_date(
+        catalog
+            .watermark_unix
+            .saturating_sub(opts.overlap.as_secs()),
+    );
     Ok(format!("{} AND oai_updatedate:[{day} TO *]", catalog.query))
 }
 
@@ -301,11 +369,15 @@ fn check_key(catalog: &Catalog, key: &SigningKey) -> Result<()> {
     Ok(())
 }
 
-fn load_installed(data: &std::path::Path, key: &SigningKey) -> Result<Option<(SignedManifest, Manifest)>> {
+fn load_installed(
+    data: &std::path::Path,
+    key: &SigningKey,
+) -> Result<Option<(SignedManifest, Manifest)>> {
     if !store::manifest_path(data).exists() {
         return Ok(None);
     }
-    let pair = store::read_manifest(data, &key.verifying_key()).context("installed manifest was not signed by this key")?;
+    let pair = store::read_manifest(data, &key.verifying_key())
+        .context("installed manifest was not signed by this key")?;
     Ok(Some(pair))
 }
 
@@ -319,9 +391,15 @@ struct Accepted {
     max_updated: u64,
 }
 
-fn accept_page(body: &[u8], prev_last: Option<&str>, chunk_size: u32, query: &str) -> std::result::Result<Accepted, String> {
+fn accept_page(
+    body: &[u8],
+    prev_last: Option<&str>,
+    chunk_size: u32,
+    query: &str,
+) -> std::result::Result<Accepted, String> {
     let parsed = scrape::parse_page(body).map_err(|e| e.to_string())?;
-    let last_id = scrape::check_order(&parsed.items, prev_last, parsed.cursor.as_deref()).map_err(|e| e.to_string())?;
+    let last_id = scrape::check_order(&parsed.items, prev_last, parsed.cursor.as_deref())
+        .map_err(|e| e.to_string())?;
     scrape::check_page(&parsed.items, query).map_err(|e| e.to_string())?;
     let mut records = Vec::new();
     let mut skipped_bad = 0u64;
@@ -339,7 +417,15 @@ fn accept_page(body: &[u8], prev_last: Option<&str>, chunk_size: u32, query: &st
             Err(Skip::Oversize) => skipped_oversize += 1,
         }
     }
-    Ok(Accepted { records, last_id, cursor: parsed.cursor, skipped_bad, skipped_no_btih, skipped_oversize, max_updated })
+    Ok(Accepted {
+        records,
+        last_id,
+        cursor: parsed.cursor,
+        skipped_bad,
+        skipped_no_btih,
+        skipped_oversize,
+        max_updated,
+    })
 }
 
 fn fetch_body<T: ScrapeTransport, C: Clock>(
@@ -353,7 +439,12 @@ fn fetch_body<T: ScrapeTransport, C: Clock>(
     let mut fallback = 0u32;
     for attempt in 1..=8 {
         pace(clock, last_request, min_interval);
-        let request = ScrapeRequest { url, user_agent, cache_control: CACHE_CONTROL, pragma: PRAGMA };
+        let request = ScrapeRequest {
+            url,
+            user_agent,
+            cache_control: CACHE_CONTROL,
+            pragma: PRAGMA,
+        };
         match transport.get(&request) {
             Ok(resp) if resp.status == 200 => return Ok(resp.body),
             Ok(resp) if resp.status == 429 || (500..600).contains(&resp.status) => {

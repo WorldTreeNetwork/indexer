@@ -14,7 +14,7 @@
 use anyhow::{bail, Context, Result};
 use index_format::{chunk::ChunkId, VerifyingKey};
 use index_server::{ranked::entries::Merged, AppState};
-use library_format::{Counters, Field, Head, Reader, Row, VERSION};
+use library_format::{Counters, Field, Head, Reader, Row, PLAIN_VERSION as VERSION};
 use sha2::{Digest, Sha256};
 use std::collections::HashMap;
 use std::io::{BufRead, BufWriter, Write};

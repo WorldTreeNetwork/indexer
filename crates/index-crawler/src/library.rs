@@ -5,7 +5,7 @@ use crate::{
 };
 use anyhow::{bail, Context, Result};
 use library_format::{
-    Counters, Field, Head, Reader, Row, SnapshotWriter, IDENTIFIER_BYTES, VERSION,
+    snapshot_name, Counters, Field, Head, Reader, Row, SnapshotWriter, IDENTIFIER_BYTES, VERSION,
 };
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -54,6 +54,7 @@ impl Options {
         }
     }
 }
+const SPOOL_LEVEL: i32 = 3;
 #[derive(Default)]
 pub struct Hooks {
     pub stop_after_pages: Option<u32>,
@@ -267,10 +268,20 @@ pub fn run<T: ScrapeTransport, C: Clock>(
     let checkpoint = o.library.join("sweep.json");
     let mut sweep: Sweep = if checkpoint.exists() {
         let s: Sweep = load(&checkpoint)?;
-        if s.version != VERSION
-            || s.sweep.is_empty()
-            || !s.sweep.bytes().all(|b| b.is_ascii_hexdigit())
-        {
+        // A sweep whose snapshot is already installed only needs its leftovers removed,
+        // whatever format wrote them.
+        if s.version != VERSION && installed.as_ref().is_some_and(|head| head.sweep == s.sweep) {
+            cleanup(&o.library)?;
+            return Ok(installed.unwrap());
+        }
+        if s.version != VERSION {
+            bail!(
+                "library checkpoint has format version {}, this crawler writes {}; start in a clean directory",
+                s.version,
+                VERSION
+            );
+        }
+        if s.sweep.is_empty() || !s.sweep.bytes().all(|b| b.is_ascii_hexdigit()) {
             bail!("invalid library checkpoint");
         }
         if s.url != o.scrape_url || s.query != o.query || s.projection != o.projection() {
@@ -321,7 +332,7 @@ pub fn run<T: ScrapeTransport, C: Clock>(
         let entry = entry?;
         let name = entry.file_name().to_string_lossy().into_owned();
         if let Some(n) = name
-            .strip_suffix(".json")
+            .strip_suffix(".json.zst")
             .and_then(|n| n.parse::<u32>().ok())
         {
             if n >= sweep.page {
@@ -422,7 +433,11 @@ pub fn run<T: ScrapeTransport, C: Clock>(
             }
         }
         let page_bytes = serde_json::to_vec(&Page { rows })?;
-        atomic(&pages.join(format!("{:08}.json", sweep.page)), &page_bytes)?;
+        // The chain covers decoded bytes; only the stored form is compressed.
+        atomic(
+            &pages.join(format!("{:08}.json.zst", sweep.page)),
+            &zstd::encode_all(&page_bytes[..], SPOOL_LEVEL)?,
+        )?;
         sweep.chain = chain(&sweep.chain, &page_bytes);
         sweep.page += 1;
         sweep.done = p.cursor.is_none();
@@ -438,14 +453,14 @@ pub fn run<T: ScrapeTransport, C: Clock>(
     let snapshots = o.library.join("snapshots");
     fs::create_dir_all(&snapshots)?;
     sync_dir(&o.library)?;
-    let name = format!("{}.jsonl", sweep.sweep);
+    let name = snapshot_name(VERSION, &sweep.sweep).context("snapshot name")?;
     let tmp = snapshots.join(format!("{}.tmp", sweep.sweep));
-    let mut writer = SnapshotWriter::new(File::create(&tmp)?)?;
+    let mut writer = SnapshotWriter::compressed(File::create(&tmp)?)?;
     let mut checked_chain = String::new();
     for n in 0..sweep.page {
-        let path = pages.join(format!("{n:08}.json"));
+        let path = pages.join(format!("{n:08}.json.zst"));
         let mut bytes = Vec::new();
-        File::open(path)?
+        zstd::Decoder::new(File::open(path)?)?
             .take(128 * 1024 * 1024 + 1)
             .read_to_end(&mut bytes)?;
         if bytes.len() > 128 * 1024 * 1024 {

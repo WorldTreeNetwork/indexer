@@ -10,8 +10,8 @@ use std::sync::Arc;
 
 use anyhow::{anyhow, bail, Context, Result};
 use index_format::{
-    compact, BuildConfig, ChunkId, ChunkRef, ChunkSink, ChunkSource, Index, Manifest, SegmentBuilder,
-    SegmentDesc, SignedManifest, SigningKey, VerifyingKey,
+    compact, BuildConfig, ChunkId, ChunkRef, ChunkSink, ChunkSource, Index, Manifest,
+    SegmentBuilder, SegmentDesc, SignedManifest, SigningKey, VerifyingKey,
 };
 use index_server::store::{self, Publisher};
 
@@ -30,7 +30,11 @@ pub fn public_hex(key: &SigningKey) -> String {
 }
 
 pub fn manifest_record_count(manifest: &Manifest) -> u64 {
-    manifest.segments.iter().map(|s| u64::from(s.record_count)).sum()
+    manifest
+        .segments
+        .iter()
+        .map(|s| u64::from(s.record_count))
+        .sum()
 }
 
 pub fn count_sorted(state_dir: &Path, plan: &SortPlan) -> Result<(u64, u64)> {
@@ -49,7 +53,9 @@ struct DiscardSink;
 impl ChunkSink for DiscardSink {
     fn put(&mut self, r: &ChunkRef, bytes: Vec<u8>) -> index_format::Result<()> {
         if ChunkRef::of(&bytes) != *r {
-            return Err(index_format::Error::Sink("rebuilt chunk ref mismatch".into()));
+            return Err(index_format::Error::Sink(
+                "rebuilt chunk ref mismatch".into(),
+            ));
         }
         Ok(())
     }
@@ -62,9 +68,13 @@ struct FileSink {
 impl ChunkSink for FileSink {
     fn put(&mut self, r: &ChunkRef, bytes: Vec<u8>) -> index_format::Result<()> {
         if ChunkRef::of(&bytes) != *r {
-            return Err(index_format::Error::Sink("rollup chunk ref mismatch".into()));
+            return Err(index_format::Error::Sink(
+                "rollup chunk ref mismatch".into(),
+            ));
         }
-        self.file.write_all(&bytes).map_err(|e| index_format::Error::Sink(e.to_string()))
+        self.file
+            .write_all(&bytes)
+            .map_err(|e| index_format::Error::Sink(e.to_string()))
     }
 }
 
@@ -76,7 +86,11 @@ struct Feed {
 
 impl Feed {
     fn open(state_dir: &Path, plan: &SortPlan) -> Result<Self> {
-        Ok(Self { merge: Merge::open(state_dir, plan)?, pending: None, last_id: None })
+        Ok(Self {
+            merge: Merge::open(state_dir, plan)?,
+            pending: None,
+            last_id: None,
+        })
     }
 
     fn pull(&mut self) -> Result<Option<StoredRecord>> {
@@ -95,10 +109,15 @@ impl Feed {
     }
 
     fn take_checked(&mut self) -> Result<Option<StoredRecord>> {
-        let Some(rec) = self.pull()? else { return Ok(None) };
+        let Some(rec) = self.pull()? else {
+            return Ok(None);
+        };
         if let Some(prev) = &self.last_id {
             if rec.identifier.as_bytes() <= prev.as_bytes() {
-                bail!("spooled records are not strictly ascending at {}", rec.identifier);
+                bail!(
+                    "spooled records are not strictly ascending at {}",
+                    rec.identifier
+                );
             }
         }
         self.last_id = Some(rec.identifier.clone());
@@ -173,55 +192,100 @@ pub fn emit_and_install(
         state::save_emit(state_dir, &emit)?;
     }
     if emit.consumed != expected {
-        bail!("emitted {} records but the sorted pages hold {expected}", emit.consumed);
+        bail!(
+            "emitted {} records but the sorted pages hold {expected}",
+            emit.consumed
+        );
     }
     let fresh_segs = segs_from_files(&emit.segments)?;
     let segments = match mode {
         Mode::Full => fresh_segs,
         Mode::Refresh => {
-            let mut all = installed.as_ref().map(|(_, m)| m.segments.clone()).unwrap_or_default();
+            let mut all = installed
+                .as_ref()
+                .map(|(_, m)| m.segments.clone())
+                .unwrap_or_default();
             all.extend(fresh_segs);
             all
         }
         Mode::Rollup => bail!("internal: rollup does not emit a crawl"),
     };
-    let signed = sign_manifest(installed, segments.clone(), emit.created_unix, cfg.chunk_size, key)?;
-    publisher.install(&signed, &key.verifying_key()).context("installing the manifest")?;
+    let signed = sign_manifest(
+        installed,
+        segments.clone(),
+        emit.created_unix,
+        cfg.chunk_size,
+        key,
+    )?;
+    publisher
+        .install(&signed, &key.verifying_key())
+        .context("installing the manifest")?;
     Ok(segments)
 }
 
-fn rebuild_and_check(cfg: BuildConfig, seq: u64, data: &Path, feed: &mut Feed) -> Result<SegmentDesc> {
+fn rebuild_and_check(
+    cfg: BuildConfig,
+    seq: u64,
+    data: &Path,
+    feed: &mut Feed,
+) -> Result<SegmentDesc> {
     let mut sink = DiscardSink;
     let desc = {
-        let mut builder = SegmentBuilder::new(cfg, seq, &mut sink).map_err(|e| anyhow!("segment {seq}: {e}"))?;
+        let mut builder =
+            SegmentBuilder::new(cfg, seq, &mut sink).map_err(|e| anyhow!("segment {seq}: {e}"))?;
         push_until_full(&mut builder, feed)?;
-        builder.finish().map_err(|e| anyhow!("segment {seq}: {e}"))?
+        builder
+            .finish()
+            .map_err(|e| anyhow!("segment {seq}: {e}"))?
     };
-    let desc = desc.ok_or_else(|| anyhow!("segment {seq}: published pack exists but the rebuilt segment is empty"))?;
+    let desc = desc.ok_or_else(|| {
+        anyhow!("segment {seq}: published pack exists but the rebuilt segment is empty")
+    })?;
     verify_pack(data, &desc, cfg.chunk_size)?;
     Ok(desc)
 }
 
-fn write_pack(publisher: &Publisher, cfg: BuildConfig, seq: u64, data: &Path, feed: &mut Feed) -> Result<SegmentDesc> {
+fn write_pack(
+    publisher: &Publisher,
+    cfg: BuildConfig,
+    seq: u64,
+    data: &Path,
+    feed: &mut Feed,
+) -> Result<SegmentDesc> {
     let tmp = store::segments_dir(data).join(format!(".s{seq:020}.seg.tmp"));
     if tmp.exists() {
-        fs::remove_file(&tmp).with_context(|| format!("removing crashed pack tmp {}", tmp.display()))?;
+        fs::remove_file(&tmp)
+            .with_context(|| format!("removing crashed pack tmp {}", tmp.display()))?;
     }
-    let mut writer = publisher.pack_writer(seq).with_context(|| format!("opening pack writer for segment {seq}"))?;
+    let mut writer = publisher
+        .pack_writer(seq)
+        .with_context(|| format!("opening pack writer for segment {seq}"))?;
     let desc = {
-        let mut builder = SegmentBuilder::new(cfg, seq, &mut writer).map_err(|e| anyhow!("segment {seq}: {e}"))?;
+        let mut builder = SegmentBuilder::new(cfg, seq, &mut writer)
+            .map_err(|e| anyhow!("segment {seq}: {e}"))?;
         push_until_full(&mut builder, feed)?;
-        builder.finish().map_err(|e| anyhow!("segment {seq}: {e}"))?
+        builder
+            .finish()
+            .map_err(|e| anyhow!("segment {seq}: {e}"))?
     };
     let desc = desc.ok_or_else(|| anyhow!("segment {seq}: internal empty segment"))?;
-    writer.commit(&desc).with_context(|| format!("committing segment {seq}"))?;
+    writer
+        .commit(&desc)
+        .with_context(|| format!("committing segment {seq}"))?;
     Ok(desc)
 }
 
-fn push_until_full(builder: &mut SegmentBuilder<'_, impl ChunkSink + ?Sized>, feed: &mut Feed) -> Result<()> {
+fn push_until_full(
+    builder: &mut SegmentBuilder<'_, impl ChunkSink + ?Sized>,
+    feed: &mut Feed,
+) -> Result<()> {
     while !builder.is_full() {
-        let Some(rec) = feed.take_checked()? else { break };
-        builder.push(rec.entry()).map_err(|e| anyhow!("pushing {}: {e}", rec.identifier))?;
+        let Some(rec) = feed.take_checked()? else {
+            break;
+        };
+        builder
+            .push(rec.entry())
+            .map_err(|e| anyhow!("pushing {}: {e}", rec.identifier))?;
     }
     Ok(())
 }
@@ -232,13 +296,21 @@ fn verify_pack(data: &Path, desc: &SegmentDesc, chunk_size: u32) -> Result<()> {
     let want = desc.chunks.len() as u64 * u64::from(chunk_size);
     let have = file.metadata().map(|m| m.len()).unwrap_or(0);
     if have != want {
-        bail!("segment {}: {} is {have} bytes, rebuilt segment needs {want}", desc.seq, path.display());
+        bail!(
+            "segment {}: {} is {have} bytes, rebuilt segment needs {want}",
+            desc.seq,
+            path.display()
+        );
     }
     let mut buf = vec![0u8; chunk_size as usize];
     for (i, expected) in desc.chunks.iter().enumerate() {
-        file.read_exact(&mut buf).with_context(|| format!("reading chunk {i} of segment {}", desc.seq))?;
+        file.read_exact(&mut buf)
+            .with_context(|| format!("reading chunk {i} of segment {}", desc.seq))?;
         if ChunkRef::of(&buf) != *expected {
-            bail!("segment {}: pack bytes differ from the rebuilt segment at chunk {i}", desc.seq);
+            bail!(
+                "segment {}: pack bytes differ from the rebuilt segment at chunk {i}",
+                desc.seq
+            );
         }
     }
     Ok(())
@@ -253,16 +325,22 @@ fn sign_manifest(
 ) -> Result<SignedManifest> {
     let manifest = if let Some((signed, current)) = installed {
         if current.chunk_size != chunk_size {
-            bail!("chunk size {chunk_size} does not match the installed manifest ({})", current.chunk_size);
+            bail!(
+                "chunk size {chunk_size} does not match the installed manifest ({})",
+                current.chunk_size
+            );
         }
         current.successor(signed.id(), segments, created_unix)
     } else {
-        let mut genesis = Manifest::genesis(key.verifying_key().to_bytes(), chunk_size, created_unix);
+        let mut genesis =
+            Manifest::genesis(key.verifying_key().to_bytes(), chunk_size, created_unix);
         genesis.sequence = 1;
         genesis.segments = segments;
         genesis
     };
-    manifest.sign(key).map_err(|e| anyhow!("signing the manifest: {e}"))
+    manifest
+        .sign(key)
+        .map_err(|e| anyhow!("signing the manifest: {e}"))
 }
 
 pub fn high_water(data: &Path, manifest: Option<&Manifest>) -> u64 {
@@ -304,7 +382,10 @@ fn seg_to_file(seg: &SegmentDesc) -> SegFile {
         chunks: seg
             .chunks
             .iter()
-            .map(|c| ChunkFile { root: c.root.to_hex(), sha1: hex_encode(&c.sha1) })
+            .map(|c| ChunkFile {
+                root: c.root.to_hex(),
+                sha1: hex_encode(&c.sha1),
+            })
             .collect(),
     }
 }
@@ -317,7 +398,8 @@ fn seg_from_file(file: &SegFile) -> Result<SegmentDesc> {
     let mut chunks = Vec::with_capacity(file.chunks.len());
     for chunk in &file.chunks {
         let root = ChunkId::from_hex(&chunk.root).context("bad chunk root in emit checkpoint")?;
-        let sha = hex_decode_fixed::<20>(&chunk.sha1).context("bad chunk sha1 in emit checkpoint")?;
+        let sha =
+            hex_decode_fixed::<20>(&chunk.sha1).context("bad chunk sha1 in emit checkpoint")?;
         chunks.push(ChunkRef { root, sha1: sha });
     }
     Ok(SegmentDesc {
@@ -373,18 +455,26 @@ pub fn rollup(
         fs::remove_file(&tmp_path).with_context(|| format!("removing {}", tmp_path.display()))?;
     }
     let descs = {
-        let file = File::create(&tmp_path).with_context(|| format!("creating {}", tmp_path.display()))?;
-        let mut sink = FileSink { file: std::io::BufWriter::new(file) };
+        let file =
+            File::create(&tmp_path).with_context(|| format!("creating {}", tmp_path.display()))?;
+        let mut sink = FileSink {
+            file: std::io::BufWriter::new(file),
+        };
         let range = base..manifest.segments.len();
-        let descs = compact(&index, range, cfg, first_seq, &mut sink).map_err(|e| anyhow!("rollup: {e}"))?;
+        let descs = compact(&index, range, cfg, first_seq, &mut sink)
+            .map_err(|e| anyhow!("rollup: {e}"))?;
         sink.file.flush().context("flushing rollup output")?;
-        sink.file.get_ref().sync_all().context("syncing rollup output")?;
+        sink.file
+            .get_ref()
+            .sync_all()
+            .context("syncing rollup output")?;
         descs
     };
     if descs.is_empty() {
         bail!("rollup produced no segments");
     }
-    let mut input = File::open(&tmp_path).with_context(|| format!("reading {}", tmp_path.display()))?;
+    let mut input =
+        File::open(&tmp_path).with_context(|| format!("reading {}", tmp_path.display()))?;
     for desc in &descs {
         let tmp = store::segments_dir(data).join(format!(".s{:020}.seg.tmp", desc.seq));
         if tmp.exists() {
@@ -393,19 +483,33 @@ pub fn rollup(
         let mut writer = publisher.pack_writer(desc.seq)?;
         let mut buf = vec![0u8; cfg.chunk_size as usize];
         for (i, expected) in desc.chunks.iter().enumerate() {
-            input.read_exact(&mut buf).with_context(|| format!("reading rollup chunk {i} of segment {}", desc.seq))?;
+            input
+                .read_exact(&mut buf)
+                .with_context(|| format!("reading rollup chunk {i} of segment {}", desc.seq))?;
             let got = ChunkRef::of(&buf);
             if got != *expected {
-                bail!("rollup segment {} chunk {i} does not match the descriptor", desc.seq);
+                bail!(
+                    "rollup segment {} chunk {i} does not match the descriptor",
+                    desc.seq
+                );
             }
-            ChunkSink::put(&mut writer, &got, buf.clone()).map_err(|e| anyhow!("writing rollup chunk: {e}"))?;
+            ChunkSink::put(&mut writer, &got, buf.clone())
+                .map_err(|e| anyhow!("writing rollup chunk: {e}"))?;
         }
         writer.commit(desc)?;
     }
     let mut segments = manifest.segments[..base].to_vec();
     segments.extend(descs);
-    let signed = sign_manifest(&Some((signed, manifest)), segments, created_unix, cfg.chunk_size, key)?;
-    publisher.install(&signed, &key.verifying_key()).context("installing the rolled-up manifest")?;
+    let signed = sign_manifest(
+        &Some((signed, manifest)),
+        segments,
+        created_unix,
+        cfg.chunk_size,
+        key,
+    )?;
+    publisher
+        .install(&signed, &key.verifying_key())
+        .context("installing the rolled-up manifest")?;
     let _ = fs::remove_file(&tmp_path);
     Ok(true)
 }
@@ -431,7 +535,10 @@ impl PackSource {
                 locs.entry(chunk.root).or_insert((path.clone(), i));
             }
         }
-        Ok(Self { chunk_size: manifest.chunk_size, locs })
+        Ok(Self {
+            chunk_size: manifest.chunk_size,
+            locs,
+        })
     }
 }
 
@@ -442,9 +549,11 @@ impl ChunkSource for PackSource {
         };
         let mut file = File::open(path).map_err(|e| index_format::Error::Io(e.to_string()))?;
         let cs = self.chunk_size as u64;
-        file.seek(SeekFrom::Start(*index as u64 * cs)).map_err(|e| index_format::Error::Io(e.to_string()))?;
+        file.seek(SeekFrom::Start(*index as u64 * cs))
+            .map_err(|e| index_format::Error::Io(e.to_string()))?;
         let mut buf = vec![0u8; self.chunk_size as usize];
-        file.read_exact(&mut buf).map_err(|e| index_format::Error::Io(e.to_string()))?;
+        file.read_exact(&mut buf)
+            .map_err(|e| index_format::Error::Io(e.to_string()))?;
         Ok(Arc::from(buf))
     }
 }

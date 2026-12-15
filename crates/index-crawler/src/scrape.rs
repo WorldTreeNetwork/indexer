@@ -106,12 +106,25 @@ impl ScrapeTransport for ReqwestTransport {
             .iter()
             .map(|(k, v)| (k.as_str().to_string(), v.to_str().unwrap_or("").to_string()))
             .collect();
-        let body = response.bytes().context("reading the scrape body")?.to_vec();
-        Ok(ScrapeResponse { status, headers, body })
+        let body = response
+            .bytes()
+            .context("reading the scrape body")?
+            .to_vec();
+        Ok(ScrapeResponse {
+            status,
+            headers,
+            body,
+        })
     }
 }
 
-pub fn scrape_url(base: &str, query: &str, page_size: u32, cursor: Option<&str>, fields: &str) -> String {
+pub fn scrape_url(
+    base: &str,
+    query: &str,
+    page_size: u32,
+    cursor: Option<&str>,
+    fields: &str,
+) -> String {
     let count = page_size.to_string();
     let mut pairs = vec![("fields", fields), ("q", query), ("count", count.as_str())];
     if let Some(cursor) = cursor {
@@ -132,7 +145,9 @@ pub fn scrape_url(base: &str, query: &str, page_size: u32, cursor: Option<&str>,
 fn push_encoded(out: &mut String, s: &str) {
     for b in s.bytes() {
         match b {
-            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => out.push(b as char),
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
+                out.push(b as char)
+            }
             _ => out.push_str(&format!("%{b:02X}")),
         }
     }
@@ -152,8 +167,15 @@ pub fn parse_page(body: &[u8]) -> Result<ParsedPage> {
     };
     // Present or absent, `total` is not consulted.
     let _total = obj.get("total");
-    let items = obj.get("items").and_then(Value::as_array).context("scrape body has no items array")?.clone();
-    let count = obj.get("count").and_then(json_count).context("scrape body has no count")?;
+    let items = obj
+        .get("items")
+        .and_then(Value::as_array)
+        .context("scrape body has no items array")?
+        .clone();
+    let count = obj
+        .get("count")
+        .and_then(json_count)
+        .context("scrape body has no count")?;
     if count != items.len() {
         bail!("scrape count {count} does not match {} items", items.len());
     }
@@ -172,7 +194,9 @@ fn json_count(v: &Value) -> Option<usize> {
 /// Delay-seconds form of `Retry-After`. An HTTP-date is ignored so the
 /// caller falls back to exponential backoff.
 pub fn retry_after_secs(headers: &[(String, String)]) -> Option<u64> {
-    let (_, value) = headers.iter().find(|(k, _)| k.eq_ignore_ascii_case("retry-after"))?;
+    let (_, value) = headers
+        .iter()
+        .find(|(k, _)| k.eq_ignore_ascii_case("retry-after"))?;
     value.trim().parse().ok()
 }
 
@@ -180,7 +204,11 @@ pub fn retry_after_secs(headers: &[(String, String)]) -> Option<u64> {
 ///
 /// An empty item list with no cursor is a finished empty result (`Ok(None)`).
 /// Anything else that cannot be ordered is an error and must not be spooled.
-pub fn check_order(items: &[Value], prev_last: Option<&str>, cursor: Option<&str>) -> Result<Option<String>> {
+pub fn check_order(
+    items: &[Value],
+    prev_last: Option<&str>,
+    cursor: Option<&str>,
+) -> Result<Option<String>> {
     if items.is_empty() {
         if cursor.is_some() {
             bail!("empty page still has a cursor");
@@ -218,7 +246,8 @@ pub fn check_order(items: &[Value], prev_last: Option<&str>, cursor: Option<&str
         bail!("page has no identifiers");
     };
     if let Some(cursor) = cursor {
-        let sorter = decode_cursor(cursor).context("cursor does not decode to an identifierSorter")?;
+        let sorter =
+            decode_cursor(cursor).context("cursor does not decode to an identifierSorter")?;
         if sorter != last {
             bail!("cursor does not name the last identifier {last}");
         }
@@ -229,7 +258,11 @@ pub fn check_order(items: &[Value], prev_last: Option<&str>, cursor: Option<&str
 pub fn decode_cursor(cursor: &str) -> Option<String> {
     let bytes = b64_decode(cursor)?;
     let value: Value = serde_json::from_slice(&bytes).ok()?;
-    let sorter = value.as_array()?.first()?.get("identifierSorter")?.as_str()?;
+    let sorter = value
+        .as_array()?
+        .first()?
+        .get("identifierSorter")?
+        .as_str()?;
     if sorter.is_empty() {
         None
     } else {
@@ -238,12 +271,16 @@ pub fn decode_cursor(cursor: &str) -> Option<String> {
 }
 
 pub fn encode_cursor(last_id: &str) -> String {
-    let json = serde_json::to_vec(&serde_json::json!([{ "identifierSorter": last_id }])).expect("cursor json");
+    let json = serde_json::to_vec(&serde_json::json!([{ "identifierSorter": last_id }]))
+        .expect("cursor json");
     b64_encode(&json)
 }
 
 fn b64_decode(s: &str) -> Option<Vec<u8>> {
-    let bytes: Vec<u8> = s.bytes().filter(|b| !b.is_ascii_whitespace() && *b != b'=').collect();
+    let bytes: Vec<u8> = s
+        .bytes()
+        .filter(|b| !b.is_ascii_whitespace() && *b != b'=')
+        .collect();
     if bytes.is_empty() {
         return Some(Vec::new());
     }
@@ -547,7 +584,12 @@ mod tests {
     #[test]
     fn order_rejects_a_replay_and_a_duplicate() {
         let page = vec![json!({"identifier": "a"}), json!({"identifier": "b"})];
-        assert_eq!(check_order(&page, None, Some(&encode_cursor("b"))).unwrap().as_deref(), Some("b"));
+        assert_eq!(
+            check_order(&page, None, Some(&encode_cursor("b")))
+                .unwrap()
+                .as_deref(),
+            Some("b")
+        );
         let err = check_order(&page, Some("b"), Some(&encode_cursor("b"))).unwrap_err();
         assert!(err.to_string().contains("does not advance"), "{err}");
         let dup = vec![json!({"identifier": "a"}), json!({"identifier": "a"})];
@@ -569,7 +611,12 @@ mod tests {
             json!({"identifier": ""}),
             json!({"identifier": "c"}),
         ];
-        assert_eq!(check_order(&page, None, Some(&encode_cursor("c"))).unwrap().as_deref(), Some("c"));
+        assert_eq!(
+            check_order(&page, None, Some(&encode_cursor("c")))
+                .unwrap()
+                .as_deref(),
+            Some("c")
+        );
     }
 
     #[test]

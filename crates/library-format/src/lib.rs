@@ -8,7 +8,19 @@ use std::{
     path::Path,
 };
 
-pub const VERSION: u32 = 1;
+/// Format written by this crate: one zstd stream of the version 1 byte stream.
+pub const VERSION: u32 = 2;
+/// Uncompressed JSON lines. Still read, no longer written by the crawler.
+pub const PLAIN_VERSION: u32 = 1;
+const ZSTD_LEVEL: i32 = 3;
+/// File name a head of `version` must name for `sweep`.
+pub fn snapshot_name(version: u32, sweep: &str) -> Option<String> {
+    match version {
+        PLAIN_VERSION => Some(format!("{sweep}.jsonl")),
+        VERSION => Some(format!("{sweep}.jsonl.zst")),
+        _ => None,
+    }
+}
 pub const NORMALIZATION_VERSION: u32 = 2;
 pub mod language;
 pub const FIELD_BYTES: usize = 65536;
@@ -272,16 +284,37 @@ fn valid_row(row: &Row) -> bool {
             .iter()
             .all(|s| s.len() <= DESCRIPTION_BYTES)
 }
-/// JSON lines have fixed schema and bounded rows. Digest covers magic and all rows.
+enum Sink {
+    Plain(File),
+    Zstd(zstd::Encoder<'static, File>),
+}
+impl Sink {
+    fn write_all(&mut self, bytes: &[u8]) -> Result<()> {
+        match self {
+            Sink::Plain(f) => f.write_all(bytes)?,
+            Sink::Zstd(e) => e.write_all(bytes)?,
+        }
+        Ok(())
+    }
+}
+/// JSON lines have fixed schema and bounded rows. Digest covers magic and all rows as written
+/// before compression, so it does not depend on the stored form.
 pub struct SnapshotWriter {
-    file: File,
+    file: Sink,
     hash: Sha256,
     rows: u64,
-    bytes: u64,
     last: String,
 }
 impl SnapshotWriter {
-    pub fn new(mut file: File) -> Result<Self> {
+    /// Version 1: uncompressed. For fixtures and compatibility tests.
+    pub fn new(file: File) -> Result<Self> {
+        Self::start(Sink::Plain(file))
+    }
+    /// Version 2: one zstd stream.
+    pub fn compressed(file: File) -> Result<Self> {
+        Self::start(Sink::Zstd(zstd::Encoder::new(file, ZSTD_LEVEL)?))
+    }
+    fn start(mut file: Sink) -> Result<Self> {
         file.write_all(MAGIC)?;
         let mut hash = Sha256::new();
         hash.update(MAGIC);
@@ -289,7 +322,6 @@ impl SnapshotWriter {
             file,
             hash,
             rows: 0,
-            bytes: MAGIC.len() as u64,
             last: String::new(),
         })
     }
@@ -304,17 +336,32 @@ impl SnapshotWriter {
         }
         self.file.write_all(&bytes)?;
         self.hash.update(&bytes);
-        self.bytes += bytes.len() as u64;
         self.rows += 1;
         self.last.clone_from(&row.identifier);
         Ok(())
     }
+    /// Rows, stored file length and digest of the uncompressed stream.
     pub fn finish(self) -> Result<(u64, u64, String)> {
-        self.file.sync_all()?;
-        Ok((self.rows, self.bytes, format!("{:x}", self.hash.finalize())))
+        let file = match self.file {
+            Sink::Plain(f) => f,
+            Sink::Zstd(e) => e.finish()?,
+        };
+        file.sync_all()?;
+        let stored = file.metadata()?.len();
+        Ok((self.rows, stored, format!("{:x}", self.hash.finalize())))
     }
 }
-fn line(reader: &mut BufReader<File>) -> Result<Option<Vec<u8>>> {
+type Rows = Box<dyn BufRead + Send>;
+/// Decoded row stream over a second handle to the same open file, positioned at its start.
+fn rows(file: &File, version: u32) -> Result<Rows> {
+    let mut file = file.try_clone()?;
+    file.seek(SeekFrom::Start(0))?;
+    Ok(match version {
+        PLAIN_VERSION => Box::new(BufReader::new(file)),
+        _ => Box::new(BufReader::new(zstd::Decoder::new(file)?)),
+    })
+}
+fn line(reader: &mut Rows) -> Result<Option<Vec<u8>>> {
     let mut bytes = Vec::new();
     let n = reader.take(ROW_BYTES + 1).read_until(b'\n', &mut bytes)?;
     if n == 0 {
@@ -327,7 +374,7 @@ fn line(reader: &mut BufReader<File>) -> Result<Option<Vec<u8>>> {
 }
 /// Opens one immutable file, verifies it completely, then rewinds that same handle.
 pub struct Reader {
-    reader: BufReader<File>,
+    reader: Rows,
     pub head: Head,
 }
 impl Reader {
@@ -342,8 +389,7 @@ impl Reader {
         Self::from_head(dir, head)
     }
     pub fn from_head(dir: &Path, head: Head) -> Result<Self> {
-        if head.version != VERSION
-            || head.file != format!("{}.jsonl", head.sweep)
+        if snapshot_name(head.version, &head.sweep).as_deref() != Some(head.file.as_str())
             || head.sweep.is_empty()
             || !head.sweep.bytes().all(|b| b.is_ascii_hexdigit())
             || !matches!(head.projection.as_str(), "short" | "prose")
@@ -354,7 +400,7 @@ impl Reader {
         if file.metadata()?.len() != head.bytes {
             bail!("library snapshot length mismatch");
         }
-        let mut reader = BufReader::new(file);
+        let mut reader = rows(&file, head.version)?;
         let magic = line(&mut reader)?.context("missing library magic")?;
         if magic != MAGIC {
             bail!("unsupported library snapshot");
@@ -375,7 +421,11 @@ impl Reader {
         if count != head.rows || format!("{:x}", hash.finalize()) != head.sha256 {
             bail!("library snapshot digest/count mismatch");
         }
-        reader.seek(SeekFrom::Start(MAGIC.len() as u64))?;
+        // Same open file, decoded again from the start; skip the magic already verified.
+        // Release the verification decoder first so only one decode window is held.
+        drop(reader);
+        let mut reader = rows(&file, head.version)?;
+        line(&mut reader)?.context("missing library magic")?;
         Ok(Self { reader, head })
     }
     pub fn next_row(&mut self) -> Result<Option<Row>> {
@@ -451,7 +501,7 @@ mod tests {
         assert!(w.push(&row()).is_err());
         let (rows, bytes, sha256) = w.finish().unwrap();
         let head = Head {
-            version: VERSION,
+            version: PLAIN_VERSION,
             lineage: "cd".into(),
             sweep: "ab".into(),
             generation: 1,
@@ -469,5 +519,88 @@ mod tests {
         let mut corrupt = head;
         corrupt.sha256 = "wrong".into();
         assert!(Reader::from_head(d.path(), corrupt).is_err());
+    }
+    fn many(n: usize) -> Vec<Row> {
+        (0..n)
+            .map(|i| {
+                let mut r = row();
+                r.identifier = format!("item-{i:06}");
+                r.creator = Field::source(Some(&json!(["Adams, Douglas", "BBC Radio"])), true);
+                r.subject = Field::source(Some(&json!("science fiction; radio drama")), true);
+                r
+            })
+            .collect()
+    }
+    fn write(dir: &Path, version: u32, rows: &[Row]) -> Head {
+        std::fs::create_dir_all(dir.join("snapshots")).unwrap();
+        let file = snapshot_name(version, "ab").unwrap();
+        let f = File::create(dir.join("snapshots").join(&file)).unwrap();
+        let mut w = if version == VERSION {
+            SnapshotWriter::compressed(f).unwrap()
+        } else {
+            SnapshotWriter::new(f).unwrap()
+        };
+        for r in rows {
+            w.push(r).unwrap();
+        }
+        let (rows, bytes, sha256) = w.finish().unwrap();
+        Head {
+            version,
+            lineage: "cd".into(),
+            sweep: "ab".into(),
+            generation: 1,
+            query: "*:*".into(),
+            projection: "short".into(),
+            file,
+            rows,
+            bytes,
+            sha256,
+            counters: Counters::default(),
+        }
+    }
+    fn read_all(dir: &Path, head: Head) -> Vec<Row> {
+        let mut r = Reader::from_head(dir, head).unwrap();
+        let mut out = Vec::new();
+        while let Some(row) = r.next_row().unwrap() {
+            out.push(row);
+        }
+        out
+    }
+    #[test]
+    fn compressed_round_trip_keeps_digest_and_shrinks() {
+        let (plain, packed) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        let rows = many(2000);
+        let one = write(plain.path(), PLAIN_VERSION, &rows);
+        let two = write(packed.path(), VERSION, &rows);
+        assert_eq!(one.sha256, two.sha256);
+        assert_eq!(one.rows, two.rows);
+        assert!(two.bytes * 4 < one.bytes, "{} vs {}", two.bytes, one.bytes);
+        assert_eq!(two.file, "ab.jsonl.zst");
+        assert_eq!(read_all(plain.path(), one), rows);
+        assert_eq!(read_all(packed.path(), two), rows);
+    }
+    #[test]
+    fn damaged_compressed_stream_yields_nothing() {
+        let d = tempfile::tempdir().unwrap();
+        let head = write(d.path(), VERSION, &many(2000));
+        let path = d.path().join("snapshots").join(&head.file);
+        let good = std::fs::read(&path).unwrap();
+        // Same length, altered payload.
+        let mut flipped = good.clone();
+        let at = flipped.len() / 2;
+        flipped[at] ^= 0x55;
+        std::fs::write(&path, &flipped).unwrap();
+        assert!(Reader::from_head(d.path(), head.clone()).is_err());
+        // Truncated: the stored length no longer matches.
+        std::fs::write(&path, &good[..good.len() - 7]).unwrap();
+        assert!(Reader::from_head(d.path(), head.clone()).is_err());
+        // Truncated with a head that names the shorter length: the stream is incomplete.
+        let mut short = head.clone();
+        short.bytes -= 7;
+        assert!(Reader::from_head(d.path(), short).is_err());
+        // A version 2 head must not name the uncompressed file, nor the reverse.
+        let mut wrong = head;
+        wrong.file = "ab.jsonl".into();
+        assert!(Reader::from_head(d.path(), wrong).is_err());
     }
 }

@@ -396,7 +396,7 @@ fn smaller_page_resume_discards_uncommitted_tail_and_detects_spool_damage() {
         }
     )
     .is_err());
-    std::fs::write(d.path().join("pages/00000001.json"), b"uncommitted").unwrap();
+    std::fs::write(d.path().join("pages/00000001.json.zst"), b"uncommitted").unwrap();
     o.page_size = 1;
     let h = run(&o, vec![json!({"items":[item("b")]})]);
     assert_eq!(h.rows, 2);
@@ -414,9 +414,11 @@ fn smaller_page_resume_discards_uncommitted_tail_and_detects_spool_damage() {
         }
     )
     .is_err());
-    let p = d.path().join("pages/00000000.json");
-    let bytes = std::fs::read_to_string(&p).unwrap().replace("Old", "New");
-    std::fs::write(p, bytes).unwrap();
+    let p = d.path().join("pages/00000000.json.zst");
+    let plain = String::from_utf8(zstd::decode_all(std::fs::File::open(&p).unwrap()).unwrap())
+        .unwrap()
+        .replace("Old", "New");
+    std::fs::write(p, zstd::encode_all(plain.as_bytes(), 3).unwrap()).unwrap();
     assert!(library::run(
         &o,
         &mut Fake::new(vec![json!({"items":[item("b")]})]),
@@ -466,4 +468,57 @@ fn library_cli_uses_no_signing_key_and_acquires_from_local_server() {
     let request = thread.join().unwrap();
     assert!(request.contains("description"));
     assert!(!request.contains("item_size"));
+}
+#[test]
+fn seals_compressed_version_two_and_refuses_older_checkpoint() {
+    let d = tempfile::tempdir().unwrap();
+    let o = opts(d.path());
+    let first = json!({"items":[item("a")],"cursor":index_crawler::scrape::encode_cursor("a")});
+    assert!(library::run(
+        &o,
+        &mut Fake::new(vec![first.clone()]),
+        &mut ManualClock::default(),
+        &Hooks {
+            stop_after_pages: Some(1),
+            ..Default::default()
+        }
+    )
+    .is_err());
+    // The spooled page is a zstd stream, not JSON text.
+    let page = std::fs::read(d.path().join("pages/00000000.json.zst")).unwrap();
+    assert_eq!(page[..4], [0x28, 0xb5, 0x2f, 0xfd]);
+    let h = run(&o, vec![json!({"items":[item("b")]})]);
+    assert_eq!((h.version, h.rows), (2, 2));
+    assert!(h.file.ends_with(".jsonl.zst"));
+    let stored = std::fs::read(d.path().join("snapshots").join(&h.file)).unwrap();
+    assert_eq!(stored.len() as u64, h.bytes);
+    assert_eq!(stored[..4], [0x28, 0xb5, 0x2f, 0xfd]);
+    assert_eq!(Reader::open(d.path()).unwrap().head, h);
+
+    // A checkpoint from the uncompressed format is refused before any request.
+    let old = tempfile::tempdir().unwrap();
+    let o = opts(old.path());
+    assert!(library::run(
+        &o,
+        &mut Fake::new(vec![first]),
+        &mut ManualClock::default(),
+        &Hooks {
+            stop_after_pages: Some(1),
+            ..Default::default()
+        }
+    )
+    .is_err());
+    let path = old.path().join("sweep.json");
+    let mut sweep: Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    sweep["version"] = json!(1);
+    let before = serde_json::to_vec(&sweep).unwrap();
+    std::fs::write(&path, &before).unwrap();
+    let mut t = Fake::new(vec![json!({"items":[item("b")]})]);
+    let error = library::run(&o, &mut t, &mut ManualClock::default(), &Hooks::default())
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains("clean directory"), "{error}");
+    assert_eq!(std::fs::read(&path).unwrap(), before);
+    assert!(old.path().join("pages/00000000.json.zst").exists());
+    assert!(!old.path().join("library.json").exists());
 }

@@ -71,7 +71,10 @@ impl RunIn {
         }
         let mut n = [0u8; 4];
         reader.read_exact(&mut n)?;
-        Ok(Self { reader, left: u32::from_le_bytes(n) })
+        Ok(Self {
+            reader,
+            left: u32::from_le_bytes(n),
+        })
     }
 
     fn next_rec(&mut self) -> Result<Option<StoredRecord>> {
@@ -79,7 +82,9 @@ impl RunIn {
             return Ok(None);
         }
         self.left -= 1;
-        read_record(&mut self.reader).context("reading a sorted record").map(Some)
+        read_record(&mut self.reader)
+            .context("reading a sorted record")
+            .map(Some)
     }
 }
 
@@ -92,7 +97,12 @@ pub fn ensure_sorted(state_dir: &std::path::Path, pages: u32, budget: u64) -> Re
     rebuild(state_dir, pages, budget)
 }
 
-fn plan_matches(state_dir: &std::path::Path, plan: &SortPlan, pages: u32, budget: u64) -> Result<bool> {
+fn plan_matches(
+    state_dir: &std::path::Path,
+    plan: &SortPlan,
+    pages: u32,
+    budget: u64,
+) -> Result<bool> {
     if plan.pages != pages || plan.budget != budget {
         return Ok(false);
     }
@@ -101,7 +111,8 @@ fn plan_matches(state_dir: &std::path::Path, plan: &SortPlan, pages: u32, budget
         if !path.exists() {
             return Ok(false);
         }
-        let got = state::read_run_count(&path).with_context(|| format!("reading {}", path.display()))?;
+        let got =
+            state::read_run_count(&path).with_context(|| format!("reading {}", path.display()))?;
         if got != *count {
             return Ok(false);
         }
@@ -112,7 +123,8 @@ fn plan_matches(state_dir: &std::path::Path, plan: &SortPlan, pages: u32, budget
 fn rebuild(state_dir: &std::path::Path, pages: u32, budget: u64) -> Result<SortPlan> {
     let plan_file = state::plan_path(state_dir);
     if plan_file.exists() {
-        std::fs::remove_file(&plan_file).with_context(|| format!("removing {}", plan_file.display()))?;
+        std::fs::remove_file(&plan_file)
+            .with_context(|| format!("removing {}", plan_file.display()))?;
     }
     state::clear_files(&state::runs_dir(state_dir))?;
     std::fs::create_dir_all(state::runs_dir(state_dir))?;
@@ -129,7 +141,10 @@ fn rebuild(state_dir: &std::path::Path, pages: u32, budget: u64) -> Result<SortP
             }
             if let Some(prev) = batch.last() {
                 if rec.identifier.as_bytes() <= prev.identifier.as_bytes() {
-                    bail!("spooled records are not strictly ascending at {}", rec.identifier);
+                    bail!(
+                        "spooled records are not strictly ascending at {}",
+                        rec.identifier
+                    );
                 }
             }
             used = used.saturating_add(size);
@@ -139,12 +154,21 @@ fn rebuild(state_dir: &std::path::Path, pages: u32, budget: u64) -> Result<SortP
     if !batch.is_empty() {
         flush_run(state_dir, &mut runs, &mut batch, &mut used)?;
     }
-    let plan = SortPlan { budget, pages, runs };
+    let plan = SortPlan {
+        budget,
+        pages,
+        runs,
+    };
     state::save_plan(state_dir, &plan)?;
     Ok(plan)
 }
 
-fn flush_run(state_dir: &std::path::Path, runs: &mut Vec<u32>, batch: &mut Vec<StoredRecord>, used: &mut u64) -> Result<()> {
+fn flush_run(
+    state_dir: &std::path::Path,
+    runs: &mut Vec<u32>,
+    batch: &mut Vec<StoredRecord>,
+    used: &mut u64,
+) -> Result<()> {
     let index = runs.len() as u32;
     let count = u32::try_from(batch.len()).context("run longer than u32")?;
     state::write_run(&state::run_path(state_dir, index), batch).context("writing a sort run")?;

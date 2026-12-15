@@ -44,7 +44,14 @@ pub struct Crawl {
 }
 
 impl Crawl {
-    pub fn fresh(mode: Mode, query: &str, scrape_url: &str, page_size: u32, chunk_size: u32, max_entries: u32) -> Self {
+    pub fn fresh(
+        mode: Mode,
+        query: &str,
+        scrape_url: &str,
+        page_size: u32,
+        chunk_size: u32,
+        max_entries: u32,
+    ) -> Self {
         Self {
             mode: mode_name(mode).to_string(),
             query: query.to_string(),
@@ -174,7 +181,8 @@ fn load_json<T: for<'de> Deserialize<'de>>(path: &Path) -> Result<Option<T>> {
         return Ok(None);
     }
     let bytes = fs::read(path).with_context(|| format!("reading {}", path.display()))?;
-    let value = serde_json::from_slice(&bytes).with_context(|| format!("parsing {}", path.display()))?;
+    let value =
+        serde_json::from_slice(&bytes).with_context(|| format!("parsing {}", path.display()))?;
     Ok(Some(value))
 }
 
@@ -189,7 +197,11 @@ pub fn atomic_write(path: &Path, bytes: &[u8]) -> io::Result<()> {
     }
     let tmp = tmp_sibling(path);
     {
-        let mut f = OpenOptions::new().write(true).create(true).truncate(true).open(&tmp)?;
+        let mut f = OpenOptions::new()
+            .write(true)
+            .create(true)
+            .truncate(true)
+            .open(&tmp)?;
         f.write_all(bytes)?;
         f.sync_all()?;
     }
@@ -234,7 +246,10 @@ pub fn read_run_count(path: &Path) -> io::Result<u32> {
     let mut ver = [0u8; 1];
     io::Read::read_exact(&mut f, &mut ver)?;
     if ver[0] != 1 {
-        return Err(io::Error::new(io::ErrorKind::InvalidData, "bad run version"));
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "bad run version",
+        ));
     }
     let mut n = [0u8; 4];
     io::Read::read_exact(&mut f, &mut n)?;
@@ -247,10 +262,15 @@ fn write_framed(path: &Path, magic: &[u8; 4], records: &[StoredRecord]) -> io::R
     }
     let tmp = tmp_sibling(path);
     {
-        let mut f = OpenOptions::new().write(true).create(true).truncate(true).open(&tmp)?;
+        let mut f = OpenOptions::new()
+            .write(true)
+            .create(true)
+            .truncate(true)
+            .open(&tmp)?;
         f.write_all(magic)?;
         f.write_all(&[1])?;
-        let n = u32::try_from(records.len()).map_err(|_| io::Error::new(io::ErrorKind::InvalidData, "too many records"))?;
+        let n = u32::try_from(records.len())
+            .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, "too many records"))?;
         f.write_all(&n.to_le_bytes())?;
         for rec in records {
             write_record(&mut f, rec)?;
@@ -274,13 +294,19 @@ fn read_framed(path: &Path, magic: &[u8; 4]) -> io::Result<Vec<StoredRecord>> {
     let mut ver = [0u8; 1];
     io::Read::read_exact(&mut f, &mut ver)?;
     if ver[0] != 1 {
-        return Err(io::Error::new(io::ErrorKind::InvalidData, "bad page version"));
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "bad page version",
+        ));
     }
     let mut n = [0u8; 4];
     io::Read::read_exact(&mut f, &mut n)?;
     let n = u32::from_le_bytes(n);
     if n > 10_000_000 {
-        return Err(io::Error::new(io::ErrorKind::InvalidData, "too many records"));
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "too many records",
+        ));
     }
     let mut out = Vec::with_capacity(n as usize);
     for _ in 0..n {
@@ -303,9 +329,13 @@ pub fn delete_uncheckpointed_pages(state: &Path, next_page: u32) -> Result<()> {
             let _ = fs::remove_file(ent.path());
             continue;
         }
-        if let Some(idx) = name.strip_suffix(".page").and_then(|s| s.parse::<u32>().ok()) {
+        if let Some(idx) = name
+            .strip_suffix(".page")
+            .and_then(|s| s.parse::<u32>().ok())
+        {
             if idx >= next_page {
-                fs::remove_file(ent.path()).with_context(|| format!("removing {}", ent.path().display()))?;
+                fs::remove_file(ent.path())
+                    .with_context(|| format!("removing {}", ent.path().display()))?;
             }
         }
     }
@@ -330,7 +360,8 @@ pub fn clear_files(dir: &Path) -> Result<()> {
     for ent in fs::read_dir(dir).with_context(|| format!("reading {}", dir.display()))? {
         let ent = ent?;
         if ent.file_type().map(|t| t.is_file()).unwrap_or(false) {
-            fs::remove_file(ent.path()).with_context(|| format!("removing {}", ent.path().display()))?;
+            fs::remove_file(ent.path())
+                .with_context(|| format!("removing {}", ent.path().display()))?;
         }
     }
     Ok(())
@@ -339,8 +370,12 @@ pub fn clear_files(dir: &Path) -> Result<()> {
 pub fn distinct_dirs(data: &Path, state: &Path) -> Result<()> {
     fs::create_dir_all(data).with_context(|| format!("creating {}", data.display()))?;
     fs::create_dir_all(state).with_context(|| format!("creating {}", state.display()))?;
-    let data = data.canonicalize().with_context(|| format!("resolving {}", data.display()))?;
-    let state = state.canonicalize().with_context(|| format!("resolving {}", state.display()))?;
+    let data = data
+        .canonicalize()
+        .with_context(|| format!("resolving {}", data.display()))?;
+    let state = state
+        .canonicalize()
+        .with_context(|| format!("resolving {}", state.display()))?;
     if state == data || state.starts_with(&data) {
         bail!("state directory must not be the data directory or inside it");
     }

@@ -14,7 +14,9 @@ use std::time::{Duration, Instant};
 use anyhow::{anyhow, Result};
 use index_crawler::options::{Mode, Options};
 use index_crawler::scrape::{encode_cursor, query_param};
-use index_crawler::{lookup, public_hex, run, Hooks, ManualClock, ScrapeRequest, ScrapeResponse, ScrapeTransport};
+use index_crawler::{
+    lookup, public_hex, run, Hooks, ManualClock, ScrapeRequest, ScrapeResponse, ScrapeTransport,
+};
 use index_format::SigningKey;
 use index_server::store::{self, Publisher};
 use serde_json::{json, Value};
@@ -130,7 +132,11 @@ impl ScrapeTransport for Script {
                     if let Some(secs) = retry_after {
                         headers.push(("retry-after".to_string(), secs.to_string()));
                     }
-                    Ok(ScrapeResponse { status: code, headers, body: Vec::new() })
+                    Ok(ScrapeResponse {
+                        status: code,
+                        headers,
+                        body: Vec::new(),
+                    })
                 }
             };
         }
@@ -139,7 +145,9 @@ impl ScrapeTransport for Script {
         let cursor = query_param(request.url, "cursor");
         let pages: &[Vec<Value>] = if refresh {
             if self.refresh_i >= self.refresh.len() {
-                return Ok(body_of(json!({"items": [], "count": 0, "total": self.total})));
+                return Ok(body_of(
+                    json!({"items": [], "count": 0, "total": self.total}),
+                ));
             }
             let pages = &self.refresh[self.refresh_i];
             let index = page_index(pages, cursor.as_deref());
@@ -150,14 +158,20 @@ impl ScrapeTransport for Script {
         } else {
             &self.pages
         };
-        let index = if self.replay_first { 0 } else { page_index(pages, cursor.as_deref()) };
+        let index = if self.replay_first {
+            0
+        } else {
+            page_index(pages, cursor.as_deref())
+        };
         Ok(page_response(pages, index, self.total, false))
     }
 }
 
 fn page_index(pages: &[Vec<Value>], cursor: Option<&str>) -> usize {
     let Some(cursor) = cursor else { return 0 };
-    let Some(sorter) = decode_for_test(cursor) else { return 0 };
+    let Some(sorter) = decode_for_test(cursor) else {
+        return 0;
+    };
     pages
         .iter()
         .position(|page| last_identifier(page).as_deref() == Some(sorter.as_str()))
@@ -167,7 +181,10 @@ fn page_index(pages: &[Vec<Value>], cursor: Option<&str>) -> usize {
 
 fn last_identifier(page: &[Value]) -> Option<String> {
     page.iter().rev().find_map(|item| {
-        item.get("identifier").and_then(Value::as_str).filter(|s| !s.is_empty()).map(str::to_string)
+        item.get("identifier")
+            .and_then(Value::as_str)
+            .filter(|s| !s.is_empty())
+            .map(str::to_string)
     })
 }
 
@@ -175,7 +192,12 @@ fn decode_for_test(cursor: &str) -> Option<String> {
     // The client encodes this. Decoding here only picks the next fixture page.
     let bytes = b64_decode(cursor)?;
     let value: Value = serde_json::from_slice(&bytes).ok()?;
-    value.as_array()?.first()?.get("identifierSorter")?.as_str().map(str::to_string)
+    value
+        .as_array()?
+        .first()?
+        .get("identifierSorter")?
+        .as_str()
+        .map(str::to_string)
 }
 
 fn page_response(pages: &[Vec<Value>], index: usize, total: u64, _replay: bool) -> ScrapeResponse {
@@ -193,11 +215,18 @@ fn page_response(pages: &[Vec<Value>], index: usize, total: u64, _replay: bool) 
 }
 
 fn body_of(value: Value) -> ScrapeResponse {
-    ScrapeResponse { status: 200, headers: Vec::new(), body: serde_json::to_vec(&value).unwrap() }
+    ScrapeResponse {
+        status: 200,
+        headers: Vec::new(),
+        body: serde_json::to_vec(&value).unwrap(),
+    }
 }
 
 fn b64_decode(s: &str) -> Option<Vec<u8>> {
-    let bytes: Vec<u8> = s.bytes().filter(|b| !b.is_ascii_whitespace() && *b != b'=').collect();
+    let bytes: Vec<u8> = s
+        .bytes()
+        .filter(|b| !b.is_ascii_whitespace() && *b != b'=')
+        .collect();
     let mut out = Vec::new();
     let mut acc = 0u32;
     let mut bits = 0;
@@ -228,7 +257,12 @@ fn crawl(opts: &Options, script: &mut Script, hooks: &mut Hooks) -> Result<index
     Ok(report)
 }
 
-fn crawl_clock(opts: &Options, script: &mut Script, hooks: &mut Hooks, clock: &mut ManualClock) -> Result<index_crawler::Report> {
+fn crawl_clock(
+    opts: &Options,
+    script: &mut Script,
+    hooks: &mut Hooks,
+    clock: &mut ManualClock,
+) -> Result<index_crawler::Report> {
     run(opts, &key(), script, clock, hooks)
 }
 
@@ -256,7 +290,9 @@ fn manifest(dir: &Path) -> Vec<u8> {
 fn contains_bytes(dir: &Path, needle: &[u8]) -> bool {
     let mut stack = vec![dir.to_path_buf()];
     while let Some(path) = stack.pop() {
-        let Ok(rd) = fs::read_dir(&path) else { continue };
+        let Ok(rd) = fs::read_dir(&path) else {
+            continue;
+        };
         for ent in rd.flatten() {
             let p = ent.path();
             if p.is_dir() {
@@ -288,14 +324,22 @@ fn resume_after_checkpoint_matches_a_clean_run() {
     let data = killed.path().join("data");
     let state = killed.path().join("state");
     let mut script = Script::new(pages);
-    let mut hooks = Hooks { stop_after_pages: Some(1), ..Hooks::default() };
+    let mut hooks = Hooks {
+        stop_after_pages: Some(1),
+        ..Hooks::default()
+    };
     let err = crawl(&opts(&data, &state), &mut script, &mut hooks).unwrap_err();
-    assert!(err.to_string().contains("stopped after checkpoint"), "{err}");
+    assert!(
+        err.to_string().contains("stopped after checkpoint"),
+        "{err}"
+    );
     hooks.stop_after_pages = None;
     crawl(&opts(&data, &state), &mut script, &mut hooks).unwrap();
     assert_eq!(packs(&data), packs(&data_c));
     assert_eq!(manifest(&data), manifest(&data_c));
-    assert!(lookup(&data, &key().verifying_key(), "e").unwrap().is_some());
+    assert!(lookup(&data, &key().verifying_key(), "e")
+        .unwrap()
+        .is_some());
 }
 
 #[test]
@@ -306,14 +350,22 @@ fn resume_before_publish_and_mid_segment_match() {
     let state_c = clean.path().join("state");
     let mut optsc = opts(&data_c, &state_c);
     optsc.max_entries = 1;
-    crawl(&optsc, &mut Script::new(pages.clone()), &mut Hooks::default()).unwrap();
+    crawl(
+        &optsc,
+        &mut Script::new(pages.clone()),
+        &mut Hooks::default(),
+    )
+    .unwrap();
 
     let mid = tempfile::tempdir().unwrap();
     let data = mid.path().join("data");
     let state = mid.path().join("state");
     let mut o = opts(&data, &state);
     o.max_entries = 1;
-    let mut hooks = Hooks { stop_before_publish: true, ..Hooks::default() };
+    let mut hooks = Hooks {
+        stop_before_publish: true,
+        ..Hooks::default()
+    };
     assert!(crawl(&o, &mut Script::new(pages.clone()), &mut hooks).is_err());
     hooks.stop_before_publish = false;
     crawl(&o, &mut Script::new(pages.clone()), &mut hooks).unwrap();
@@ -324,7 +376,10 @@ fn resume_before_publish_and_mid_segment_match() {
     let state = cut.path().join("state");
     let mut o = opts(&data, &state);
     o.max_entries = 1;
-    let mut hooks = Hooks { stop_after_segments: Some(1), ..Hooks::default() };
+    let mut hooks = Hooks {
+        stop_after_segments: Some(1),
+        ..Hooks::default()
+    };
     assert!(crawl(&o, &mut Script::new(pages.clone()), &mut hooks).is_err());
     hooks.stop_after_segments = None;
     crawl(&o, &mut Script::new(pages), &mut hooks).unwrap();
@@ -341,7 +396,13 @@ fn replayed_page_is_not_spooled() {
     let mut script = Script::new(pages);
     script.replay_first = true;
     let mut clock = ManualClock::default();
-    let err = crawl_clock(&opts(&data, &state), &mut script, &mut Hooks::default(), &mut clock).unwrap_err();
+    let err = crawl_clock(
+        &opts(&data, &state),
+        &mut script,
+        &mut Hooks::default(),
+        &mut clock,
+    )
+    .unwrap_err();
     assert!(err.to_string().contains("does not advance"), "{err}");
     assert_eq!(
         clock.sleeps,
@@ -355,7 +416,8 @@ fn replayed_page_is_not_spooled() {
             Duration::from_secs(64),
         ]
     );
-    let crawl: Value = serde_json::from_slice(&fs::read(state.join("crawl.json")).unwrap()).unwrap();
+    let crawl: Value =
+        serde_json::from_slice(&fs::read(state.join("crawl.json")).unwrap()).unwrap();
     assert_eq!(crawl["next_page"], 1);
     assert!(state.join("pages/00000000.page").is_file());
     assert!(!state.join("pages/00000001.page").exists());
@@ -387,8 +449,12 @@ fn shrink_guard_refuses_eight_and_allows_nine() {
     let (_s, m) = store::read_manifest(&data, &key().verifying_key()).unwrap();
     let count: u64 = m.segments.iter().map(|s| u64::from(s.record_count)).sum();
     assert_eq!(count, 9);
-    assert!(lookup(&data, &key().verifying_key(), "i08").unwrap().is_some());
-    assert!(lookup(&data, &key().verifying_key(), "i09").unwrap().is_none());
+    assert!(lookup(&data, &key().verifying_key(), "i08")
+        .unwrap()
+        .is_some());
+    assert!(lookup(&data, &key().verifying_key(), "i09")
+        .unwrap()
+        .is_none());
     assert!(before.iter().all(|(name, bytes)| {
         let path = data.join("segments").join(name);
         path.is_file() && fs::read(path).unwrap() == *bytes
@@ -604,7 +670,10 @@ fn misleading_total_still_fetches_every_page() {
     assert_eq!(report.records, 6);
     assert_eq!(report.pages, 3);
     for id in ["a", "b", "c", "d", "e", "f"] {
-        assert!(lookup(&data, &key().verifying_key(), id).unwrap().is_some(), "{id}");
+        assert!(
+            lookup(&data, &key().verifying_key(), id).unwrap().is_some(),
+            "{id}"
+        );
     }
 }
 
@@ -613,7 +682,10 @@ fn refresh_upserts_and_empty_refresh_installs_nothing() {
     let dir = tempfile::tempdir().unwrap();
     let data = dir.path().join("data");
     let state = dir.path().join("state");
-    let mut script = Script::new(vec![vec![item_dated("a", 1, "2024-06-01"), item_dated("c", 3, "2024-06-01")]]);
+    let mut script = Script::new(vec![vec![
+        item_dated("a", 1, "2024-06-01"),
+        item_dated("c", 3, "2024-06-01"),
+    ]]);
     script.refresh = vec![vec![vec![item_dated("b", 2, "2024-07-01")]]];
     crawl(&opts(&data, &state), &mut script, &mut Hooks::default()).unwrap();
     let before = packs(&data);
@@ -621,8 +693,16 @@ fn refresh_upserts_and_empty_refresh_installs_nothing() {
     o.mode = Mode::Refresh;
     let report = crawl(&o, &mut script, &mut Hooks::default()).unwrap();
     assert!(report.published);
-    assert_eq!(lookup(&data, &key().verifying_key(), "b").unwrap().unwrap().identifier, "b");
-    assert!(lookup(&data, &key().verifying_key(), "a").unwrap().is_some());
+    assert_eq!(
+        lookup(&data, &key().verifying_key(), "b")
+            .unwrap()
+            .unwrap()
+            .identifier,
+        "b"
+    );
+    assert!(lookup(&data, &key().verifying_key(), "a")
+        .unwrap()
+        .is_some());
     for (name, bytes) in &before {
         assert_eq!(fs::read(data.join("segments").join(name)).unwrap(), *bytes);
     }
@@ -666,15 +746,28 @@ fn normalize_skips_drops_and_truncates() {
     let dir = tempfile::tempdir().unwrap();
     let data = dir.path().join("data");
     let state = dir.path().join("state");
-    let report = crawl(&opts(&data, &state), &mut Script::new(pages), &mut Hooks::default()).unwrap();
+    let report = crawl(
+        &opts(&data, &state),
+        &mut Script::new(pages),
+        &mut Hooks::default(),
+    )
+    .unwrap();
     assert_eq!(report.skipped_no_btih, 1);
-    assert!(lookup(&data, &key().verifying_key(), "skip-me").unwrap().is_none());
-    let fav = lookup(&data, &key().verifying_key(), "fav").unwrap().unwrap();
+    assert!(lookup(&data, &key().verifying_key(), "skip-me")
+        .unwrap()
+        .is_none());
+    let fav = lookup(&data, &key().verifying_key(), "fav")
+        .unwrap()
+        .unwrap();
     assert_eq!(fav.collections, vec!["a".to_string(), "b".to_string()]);
-    let long = lookup(&data, &key().verifying_key(), "long").unwrap().unwrap();
+    let long = lookup(&data, &key().verifying_key(), "long")
+        .unwrap()
+        .unwrap();
     assert!(long.title.len() < 20_000);
     assert!(!long.title.is_empty());
-    assert!(lookup(&data, &key().verifying_key(), "ok").unwrap().is_some());
+    assert!(lookup(&data, &key().verifying_key(), "ok")
+        .unwrap()
+        .is_some());
 }
 
 #[test]
@@ -683,7 +776,12 @@ fn duplicate_identifier_is_rejected() {
     let dir = tempfile::tempdir().unwrap();
     let data = dir.path().join("data");
     let state = dir.path().join("state");
-    let err = crawl(&opts(&data, &state), &mut Script::new(pages), &mut Hooks::default()).unwrap_err();
+    let err = crawl(
+        &opts(&data, &state),
+        &mut Script::new(pages),
+        &mut Hooks::default(),
+    )
+    .unwrap_err();
     assert!(err.to_string().contains("strictly ascending"), "{err}");
     assert!(!store::manifest_path(&data).exists());
 }
@@ -732,9 +830,15 @@ fn rollup_keeps_the_base_segment() {
     let old_deltas: Vec<u64> = before.segments[1..].iter().map(|s| s.seq).collect();
     assert!(after.segments.iter().all(|s| !old_deltas.contains(&s.seq)));
     assert!(after.segments[1].seq > before.segments.last().unwrap().seq);
-    assert_eq!(fs::read(store::pack_path(&data, after.segments[0].seq)).unwrap(), base_pack);
+    assert_eq!(
+        fs::read(store::pack_path(&data, after.segments[0].seq)).unwrap(),
+        base_pack
+    );
     for id in ["a", "b", "c"] {
-        assert!(lookup(&data, &key().verifying_key(), id).unwrap().is_some(), "{id}");
+        assert!(
+            lookup(&data, &key().verifying_key(), id).unwrap().is_some(),
+            "{id}"
+        );
     }
 }
 
@@ -746,7 +850,10 @@ fn key_bytes_are_not_copied_and_lock_scope_is_emit_only() {
     let entered = Arc::new((Mutex::new(false), Condvar::new()));
     let release = Arc::new((Mutex::new(false), Condvar::new()));
     let mut script = Script::new(vec![vec![item("a", 1)]]);
-    script.gate = Some(Gate { entered: Arc::clone(&entered), release: Arc::clone(&release) });
+    script.gate = Some(Gate {
+        entered: Arc::clone(&entered),
+        release: Arc::clone(&release),
+    });
     let held = Arc::new(AtomicBool::new(false));
     let data_hook = data.clone();
     let held_hook = Arc::clone(&held);
@@ -776,7 +883,10 @@ fn key_bytes_are_not_copied_and_lock_scope_is_emit_only() {
         release.1.notify_all();
     }
     handle.join().unwrap().unwrap();
-    assert!(held.load(Ordering::SeqCst), "publisher lock was not held during emit");
+    assert!(
+        held.load(Ordering::SeqCst),
+        "publisher lock was not held during emit"
+    );
     let secret = [0xA5u8; 32];
     assert!(!contains_bytes(&data, &secret));
     assert!(!contains_bytes(&state, &secret));
@@ -791,29 +901,62 @@ fn retries_honor_retry_after_and_backoff() {
     let data = dir.path().join("data");
     let state = dir.path().join("state");
     let mut script = Script::new(vec![vec![item("a", 1)]]);
-    script.prelude.push_back(Prelude::Status { code: 429, retry_after: Some(5) });
+    script.prelude.push_back(Prelude::Status {
+        code: 429,
+        retry_after: Some(5),
+    });
     let mut clock = ManualClock::default();
-    crawl_clock(&opts(&data, &state), &mut script, &mut Hooks::default(), &mut clock).unwrap();
+    crawl_clock(
+        &opts(&data, &state),
+        &mut script,
+        &mut Hooks::default(),
+        &mut clock,
+    )
+    .unwrap();
     assert_eq!(clock.sleeps, vec![Duration::from_secs(5)]);
 
     let dir = tempfile::tempdir().unwrap();
     let data = dir.path().join("data");
     let state = dir.path().join("state");
     let mut script = Script::new(vec![vec![item("a", 1)]]);
-    script.prelude.push_back(Prelude::Status { code: 429, retry_after: Some(0) });
+    script.prelude.push_back(Prelude::Status {
+        code: 429,
+        retry_after: Some(0),
+    });
     let mut clock = ManualClock::default();
-    crawl_clock(&opts(&data, &state), &mut script, &mut Hooks::default(), &mut clock).unwrap();
+    crawl_clock(
+        &opts(&data, &state),
+        &mut script,
+        &mut Hooks::default(),
+        &mut clock,
+    )
+    .unwrap();
     assert_eq!(clock.sleeps, vec![Duration::from_secs(0)]);
 
     let dir = tempfile::tempdir().unwrap();
     let data = dir.path().join("data");
     let state = dir.path().join("state");
     let mut script = Script::new(vec![vec![item("a", 1)]]);
-    script.prelude.push_back(Prelude::Status { code: 503, retry_after: None });
-    script.prelude.push_back(Prelude::Status { code: 500, retry_after: None });
+    script.prelude.push_back(Prelude::Status {
+        code: 503,
+        retry_after: None,
+    });
+    script.prelude.push_back(Prelude::Status {
+        code: 500,
+        retry_after: None,
+    });
     let mut clock = ManualClock::default();
-    crawl_clock(&opts(&data, &state), &mut script, &mut Hooks::default(), &mut clock).unwrap();
-    assert_eq!(clock.sleeps, vec![Duration::from_secs(1), Duration::from_secs(2)]);
+    crawl_clock(
+        &opts(&data, &state),
+        &mut script,
+        &mut Hooks::default(),
+        &mut clock,
+    )
+    .unwrap();
+    assert_eq!(
+        clock.sleeps,
+        vec![Duration::from_secs(1), Duration::from_secs(2)]
+    );
 
     let dir = tempfile::tempdir().unwrap();
     let data = dir.path().join("data");
@@ -821,7 +964,13 @@ fn retries_honor_retry_after_and_backoff() {
     let mut script = Script::new(vec![vec![item("a", 1)]]);
     script.prelude.push_back(Prelude::Boom);
     let mut clock = ManualClock::default();
-    crawl_clock(&opts(&data, &state), &mut script, &mut Hooks::default(), &mut clock).unwrap();
+    crawl_clock(
+        &opts(&data, &state),
+        &mut script,
+        &mut Hooks::default(),
+        &mut clock,
+    )
+    .unwrap();
     assert_eq!(clock.sleeps, vec![Duration::from_secs(1)]);
 }
 
@@ -847,7 +996,12 @@ fn state_directory_inside_data_is_refused() {
     let data = dir.path().join("data");
     fs::create_dir_all(&data).unwrap();
     let state = data.join("state");
-    let err = crawl(&opts(&data, &state), &mut Script::new(vec![vec![item("a", 1)]]), &mut Hooks::default()).unwrap_err();
+    let err = crawl(
+        &opts(&data, &state),
+        &mut Script::new(vec![vec![item("a", 1)]]),
+        &mut Hooks::default(),
+    )
+    .unwrap_err();
     assert!(err.to_string().contains("state directory"), "{err}");
 }
 
@@ -879,7 +1033,9 @@ fn killed_process_resumes_to_the_same_packs() {
     let state_c = clean.path().join("state");
     let key_file = clean.path().join("key");
     fs::write(&key_file, [0xA5u8; 32]).unwrap();
-    let status = command(&url, &data_c, &state_c, &key_file).status().unwrap();
+    let status = command(&url, &data_c, &state_c, &key_file)
+        .status()
+        .unwrap();
     assert!(status.success(), "clean crawl failed");
 
     release.store(false, Ordering::SeqCst);
@@ -898,17 +1054,26 @@ fn killed_process_resumes_to_the_same_packs() {
         thread::sleep(Duration::from_millis(20));
     }
     assert!(page.exists(), "first page was not checkpointed");
-    assert!(child.try_wait().unwrap().is_none(), "crawler exited before it could be killed");
+    assert!(
+        child.try_wait().unwrap().is_none(),
+        "crawler exited before it could be killed"
+    );
     child.kill().unwrap();
     let _ = child.wait();
     release.store(true, Ordering::SeqCst);
     pair.1.notify_all();
-    let status = command(&url, &data, &state, &killed.path().join("key")).status().unwrap();
+    let status = command(&url, &data, &state, &killed.path().join("key"))
+        .status()
+        .unwrap();
     assert!(status.success(), "resume failed");
     assert_eq!(packs(&data), packs(&data_c));
     let headers = seen.lock().unwrap().clone();
-    assert!(headers.iter().any(|(k, v)| k.eq_ignore_ascii_case("cache-control") && v == "no-cache"));
-    assert!(headers.iter().any(|(k, v)| k.eq_ignore_ascii_case("user-agent") && v == "index-crawler/0.1"));
+    assert!(headers
+        .iter()
+        .any(|(k, v)| k.eq_ignore_ascii_case("cache-control") && v == "no-cache"));
+    assert!(headers
+        .iter()
+        .any(|(k, v)| k.eq_ignore_ascii_case("user-agent") && v == "index-crawler/0.1"));
     assert!(!contains_bytes(&data, &[0xA5u8; 32]));
     assert!(!contains_bytes(&state, &[0xA5u8; 32]));
 
@@ -968,7 +1133,9 @@ fn serve(
                     let _ = write_http(&mut sock, 200, &[], &response.body);
                 }
             }
-            Err(err) if err.kind() == std::io::ErrorKind::WouldBlock => thread::sleep(Duration::from_millis(10)),
+            Err(err) if err.kind() == std::io::ErrorKind::WouldBlock => {
+                thread::sleep(Duration::from_millis(10))
+            }
             Err(_) => break,
         }
     }
@@ -998,8 +1165,16 @@ fn read_request(sock: &mut TcpStream) -> Option<(String, Vec<(String, String)>)>
     Some((target, headers))
 }
 
-fn write_http(sock: &mut TcpStream, status: u16, extra: &[(&str, &str)], body: &[u8]) -> std::io::Result<()> {
-    let mut head = format!("HTTP/1.1 {status} OK\r\nContent-Length: {}\r\nConnection: close\r\n", body.len());
+fn write_http(
+    sock: &mut TcpStream,
+    status: u16,
+    extra: &[(&str, &str)],
+    body: &[u8],
+) -> std::io::Result<()> {
+    let mut head = format!(
+        "HTTP/1.1 {status} OK\r\nContent-Length: {}\r\nConnection: close\r\n",
+        body.len()
+    );
     for (k, v) in extra {
         head.push_str(k);
         head.push_str(": ");
