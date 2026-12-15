@@ -74,6 +74,17 @@ library generation non-current and starts a full rebuild, so `max-lag` must
 exceed the refresh interval plus the build time or library mode answers 503
 between builds.
 
+## After update-library-snapshot-compression
+
+The crawler now writes snapshots and its page spool zstd-compressed. Sealed
+with the production writer from the same 2,023,904 real rows: 77.2 bytes a
+row for short fields and 143.3 with descriptions, digests equal to the
+uncompressed form. At 91.3M rows that is 7.0 GB and 13.1 GB, with a spool of
+similar size during a sweep. The server built from the compressed source in
+97 s and answered 360/360 library and 240/240 title queries. The source now
+fits the state drive. One 19 GB index generation still does not fit the data
+drive's 18 GB, and a refresh needs two.
+
 ## Not measured
 
 Catalogue-size library build and serving, OS-cold tails, peak disk during

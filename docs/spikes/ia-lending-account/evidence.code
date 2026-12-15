@@ -1,0 +1,10 @@
+# The probe is repro-command.sh. It sends no Archive credentials.
+# Observed 2026-12-11 against identifier prideandprejudice00aust:
+#
+# availability     HTTP 200  userid=null, is_lendable=true, is_readable=false,
+#                            available_to_browse=true, available_to_borrow=false
+# browse_book      HTTP 401  {"error":"Not logged in."}
+# borrow_book      HTTP 401  {"error":"Not logged in."}
+# media_url        HTTP 400  needs a format; does not return bytes logged-out
+# authentication_document  HTTP 200  OPDS oauth password grant and
+#                            authorization-code-with-pkce, both on archive.org
