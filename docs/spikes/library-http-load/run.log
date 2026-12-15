@@ -1,0 +1,21 @@
+   Compiling index-server v0.1.0 (/home/dorje/work/WorldTree/indexer/crates/index-server)
+warning: function `records` is never used
+  --> crates/index-server/tests/library_release_load.rs:26:4
+   |
+26 | fn records() -> Vec<Record> {
+   |    ^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `index-server` (test "library_release_load") generated 1 warning
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.38s
+     Running tests/library_release_load.rs (target/debug/deps/library_release_load-0f6ced032c99d2c2)
+
+running 1 test
+refresh_ms=4427
+test sustained_http_load has been running for over 60 seconds
+elapsed_s=60.763141958 requests=285199
+test sustained_http_load ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 65.76s
+
