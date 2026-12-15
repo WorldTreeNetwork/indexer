@@ -1,0 +1,71 @@
+{
+  "elapsed_s": 65.110637598,
+  "refresh_ms": 4388,
+  "rollback_ms": 482,
+  "title/owl dusk": {
+    "successful": {
+      "n": 262,
+      "per_second": 4.023920048481415,
+      "p50_p95_p99_ms": [
+        22.009,
+        106.22,
+        157.836
+      ]
+    },
+    "outcomes": {
+      "(200, None, True, True)": 262
+    },
+    "first_ms": 15.877
+  },
+  "title/topic7": {
+    "successful": {
+      "n": 260,
+      "per_second": 3.9932031015464426,
+      "p50_p95_p99_ms": [
+        13.558,
+        42.411,
+        75.732
+      ]
+    },
+    "outcomes": {
+      "(200, None, True, True)": 260
+    },
+    "first_ms": 30.562
+  },
+  "library/owl dusk": {
+    "successful": {
+      "n": 262,
+      "per_second": 4.023920048481415,
+      "p50_p95_p99_ms": [
+        67.668,
+        131.307,
+        187.975
+      ]
+    },
+    "outcomes": {
+      "(200, None, True, True)": 262
+    },
+    "first_ms": 70.39
+  },
+  "library/topic7": {
+    "successful": {
+      "n": 260,
+      "per_second": 3.9932031015464426,
+      "p50_p95_p99_ms": [
+        26.487,
+        57.716,
+        80.702
+      ]
+    },
+    "outcomes": {
+      "(200, None, True, True)": 260
+    },
+    "first_ms": 26.818
+  },
+  "peak_disk_bytes_sampled": 17331407,
+  "peak_VmHWM_KiB_sampled": 70384,
+  "admission": [
+    2,
+    8
+  ]
+}

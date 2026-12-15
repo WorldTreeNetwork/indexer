@@ -24,3 +24,34 @@ title: 182623 responses, 3043.72/s over nominal 60s; p50/p95/p99 [1.154, 1.819, 
 library: 102576 responses, 1709.60/s over nominal 60s; p50/p95/p99 [1.245, 1.929, 55.77] ms; status {'200': 102576}; truncation {'None': 1033, 'busy': 101543}; first response 73.109 ms.
 
 Most responses were admission busy despite HTTP 200: successful search throughput is far below response throughput. This run demonstrates saturation/rejection behavior, not acceptable user service.
+
+## Paced follow-up (separate evidence)
+
+The second trial uses `paced_http_load` and writes `paced-v1.json`, preserving the original overload tuples. Build with `cargo test -p index-server --test library_release_load --no-run`, then run `python3 docs/spikes/library-http-load/run-paced.py` from repository root. The wrapper executes the compiled test on the first two CPUs in its allowed affinity and sets process-local RLIMIT_AS to 8 GiB; this bounds address space, not RSS. No system limits change. The fixture is bounded at 10,000 rows and library generation `max_bytes=100000000`. Default admission is retained. Four clients each offer at most 4 requests/s (16 total); missed intervals skip rather than burst. Actual completed rates use measured elapsed time and include the final requests draining.
+
+Records have unique signed IDs/infohashes, 97 title topics, varying term repetitions, 31 creator groups, 75 years, four languages and varying prose. Prose indexing is enabled. Each path alternates broad `owl dusk` and selective `topic7`; library requests use English and inclusive 1960–2000 filters plus language/year facets. Title receives the same parameters but follows its existing title semantics. A successful useful response must be HTTP 200, parse as JSON with numeric total and record array, have no truncation, and contain useful results. Every outcome is retained, including empty, malformed, transport-error and truncated responses; these cannot enter successful-only metrics.
+
+Before traffic, filtered offset 0 and 10 return ten records each with disjoint identifiers. During traffic the source changes creator revision, publishes its head by rename, rebuilds, and rejects the old identity with generation truncation and no records. The retained original head is atomically restored during traffic; tick reuses its retained reader and the original page identity returns. Afterwards a fresh AppState with empty process-local hydration cache and one-chunk budget must return budget truncation, total zero and no records. This is a deterministic budget mechanism check, not physical I/O fault injection.
+
+A sampler starts before fixture build and collects owned temporary-directory logical file sizes and process /proc status/stat every 200 ms through refresh, rollback and budget verification. Sampled maximum can miss shorter peaks; logical bytes exclude filesystem allocation overhead. Resource figures cover clients and server in one process. They do not include compiler/other host processes. No crash or power-loss experiment. First measured requests follow index construction and paging probes; neither trial measures true OS-cold cache.
+
+Historical overload untruncated HTTP-200 candidates, using actual 60.763141958 seconds: title 1629 (26.809/s), p50/95/99 12.192/24.109/39.265 ms; library 1033 (17.000/s), 102.113/152.319/197.171 ms. **These cannot be called verified successes**: the old tuple schema did not preserve body validity and mapped parse failure to null. There is no sound way to recover strict successful-only historical metrics. The paced trial fixes that evidence gap with explicit validity/usefulness fields and assertions.
+
+Initial paced setup rejected a nonconforming snapshot filename before traffic. Renaming the file to the validated sweep naming convention fixed the harness. No product change was required.
+
+### Measured paced result
+
+Passed: 1,044/1,044 valid useful HTTP-200 responses, zero transport/body errors or truncations. Actual traffic duration 65.110637598 s; achieved 16.034 requests/s total. Normal admission on two CPUs was 2 concurrent / 8 queued.
+
+| Path/query | Useful requests/s | p50 / p95 / p99 ms |
+|---|---:|---:|
+| title/owl dusk | 4.024 | 22.009 / 106.22 / 157.836 |
+| title/topic7 | 3.993 | 13.558 / 42.411 / 75.732 |
+| library/owl dusk | 4.024 | 67.668 / 131.307 / 187.975 |
+| library/topic7 | 3.993 | 26.487 / 57.716 / 80.702 |
+
+Refresh 4388 ms; retained-head rollback 482 ms. Sampled peak owned logical disk 17,331,407 bytes; sampled process VmHWM 70,384 KiB. Sample-window process CPU consumption 53.16 seconds (includes build, server and clients). CPU affinity 0,1 was confirmed in sampled Cpus_allowed_list; RLIMIT_AS was enforced at 8 GiB. This is a virtual-memory bound, not a physical-memory guarantee.
+
+Paging disjointness, refresh old-identity truncation, retained identity restoration and low-budget empty response assertions all passed. Successful-only metrics include the refresh and rollback periods. First-response values are retained in paced-summary.json; they follow warm-up probes. Host load averages are retained in every resource sample; the separate browser worker and other host processes were not isolated, so interference remains possible.
+
+Scoped rustfmt check and clippy (`cargo clippy -p index-server --test library_release_load --no-deps -- -D warnings`) passed. The intermediate all-useful assertion failure produced no retained request evidence; the final run retains every outcome and happens to have all responses useful. Local acceptance is complete; release remains NO-GO for representative capacity and broader integration gates.

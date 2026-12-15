@@ -1,0 +1,21 @@
+{
+  "title": {
+    "n": 1629,
+    "per_second": 26.80901526004002,
+    "p50_p95_p99_ms": [
+      12.192,
+      24.109,
+      39.265
+    ]
+  },
+  "library": {
+    "n": 1033,
+    "per_second": 17.00043754672888,
+    "p50_p95_p99_ms": [
+      102.113,
+      152.319,
+      197.171
+    ]
+  },
+  "caveat": "Untruncated HTTP-200 candidates only: historical tuples did not retain body validity. Malformed JSON became null and cannot be excluded retrospectively; these are NOT verified successful-only statistics."
+}

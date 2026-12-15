@@ -1,0 +1,3 @@
+   Compiling index-server v0.1.0 (/home/dorje/work/WorldTree/indexer/crates/index-server)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.09s
+  Executable tests/library_release_load.rs (target/debug/deps/library_release_load-0f6ced032c99d2c2)
