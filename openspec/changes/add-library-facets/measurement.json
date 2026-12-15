@@ -1,0 +1,151 @@
+{
+  "build_seconds": 261.228199438,
+  "documents": 1000000,
+  "queries": [
+    {
+      "facet_ms": 1102.034153,
+      "facets_available": true,
+      "filter": "none",
+      "query": "common",
+      "rank_ms": 425.051542,
+      "strong": 1000000,
+      "weak": 0
+    },
+    {
+      "facet_ms": 1852.1769180000001,
+      "facets_available": true,
+      "filter": "year",
+      "query": "common",
+      "rank_ms": 853.7234139999999,
+      "strong": 217194,
+      "weak": 0
+    },
+    {
+      "facet_ms": 1651.2937490000002,
+      "facets_available": true,
+      "filter": "language",
+      "query": "common",
+      "rank_ms": 267.12032200000004,
+      "strong": 217194,
+      "weak": 0
+    },
+    {
+      "facet_ms": 1303.078207,
+      "facets_available": true,
+      "filter": "both",
+      "query": "common",
+      "rank_ms": 829.323424,
+      "strong": 217194,
+      "weak": 0
+    },
+    {
+      "facet_ms": 135.177033,
+      "facets_available": true,
+      "filter": "none",
+      "query": "decile",
+      "rank_ms": 65.867351,
+      "strong": 100000,
+      "weak": 0
+    },
+    {
+      "facet_ms": 217.95006899999998,
+      "facets_available": true,
+      "filter": "year",
+      "query": "decile",
+      "rank_ms": 495.783854,
+      "strong": 21719,
+      "weak": 0
+    },
+    {
+      "facet_ms": 226.823418,
+      "facets_available": true,
+      "filter": "language",
+      "query": "decile",
+      "rank_ms": 128.134651,
+      "strong": 21719,
+      "weak": 0
+    },
+    {
+      "facet_ms": 173.97762699999998,
+      "facets_available": true,
+      "filter": "both",
+      "query": "decile",
+      "rank_ms": 224.905502,
+      "strong": 21719,
+      "weak": 0
+    },
+    {
+      "facet_ms": 12.28471,
+      "facets_available": true,
+      "filter": "none",
+      "query": "centile",
+      "rank_ms": 12.927655999999999,
+      "strong": 10000,
+      "weak": 0
+    },
+    {
+      "facet_ms": 26.514961,
+      "facets_available": true,
+      "filter": "year",
+      "query": "centile",
+      "rank_ms": 21.619701000000003,
+      "strong": 4343,
+      "weak": 0
+    },
+    {
+      "facet_ms": 31.375111999999998,
+      "facets_available": true,
+      "filter": "language",
+      "query": "centile",
+      "rank_ms": 33.797571999999995,
+      "strong": 4343,
+      "weak": 0
+    },
+    {
+      "facet_ms": 33.425456,
+      "facets_available": true,
+      "filter": "both",
+      "query": "centile",
+      "rank_ms": 40.613192,
+      "strong": 4343,
+      "weak": 0
+    },
+    {
+      "facet_ms": 681.385771,
+      "facets_available": true,
+      "filter": "none",
+      "query": "boundary nine",
+      "rank_ms": 159.59173199999998,
+      "strong": 9,
+      "weak": 499996
+    },
+    {
+      "facet_ms": 1682.0989769999999,
+      "facets_available": true,
+      "filter": "year",
+      "query": "boundary nine",
+      "rank_ms": 753.307795,
+      "strong": 2,
+      "weak": 108597
+    },
+    {
+      "facet_ms": 2248.0796760000003,
+      "facets_available": true,
+      "filter": "language",
+      "query": "boundary nine",
+      "rank_ms": 485.79091800000003,
+      "strong": 2,
+      "weak": 108597
+    },
+    {
+      "facet_ms": 5231.734198,
+      "facets_available": true,
+      "filter": "both",
+      "query": "boundary nine",
+      "rank_ms": 2192.4319840000003,
+      "strong": 2,
+      "weak": 108597
+    }
+  ],
+  "search_threads": 1
+}

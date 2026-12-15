@@ -9,7 +9,8 @@ use std::{
 };
 
 pub const VERSION: u32 = 1;
-pub const NORMALIZATION_VERSION: u32 = 1;
+pub const NORMALIZATION_VERSION: u32 = 2;
+pub mod language;
 pub const FIELD_BYTES: usize = 65536;
 pub const LIST_VALUES: usize = 256;
 pub const IDENTIFIER_BYTES: usize = 4096;
@@ -138,10 +139,8 @@ impl Row {
     pub fn languages(&self) -> Vec<&'static str> {
         let mut out = Vec::new();
         for value in &self.language.values {
-            let code = match value.trim().to_ascii_lowercase().as_str() {
-                "eng" | "english" | "en" => "en",
-                "ara" | "arabic" | "ar" => "ar",
-                _ => continue,
+            let Some(code) = language::code(value) else {
+                continue;
             };
             if !out.contains(&code) {
                 out.push(code);

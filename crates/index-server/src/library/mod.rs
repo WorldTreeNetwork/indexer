@@ -1,4 +1,5 @@
 //! Optional unsigned combined index. All query access checks compatibility and lag.
+pub mod facets;
 pub mod http;
 pub mod ranking;
 pub mod schema;
@@ -49,11 +50,22 @@ impl Default for Settings {
         }
     }
 }
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct Config {
+    pub facet_max_docs: u64,
     pub source: Option<PathBuf>,
     pub dir: Option<PathBuf>,
     pub settings: Settings,
+}
+impl Default for Config {
+    fn default() -> Self {
+        Self {
+            source: None,
+            dir: None,
+            settings: Settings::default(),
+            facet_max_docs: facets::DEFAULT_MAX_DOCS,
+        }
+    }
 }
 impl Config {
     pub fn validate(&self) -> Result<()> {
@@ -77,6 +89,8 @@ impl Config {
 pub struct Args {
     #[arg(long)]
     pub library: Option<PathBuf>,
+    #[arg(long,default_value_t=facets::DEFAULT_MAX_DOCS)]
+    pub library_facet_max_docs: u64,
     #[arg(long)]
     pub library_index_dir: Option<PathBuf>,
     #[arg(long,default_value="off",value_parser=["on","off"])]
@@ -97,6 +111,7 @@ pub struct Args {
 impl Args {
     pub fn config(&self) -> Result<Config> {
         let c = Config {
+            facet_max_docs: self.library_facet_max_docs,
             source: self.library.clone(),
             dir: self.library_index_dir.clone(),
             settings: Settings {

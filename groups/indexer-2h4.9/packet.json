@@ -1,0 +1,37 @@
+{
+  "node_id": "indexer-2h4.9",
+  "campaign_id": "indexer-2h4",
+  "change_id": "add-library-facets",
+  "capability": "serve-http",
+  "rigor": "architecture",
+  "role": "worker",
+  "constraints": {
+    "permission": "write",
+    "paths": [
+      "openspec/changes/add-library-facets/",
+      "groups/indexer-2h4.9/",
+      "crates/library-format/",
+      "crates/index-server/",
+      "crates/index-crawler/tests/",
+      "Cargo.lock",
+      "ARCHITECTURE.md"
+    ],
+    "do_not": [
+      "nested delegation",
+      "implement before advise accept",
+      "push",
+      "fold",
+      "production",
+      "modify frozen ranking.rs"
+    ]
+  },
+  "acceptance": {
+    "command": "cargo test -p library-format && cargo test -p index-server --test library_facets"
+  },
+  "anchors": [
+    "openspec/changes/add-library-facets/proposal.md",
+    "openspec/changes/add-library-facets/design.md",
+    "openspec/changes/add-library-facets/steer.md",
+    "openspec/changes/add-library-facets/preparation-evidence.md"
+  ]
+}

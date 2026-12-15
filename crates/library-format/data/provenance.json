@@ -1,0 +1,23 @@
+{
+  "mirror_commit": "0fa2d0bfa4a5e7e35c10dc26a892f359f42f22a4",
+  "local_version": "iso-codes 4.20.1-1",
+  "local_sha256": "0e9c25b3860cec74ce9367b0434c538caac4a3128a4c91c5fc7824fdc648d479",
+  "files": {
+    "iso-codes-REUSE.toml": {
+      "url": "https://raw.githubusercontent.com/sailfishos-mirror/iso-codes/0fa2d0bfa4a5e7e35c10dc26a892f359f42f22a4/REUSE.toml",
+      "sha256": "5af7478ed10b8cf280b004c273d0a0d0937682089eb2066b701e20098fa697a4"
+    },
+    "iso-codes-LGPL-2.1-or-later.txt": {
+      "url": "https://raw.githubusercontent.com/sailfishos-mirror/iso-codes/0fa2d0bfa4a5e7e35c10dc26a892f359f42f22a4/LICENSES/LGPL-2.1-or-later.txt",
+      "sha256": "5749785c8bdefafcb5d798270ed0a967036fe2ca63dcedade1627565dfef81d2"
+    },
+    "iso-639-2-source.json": {
+      "url": "https://raw.githubusercontent.com/sailfishos-mirror/iso-codes/0fa2d0bfa4a5e7e35c10dc26a892f359f42f22a4/data/iso_639-2.json",
+      "sha256": "0e9c25b3860cec74ce9367b0434c538caac4a3128a4c91c5fc7824fdc648d479"
+    }
+  },
+  "source_records": 487,
+  "two_letter_entries": 183,
+  "bibliographic_alias_entries": 20,
+  "local_equals_pinned_source": true
+}

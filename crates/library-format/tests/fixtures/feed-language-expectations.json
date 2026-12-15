@@ -1,0 +1,132 @@
+[
+  {
+    "raw": "Arabic",
+    "observations": 15,
+    "code": "ar"
+  },
+  {
+    "raw": "Danish",
+    "observations": 1,
+    "code": "da"
+  },
+  {
+    "raw": "English",
+    "observations": 11,
+    "code": "en"
+  },
+  {
+    "raw": "Tswana",
+    "observations": 1,
+    "code": "tn"
+  },
+  {
+    "raw": "Zulu",
+    "observations": 1,
+    "code": "zu"
+  },
+  {
+    "raw": "ara",
+    "observations": 18,
+    "code": "ar"
+  },
+  {
+    "raw": "cat",
+    "observations": 1,
+    "code": "ca"
+  },
+  {
+    "raw": "chi",
+    "observations": 3,
+    "code": "zh"
+  },
+  {
+    "raw": "cze",
+    "observations": 12,
+    "code": "cs"
+  },
+  {
+    "raw": "eng",
+    "observations": 38,
+    "code": "en"
+  },
+  {
+    "raw": "english-handwritten",
+    "observations": 1,
+    "code": null
+  },
+  {
+    "raw": "fas",
+    "observations": 1,
+    "code": "fa"
+  },
+  {
+    "raw": "fra",
+    "observations": 1,
+    "code": "fr"
+  },
+  {
+    "raw": "ger",
+    "observations": 2,
+    "code": "de"
+  },
+  {
+    "raw": "gre",
+    "observations": 1,
+    "code": "el"
+  },
+  {
+    "raw": "hin",
+    "observations": 2,
+    "code": "hi"
+  },
+  {
+    "raw": "jpn",
+    "observations": 6,
+    "code": "ja"
+  },
+  {
+    "raw": "kor",
+    "observations": 2,
+    "code": "ko"
+  },
+  {
+    "raw": "mul",
+    "observations": 1,
+    "code": null
+  },
+  {
+    "raw": "por",
+    "observations": 3,
+    "code": "pt"
+  },
+  {
+    "raw": "rus",
+    "observations": 7,
+    "code": "ru"
+  },
+  {
+    "raw": "scc",
+    "observations": 1,
+    "code": "sr"
+  },
+  {
+    "raw": "slo",
+    "observations": 5,
+    "code": "sk"
+  },
+  {
+    "raw": "spa",
+    "observations": 10,
+    "code": "es"
+  },
+  {
+    "raw": "tur",
+    "observations": 3,
+    "code": "tr"
+  },
+  {
+    "raw": "urd",
+    "observations": 4,
+    "code": "ur"
+  }
+]

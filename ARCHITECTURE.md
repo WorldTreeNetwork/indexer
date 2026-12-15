@@ -702,3 +702,34 @@ filter state cannot promise another destination total. .8 must keep every
 hall/All navigable without inventing missing counts or treating the selected
 hall total as All. .9 owns self-excluding facet semantics and alias expansion;
 .11 verifies generation churn, conservative lag availability and serving load.
+
+## ADR-008: opt-in self-excluding library facets and normalization v2
+
+Accepted in `add-library-facets` under campaign Decisions 11–13. The frozen
+blended ranking policy is unchanged. A requested language/year dimension clears
+only its own filter and describes that base's blended membership, with its own
+strong/weak totals and scope. These are counts in that base, not promises of a
+post-click total: adding a filter can turn on the weaker tier. Multi-code language
+counts overlap; unknown means no normalized value. Unrequested facets are absent.
+
+Collection uses live Tantivy fast fields without scores, separately for strict
+and disjoint weak membership. Each pass has a shared atomic document allowance
+across search threads; over-limit makes that dimension null, never approximate
+or zero. At most two bases and four passes share the existing admission permit.
+The runtime `--library-facet-max-docs` default is exactly 1,000,000 per tier;
+zero permits only empty tiers. It is provisional, not a host-fit determination.
+Unfiltered-base parity is checked against ranking at runtime; filtered bases
+also have independent offline oracle and ranking-parity tests. Unexpected errors
+and parity failures remain errors rather than disappearing as unavailable counts.
+
+Normalization v2 derives the complete two-letter language set using the pinned
+iso-codes source and its exact/semicolon/parenthetical aliases. Unknowns remain
+unknown; query language codes remain exact canonical codes. Data and upstream
+notices retain LGPL-2.1-or-later attribution inside the MIT-code crate, whose
+package uses a mixed-content LICENSE file. Source rows remain unchanged. A
+normalization mismatch withdraws a generation and requires a full local rebuild;
+rollback to a binary with an older normalization likewise requires rebuilding.
+There is no live migration or production placement decision here. Internal
+unmapped diagnostics cap retained keys and displayed entries, and neither raw
+labels nor their summaries enter HTTP or logs. See the change's verification,
+package verification, local measurement and `.10` handoff for evidence and limits.

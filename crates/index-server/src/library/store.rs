@@ -11,6 +11,7 @@ use std::{
 use tantivy::indexer::IndexWriterOptions;
 use tantivy::{merge_policy::NoMergePolicy, IndexWriter, ReloadPolicy, TantivyDocument};
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Counts {
     pub documents: u64,
     pub bound: u64,
@@ -20,6 +21,8 @@ pub struct Counts {
     pub clipped: u64,
     pub year_known: u64,
     pub language_known: u64,
+    pub language_present: u64,
+    pub language_unmapped: u64,
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Payload {
@@ -33,6 +36,48 @@ pub struct Payload {
     pub normalization: u32,
     pub counts: Counts,
     pub probes: Vec<(String, [u8; 20])>,
+    #[serde(default)]
+    pub language_diagnostics: LanguageDiagnostics,
+}
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct LanguageDiagnostics {
+    pub values: Vec<(String, u64)>,
+    pub untracked: u64,
+    pub clipped: u64,
+}
+#[derive(Default)]
+struct Unmapped {
+    values: BTreeMap<String, u64>,
+    untracked: u64,
+    clipped: u64,
+}
+impl Unmapped {
+    fn observe(&mut self, row: &library_format::Row) {
+        for raw in &row.language.values {
+            if library_format::language::code(raw).is_some() {
+                continue;
+            }
+            let (key, cut) = library_format::clip(raw, 64);
+            self.clipped += u64::from(cut);
+            if let Some(n) = self.values.get_mut(key) {
+                *n += 1;
+            } else if self.values.len() < 4096 {
+                self.values.insert(key.into(), 1);
+            } else {
+                self.untracked += 1;
+            }
+        }
+    }
+    fn finish(self) -> LanguageDiagnostics {
+        let mut values: Vec<_> = self.values.into_iter().collect();
+        values.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
+        values.truncate(32);
+        LanguageDiagnostics {
+            values,
+            untracked: self.untracked,
+            clipped: self.clipped,
+        }
+    }
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Stage {
@@ -248,6 +293,7 @@ pub(crate) fn build(
         let mut walk = crate::ranked::entries::Merged::new(snap)?;
         let mut row = source.next_row()?;
         let mut counts = Counts::default();
+        let mut unmapped = Unmapped::default();
         let mut probes = Vec::new();
         let mut last_probe = None;
         while let Some((record, _)) = walk.next_record()? {
@@ -269,6 +315,14 @@ pub(crate) fn build(
             counts.clipped += u64::from(e.index_clipped);
             counts.year_known += u64::from(e.year.is_some());
             counts.language_known += u64::from(!e.languages.is_empty());
+            if let Some(row) =
+                matching.filter(|row| row.binds(&record.identifier, &record.infohash))
+            {
+                counts.language_present += u64::from(row.language.present);
+                counts.language_unmapped +=
+                    u64::from(row.language.present && e.languages.is_empty());
+                unmapped.observe(row);
+            }
             if probes.len() < 63 {
                 probes.push((record.identifier.clone(), record.infohash));
             }
@@ -302,7 +356,15 @@ pub(crate) fn build(
             normalization: NORMALIZATION_VERSION,
             counts,
             probes,
+            language_diagnostics: unmapped.finish(),
         };
+        tracing::info!(
+            language_present = p.counts.language_present,
+            language_unmapped = p.counts.language_unmapped,
+            untracked = p.language_diagnostics.untracked,
+            clipped = p.language_diagnostics.clipped,
+            "library normalization counts"
+        );
         commit(&mut w, &p)?;
         w.wait_merging_threads()?;
         sync(&dir)?;
@@ -372,6 +434,7 @@ mod tests {
             normalization: NORMALIZATION_VERSION,
             counts: Counts::default(),
             probes: vec![],
+            language_diagnostics: Default::default(),
         };
         let mut w = writer(&index, &settings).unwrap();
         w.set_merge_policy(Box::new(NoMergePolicy));
@@ -400,5 +463,39 @@ mod tests {
             .unwrap()
             .verified
         );
+    }
+}
+
+#[cfg(test)]
+mod diagnostic_tests {
+    use super::*;
+    #[test]
+    fn unmapped_retention_is_bounded_and_clipped() {
+        let mut tracker = Unmapped::default();
+        for i in 0..5000 {
+            let row = library_format::Row {
+                identifier: "a".into(),
+                btih: [1; 20],
+                source_updated: Default::default(),
+                creator: Default::default(),
+                subject: Default::default(),
+                date: Default::default(),
+                description: Default::default(),
+                language: library_format::Field::source(
+                    Some(&serde_json::json!([
+                        "English",
+                        format!("unknown-{i:05}-{}", "é".repeat(100))
+                    ])),
+                    true,
+                ),
+            };
+            tracker.observe(&row);
+        }
+        assert_eq!(tracker.values.len(), 4096);
+        let got = tracker.finish();
+        assert_eq!(got.values.len(), 32);
+        assert_eq!(got.untracked, 904);
+        assert_eq!(got.clipped, 5000);
+        assert!(got.values.iter().all(|(v, _)| v.len() <= 64));
     }
 }

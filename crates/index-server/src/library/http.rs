@@ -32,6 +32,7 @@ pub struct Parameters {
     pub filters: FilterEcho,
     pub identity: Option<String>,
     pub has_metadata_filters: bool,
+    pub facets: Vec<String>,
 }
 pub fn no_store(mut r: Response) -> Response {
     r.headers_mut()
@@ -114,6 +115,22 @@ impl Parameters {
                 }
             }
         }
+        let mut facets = Vec::new();
+        if let Some(raw) = p.get("facets") {
+            let items: Vec<_> = raw.split(',').collect();
+            if items.len() > 8 {
+                return Err(bad("facets exceeds eight input items"));
+            }
+            for item in items {
+                let name = item.trim().to_ascii_lowercase();
+                if !matches!(name.as_str(), "language" | "year") {
+                    return Err(bad("facets must contain language or year"));
+                }
+                if !facets.contains(&name) {
+                    facets.push(name);
+                }
+            }
+        }
         let identity = p.get("identity").cloned();
         Ok(Self {
             filters: FilterEcho {
@@ -122,6 +139,7 @@ impl Parameters {
                 languages,
             },
             identity,
+            facets,
             has_metadata_filters: p.contains_key("year") || p.contains_key("language"),
         })
     }
@@ -151,6 +169,8 @@ pub struct Context {
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct LibraryJson {
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub facets: Option<serde_json::Value>,
     pub policy: String,
     pub generation: String,
     pub page_identity: String,
@@ -169,6 +189,11 @@ pub struct Answer {
 }
 fn object(reader: &super::Reader, params: &Parameters) -> LibraryJson {
     LibraryJson {
+        facets: if params.facets.is_empty() {
+            None
+        } else {
+            Some(serde_json::Value::Null)
+        },
         policy: POLICY.into(),
         generation: reader.generation().into(),
         page_identity: format!("{POLICY}:{}", reader.generation()),
@@ -255,6 +280,7 @@ pub async fn ranked(
         }
         Err(_) => return (StatusCode::SERVICE_UNAVAILABLE, "shutting down").into_response(),
     };
+    let facet_limit = st.library().cfg.facet_max_docs;
     let budget = st.torznab().cfg.search_budget_chunks;
     let depth = st.ranked().cfg.max_depth.min(MAX_DEPTH);
     let st2 = st.clone();
@@ -392,6 +418,18 @@ pub async fn ranked(
         }
         if let Err(e) = hydrated {
             return Work::Index(format!("library hydration error: {e}"));
+        }
+        if !params.facets.is_empty() {
+            match q.facets(
+                &text,
+                &params,
+                &params.facets,
+                facet_limit,
+                (library.strong_total, library.weak_total),
+            ) {
+                Ok(f) => library.facets = Some(f),
+                Err(e) => return Work::Index(format!("library facets error: {e}")),
+            }
         }
         Work::Page(Box::new((out, library)))
     })

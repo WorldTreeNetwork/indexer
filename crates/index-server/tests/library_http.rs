@@ -361,6 +361,7 @@ async fn reader_absence_staleness_and_depth_are_distinct() {
         &[
             ("mode", "library"),
             ("q", "owl dusk"),
+            ("facets", "language,year"),
             ("offset", "1"),
             ("limit", "1"),
         ],
@@ -371,6 +372,11 @@ async fn reader_absence_staleness_and_depth_are_distinct() {
     assert_eq!(out["ranked"], true);
     assert_eq!(out["search_sequence"], 1);
     assert!(out["records"].as_array().unwrap().is_empty());
+    assert_eq!(
+        out["library"]["facets"]["language"]["strong_total"],
+        out["library"]["strong_total"]
+    );
+    assert!(out["library"]["facets"]["year"].is_object());
     fs::write(
         cfg.library.source.as_ref().unwrap().join("library.json"),
         b"broken",
@@ -524,7 +530,15 @@ async fn budget_discards_partial_records_and_context() {
     source(cfg.library.source.as_ref().unwrap(), &rs, 1);
     cfg.torznab.search_budget_chunks = 1;
     let h = serve(&cfg, true).await;
-    let (s, _, out) = get(&h, &[("mode", "library"), ("q", "shadow")]).await;
+    let (s, _, out) = get(
+        &h,
+        &[
+            ("mode", "library"),
+            ("q", "shadow"),
+            ("facets", "language,year"),
+        ],
+    )
+    .await;
     assert_eq!(s, 200);
     assert_eq!(out["truncated"], "budget");
     assert_eq!(out["ranked"], false);
@@ -661,4 +675,121 @@ async fn rollup_withdrawal_and_source_conflict_report_outage_while_title_works()
         get(&h, &[("mode", "library"), ("q", "owl dusk")]).await.2["reason"],
         "stale"
     );
+}
+#[tokio::test]
+async fn facets_are_opt_in_bounded_and_keep_bypass_contracts() {
+    let d = tempfile::tempdir().unwrap();
+    let rs = records();
+    let (_, mut cfg) = fixture(d.path(), rs.clone(), true);
+    cfg.library.facet_max_docs = 2;
+    source(cfg.library.source.as_ref().unwrap(), &rs, 1);
+    let h = serve(&cfg, true).await;
+    let (_, _, plain) = get(
+        &h,
+        &[("mode", "library"), ("q", "owl dusk"), ("language", "en")],
+    )
+    .await;
+    assert!(plain["library"].get("facets").is_none());
+    let (_, _, out) = get(
+        &h,
+        &[
+            ("mode", "library"),
+            ("q", "owl dusk"),
+            ("language", "en"),
+            ("facets", "YEAR,language,year"),
+        ],
+    )
+    .await;
+    let mut stripped = out.clone();
+    stripped["library"]
+        .as_object_mut()
+        .unwrap()
+        .remove("facets");
+    assert_eq!(stripped, plain);
+    assert_eq!(out["library"]["facets"]["limit"], 2);
+    assert_eq!(out["library"]["facets"]["language"]["strong_total"], 1);
+    assert_eq!(out["library"]["facets"]["language"]["weak_total"], 2);
+    for offset in ["0", "1"] {
+        let (_, _, page) = get(
+            &h,
+            &[
+                ("mode", "library"),
+                ("q", "owl dusk"),
+                ("language", "en"),
+                ("facets", "year,language"),
+                ("offset", offset),
+                ("limit", "1"),
+            ],
+        )
+        .await;
+        assert_eq!(page["library"]["facets"], out["library"]["facets"]);
+    }
+    let (_, _, generation) = get(
+        &h,
+        &[
+            ("mode", "library"),
+            ("q", "owl dusk"),
+            ("facets", "year"),
+            ("identity", "old"),
+        ],
+    )
+    .await;
+    assert!(generation["library"]["facets"].is_null());
+    for q in ["one", ""] {
+        assert!(
+            get(&h, &[("mode", "library"), ("q", q), ("facets", "year")])
+                .await
+                .2["library"]
+                .is_null()
+        );
+        assert_eq!(
+            get(&h, &[("mode", "library"), ("q", q), ("facets", "bad")])
+                .await
+                .0,
+            400
+        );
+    }
+    let long = "x".repeat(80);
+    for filters in [vec![], vec![("language", "fr"), ("year", "1979")]] {
+        let mut pairs = vec![
+            ("mode", "library"),
+            ("q", long.as_str()),
+            ("facets", "language,year"),
+        ];
+        pairs.extend(filters);
+        let (s, _, empty) = get(&h, &pairs).await;
+        assert_eq!(s, 200);
+        assert_eq!(empty["total"], 0);
+        for dim in ["language", "year"] {
+            assert_eq!(empty["library"]["facets"][dim]["strong_total"], 0);
+            assert_eq!(empty["library"]["facets"][dim]["weak_total"], 0);
+            assert_eq!(empty["library"]["facets"][dim]["unknown"], 0);
+        }
+    }
+    let mut changed = cfg.clone();
+    changed.library.facet_max_docs = 0;
+    let another = serve(&changed, false).await;
+    let token =
+        h.st.edition()
+            .library
+            .as_ref()
+            .unwrap()
+            .generation()
+            .to_owned();
+    assert!(!library::tick(&another.st, library::now(), |_| Ok(())).unwrap());
+    assert_eq!(
+        another.st.edition().library.as_ref().unwrap().generation(),
+        token
+    ); // reuse existing generation, no setting-driven rebuild
+    let (_, _, too_broad) = get(
+        &another,
+        &[
+            ("mode", "library"),
+            ("q", "owl dusk"),
+            ("facets", "year,language"),
+        ],
+    )
+    .await;
+    assert!(too_broad["library"]["facets"]["year"].is_null());
+    assert!(too_broad["library"]["facets"]["language"].is_null());
 }
