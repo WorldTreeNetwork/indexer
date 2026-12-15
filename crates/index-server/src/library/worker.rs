@@ -11,6 +11,30 @@ pub(crate) struct Work {
     pub last_finished: Option<u64>,
     pub retained: Vec<Arc<Reader>>,
 }
+/// Head bytes plus the snapshot file's identity. Snapshots are immutable and named by sweep, so an
+/// unchanged stamp means the bytes verified earlier are the bytes on disk now.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Stamp {
+    head: Vec<u8>,
+    file: (u64, u64, u64, i64, i64),
+}
+fn stamp(rt: &Runtime) -> Result<Stamp> {
+    use std::{io::Read, os::unix::fs::MetadataExt};
+    let dir = rt.cfg.source.as_ref().context("library disabled")?;
+    let mut head = Vec::new();
+    File::open(dir.join("library.json"))?
+        .take(1024 * 1024 + 1)
+        .read_to_end(&mut head)?;
+    let parsed: library_format::Head = serde_json::from_slice(&head)?;
+    if parsed.file.contains('/') || parsed.file.contains("..") {
+        anyhow::bail!("unsafe library head");
+    }
+    let m = fs::metadata(dir.join("snapshots").join(&parsed.file))?;
+    Ok(Stamp {
+        head,
+        file: (m.dev(), m.ino(), m.len(), m.mtime(), m.mtime_nsec()),
+    })
+}
 fn status(rt: &Runtime) -> Result<library_format::Reader> {
     let result = library_format::Reader::open(rt.cfg.source.as_ref().context("library disabled")?);
     let mut s = rt.source.lock().unwrap_or_else(|e| e.into_inner());
@@ -30,7 +54,10 @@ fn status(rt: &Runtime) -> Result<library_format::Reader> {
             s.failed = false;
             s.conflict = false;
         }
-        Err(_) => s.failed = true,
+        Err(_) => {
+            s.failed = true;
+            s.verified = None;
+        }
     };
     result
 }
@@ -56,7 +83,25 @@ pub fn tick(
     // Lag origin captured before pinning either input. Never overwritten by stamp/restart.
     let started = at;
     let snapshot = state.current();
-    let source = status(rt)?;
+    // Full verification reads and hashes the whole snapshot. Do it when the source changes or a
+    // build needs the rows, not on every idle tick.
+    let seen = stamp(rt).ok();
+    let cached = {
+        let s = rt.source.lock().unwrap_or_else(|e| e.into_inner());
+        if seen.is_some() && s.verified == seen && !s.failed && !s.conflict {
+            s.head.clone()
+        } else {
+            None
+        }
+    };
+    let (head, mut opened) = match cached {
+        Some(head) => (head, None),
+        None => {
+            let reader = status(rt)?;
+            rt.source.lock().unwrap_or_else(|e| e.into_inner()).verified = seen;
+            (reader.head.clone(), Some(reader))
+        }
+    };
     if !work.scanned {
         for e in fs::read_dir(&rt.root)? {
             let e = e?;
@@ -66,10 +111,10 @@ pub fn tick(
             }
             match store::open(rt, &e.path()) {
                 Ok(r) => {
-                    if r.payload.source.lineage == source.head.lineage
-                        && r.payload.source.generation == source.head.generation
-                        && (r.payload.source.sha256 != source.head.sha256
-                            || r.payload.source.sweep != source.head.sweep)
+                    if r.payload.source.lineage == head.lineage
+                        && r.payload.source.generation == head.generation
+                        && (r.payload.source.sha256 != head.sha256
+                            || r.payload.source.sweep != head.sweep)
                     {
                         let mut s = rt.source.lock().unwrap_or_else(|e| e.into_inner());
                         s.conflict = true;
@@ -94,8 +139,7 @@ pub fn tick(
             .then(b.payload.started.cmp(&a.payload.started))
     });
     for r in &work.retained {
-        if r.acquire_at(&snapshot, at).is_ok() && r.payload.settings == effective(rt, &source.head)
-        {
+        if r.acquire_at(&snapshot, at).is_ok() && r.payload.settings == effective(rt, &head) {
             state.publish_library(r.clone());
             break;
         }
@@ -104,8 +148,8 @@ pub fn tick(
     let current = state.edition();
     if let Some(r) = &current.library {
         if r.payload.catalogue.manifest_id == snapshot.id_hex()
-            && r.payload.source == source.head
-            && r.payload.settings == effective(rt, &source.head)
+            && r.payload.source == head
+            && r.payload.settings == effective(rt, &head)
         {
             return Ok(false);
         }
@@ -117,6 +161,10 @@ pub fn tick(
         return Ok(false);
     }
     work.last_finished = Some(at);
+    let source = match opened.take() {
+        Some(reader) => reader,
+        None => status(rt)?,
+    };
     let r = store::build(rt, &snapshot, source, started, |stage| {
         if stage == Stage::Batch || stage == Stage::Started {
             hook(stage)?;

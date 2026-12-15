@@ -1,0 +1,15 @@
+listen      = "127.0.0.1:18480"
+listen_tls  = "127.0.0.1:18443"
+connect_timeout_secs  = 15
+response_timeout_secs = 0
+
+[acme]
+enabled = false
+
+[tls]
+cert = "/home/dorje/work/WorldTree/indexer/docs/spikes/library-scale/work/gateway/cert.pem"
+key  = "/home/dorje/work/WorldTree/indexer/docs/spikes/library-scale/work/gateway/key.pem"
+
+[[domain]]
+suffix      = "worldtree.network"
+fallthrough = "none"

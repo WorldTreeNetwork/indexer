@@ -1,0 +1,27 @@
+direct library status: 503
+gateway library status: 503
+HTTP/1.1 503 Service Unavailable
+content-type: application/json
+x-manifest-sequence: 1
+cache-control: no-store
+vary: origin, access-control-request-method, access-control-request-headers
+access-control-allow-origin: *
+access-control-expose-headers: content-length,content-range,accept-ranges,etag,x-manifest-sequence
+content-length: 90
+date: Tue, 15 Dec 2026 17:11:24 GMT
+
+{"error":"library_unavailable","mode":"library","reason":"not_configured","retry":"title"}
+BODY_IDENTICAL
+HEADERS_IDENTICAL
+keep-alive, library 503 then title 200 on one client connection:
+503 conn=1
+200 conn=0
+title records 10 total 802 ranked True
+CORS preflight through gateway: 200
+backend stopped:
+HTTP/1.1 502 Bad Gateway
+Content-Type: text/plain
+Content-Length: 11
+Connection: close
+
+Bad Gateway

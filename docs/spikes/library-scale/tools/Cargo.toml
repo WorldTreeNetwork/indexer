@@ -1,0 +1,15 @@
+[package]
+name = "library-scale-tools"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[dependencies]
+anyhow = "1"
+serde_json = "1"
+sha2 = "0.10"
+index-format = { path = "../../../../crates/index-format" }
+index-server = { path = "../../../../crates/index-server" }
+library-format = { path = "../../../../crates/library-format" }

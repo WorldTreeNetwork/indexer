@@ -136,6 +136,8 @@ pub(crate) struct SourceState {
     pub head: Option<library_format::Head>,
     pub failed: bool,
     pub conflict: bool,
+    /// Identity of the head and snapshot file that `head` was fully verified from.
+    pub verified: Option<worker::Stamp>,
 }
 pub struct Runtime {
     pub cfg: Config,

@@ -1,0 +1,185 @@
+{
+ "sampled": 300,
+ "fetched": 300,
+ "errors": 0,
+ "gone": 0,
+ "btih_equal": 300,
+ "btih_differs": 0,
+ "btih_missing_in_metadata": 0,
+ "fields": {
+  "creator": {
+   "equal": 183,
+   "both_absent": 115,
+   "scrape_absent_only": 0,
+   "metadata_absent_only": 0,
+   "differs": 2,
+   "differs_only_by_split_or_date_form": 0
+  },
+  "subject": {
+   "equal": 190,
+   "both_absent": 58,
+   "scrape_absent_only": 0,
+   "metadata_absent_only": 0,
+   "differs": 6,
+   "differs_only_by_split_or_date_form": 46
+  },
+  "date": {
+   "equal": 2,
+   "both_absent": 97,
+   "scrape_absent_only": 3,
+   "metadata_absent_only": 0,
+   "differs": 8,
+   "differs_only_by_split_or_date_form": 190
+  },
+  "language": {
+   "equal": 191,
+   "both_absent": 109,
+   "scrape_absent_only": 0,
+   "metadata_absent_only": 0,
+   "differs": 0,
+   "differs_only_by_split_or_date_form": 0
+  },
+  "description": {
+   "equal": 137,
+   "both_absent": 53,
+   "scrape_absent_only": 0,
+   "metadata_absent_only": 0,
+   "differs": 108,
+   "differs_only_by_split_or_date_form": 2
+  }
+ },
+ "examples": [
+  {
+   "id": "1rawe32282015PocketPcVga",
+   "field": "description",
+   "scrape": [
+    "روائع ابن القيم  حلقة استهدوا بالله  لكل الأزواج استهدوا بالله  حلقة غاية في الأهمية  للسماع والتحميل صوت  لفضيلة الشيخ عمرو أحمد "
+   ],
+   "metadata": [
+    "روائع ابن القيم <div>حلقة استهدوا بالله </div><div>لكل الأزواج استهدوا بالله </div><div>حلقة غاية في الأهمية </div><div>للسماع والتحميل صوت </div><div>لفضيلة ال"
+   ]
+  },
+  {
+   "id": "20221006-Lokala-Nyheter-Sodertalje-6-okt-19-55",
+   "field": "description",
+   "scrape": [
+    "Lokala Nyheter Södertälje 06 Oct 2022 kl. 19:55"
+   ],
+   "metadata": [
+    "Lokala Nyheter Södertälje\n06 Oct 2022 kl. 19:55"
+   ]
+  },
+  {
+   "id": "400-blows",
+   "field": "description",
+   "scrape": [
+    "For young Parisian boy Antoine Doinel, life is one difficult situation after another. Surrounded by inconsiderate adults, including his neglectful parents, Anto"
+   ],
+   "metadata": [
+    "<div>For young Parisian boy Antoine Doinel, life is one difficult situation after another. Surrounded by inconsiderate adults, including his neglectful parents,"
+   ]
+  },
+  {
+   "id": "A11202806",
+   "field": "description",
+   "scrape": [
+    "Más detalles PUBLICACIÓN En Cadiz : por Christoval de Requena, [ca. 1700] DESCR. FÍSICA [4] p. ; 4º NOTA A PUBLIC. Colofón Requena imprime hasta 1702 Subject Fe"
+   ],
+   "metadata": [
+    "<div>Más detalles</div><div>PUBLICACIÓN<span class=\"Apple-tab-span\"></span></div><div>En Cadiz : por Christoval de Requena, [ca. 1700]</div><div>DESCR. FÍSICA<s"
+   ]
+  },
+  {
+   "id": "AS-V6",
+   "field": "description",
+   "scrape": [
+    "This is an archive of Version 6.0 of AudioSurf . Version 6.0 came out on March 21st, 2008. The Orange Box Soundtrack was included in the game by default. Update"
+   ],
+   "metadata": [
+    "This is an archive of Version 6.0 of <a href=\"https://store.steampowered.com/app/12900/AudioSurf/\" rel=\"nofollow\">AudioSurf</a>.<div>Version 6.0 came out on Mar"
+   ]
+  },
+  {
+   "id": "AntiBibliotecaSocial",
+   "field": "description",
+   "scrape": [
+    "Te presentamos la capsula informativa de la Biblioteca Social Reconstuir, en la que se encuentra el acervo anarquista más importante en México."
+   ],
+   "metadata": [
+    "Te presentamos la capsula informativa de la Biblioteca Social Reconstuir, en la que se encuentra el acervo anarquista más importante en México. <br /><br />"
+   ]
+  },
+  {
+   "id": "BBib-Alex-06668",
+   "field": "subject",
+   "scrape": [
+    "0",
+    "9",
+    "ا"
+   ],
+   "metadata": [
+    "0",
+    "9",
+    " "
+   ]
+  },
+  {
+   "id": "BBib-Alex-07068",
+   "field": "subject",
+   "scrape": [
+    "1",
+    "0",
+    "ا"
+   ],
+   "metadata": [
+    "1",
+    "0",
+    " "
+   ]
+  },
+  {
+   "id": "BBib-Alex-07544",
+   "field": "subject",
+   "scrape": [
+    "1",
+    "0",
+    "ا"
+   ],
+   "metadata": [
+    "1",
+    "0",
+    " "
+   ]
+  },
+  {
+   "id": "Bandcamp-1908180869",
+   "field": "description",
+   "scrape": [
+    "Source: https://mazanga.bandcamp.com/track/mazanga-von-badman-debbie-does-barry-love-barry-white-debbie-does-dallas-xxx Uploader: mazanga"
+   ],
+   "metadata": [
+    " <br /><br />Source: <a href=\"https://mazanga.bandcamp.com/track/mazanga-von-badman-debbie-does-barry-love-barry-white-debbie-does-dallas-xxx\" rel=\"ugc nofollow"
+   ]
+  },
+  {
+   "id": "BibleStudyJoshuaPart5",
+   "field": "description",
+   "scrape": [
+    "Wednesday Evening Bible Study October 24th 2007 Pastor Greg Leonard"
+   ],
+   "metadata": [
+    "Wednesday Evening Bible Study\nOctober 24th 2007\nPastor Greg Leonard"
+   ]
+  },
+  {
+   "id": "DLOC-DIG-CURACAOSCHE-COURANT-1906-03-23",
+   "field": "description",
+   "scrape": [
+    "De Curacaosche Courant (23 Maart 1906) Verscheen wekelijks in de Kolonie Curacao Source Institution: University of Florida"
+   ],
+   "metadata": [
+    "De Curacaosche Courant (23 Maart 1906)<br /><br />Verscheen wekelijks in de Kolonie Curacao<br /><br />Source Institution: University of Florida"
+   ]
+  }
+ ]
+}

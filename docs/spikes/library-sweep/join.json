@@ -1,0 +1,277 @@
+{
+  "catalogue_by_mediatype": {
+    "account": 1,
+    "audio": 10039410,
+    "collection": 3843539,
+    "data": 7346626,
+    "etree": 289070,
+    "image": 5733232,
+    "movies": 12637594,
+    "software": 1472433,
+    "texts": 47441797,
+    "web": 2081072
+  },
+  "catalogue_records": 90884774,
+  "catalogue_title_bytes": 4336079283,
+  "classes": [
+    {
+      "class": "bound",
+      "kind": "days",
+      "mediatype": "audio",
+      "rows": 224578
+    },
+    {
+      "class": "mismatch_not_updated_after_cutoff",
+      "kind": "days",
+      "mediatype": "audio",
+      "rows": 12
+    },
+    {
+      "class": "mismatch_updated_after_cutoff",
+      "kind": "days",
+      "mediatype": "audio",
+      "rows": 265
+    },
+    {
+      "class": "orphan_added_before_cutoff",
+      "kind": "days",
+      "mediatype": "audio",
+      "rows": 20
+    },
+    {
+      "class": "bound",
+      "kind": "days",
+      "mediatype": "collection",
+      "rows": 90633
+    },
+    {
+      "class": "mismatch_not_updated_after_cutoff",
+      "kind": "days",
+      "mediatype": "collection",
+      "rows": 22
+    },
+    {
+      "class": "mismatch_updated_after_cutoff",
+      "kind": "days",
+      "mediatype": "collection",
+      "rows": 1092
+    },
+    {
+      "class": "bound",
+      "kind": "days",
+      "mediatype": "data",
+      "rows": 189687
+    },
+    {
+      "class": "mismatch_not_updated_after_cutoff",
+      "kind": "days",
+      "mediatype": "data",
+      "rows": 1
+    },
+    {
+      "class": "mismatch_updated_after_cutoff",
+      "kind": "days",
+      "mediatype": "data",
+      "rows": 337
+    },
+    {
+      "class": "bound",
+      "kind": "days",
+      "mediatype": "etree",
+      "rows": 5888
+    },
+    {
+      "class": "mismatch_not_updated_after_cutoff",
+      "kind": "days",
+      "mediatype": "etree",
+      "rows": 5
+    },
+    {
+      "class": "mismatch_updated_after_cutoff",
+      "kind": "days",
+      "mediatype": "etree",
+      "rows": 2
+    },
+    {
+      "class": "orphan_added_before_cutoff",
+      "kind": "days",
+      "mediatype": "etree",
+      "rows": 2
+    },
+    {
+      "class": "bound",
+      "kind": "days",
+      "mediatype": "image",
+      "rows": 71433
+    },
+    {
+      "class": "mismatch_not_updated_after_cutoff",
+      "kind": "days",
+      "mediatype": "image",
+      "rows": 5
+    },
+    {
+      "class": "mismatch_updated_after_cutoff",
+      "kind": "days",
+      "mediatype": "image",
+      "rows": 57
+    },
+    {
+      "class": "orphan_added_before_cutoff",
+      "kind": "days",
+      "mediatype": "image",
+      "rows": 3
+    },
+    {
+      "class": "bound",
+      "kind": "days",
+      "mediatype": "movies",
+      "rows": 283055
+    },
+    {
+      "class": "mismatch_not_updated_after_cutoff",
+      "kind": "days",
+      "mediatype": "movies",
+      "rows": 16
+    },
+    {
+      "class": "mismatch_updated_after_cutoff",
+      "kind": "days",
+      "mediatype": "movies",
+      "rows": 879
+    },
+    {
+      "class": "orphan_added_before_cutoff",
+      "kind": "days",
+      "mediatype": "movies",
+      "rows": 16
+    },
+    {
+      "class": "bound",
+      "kind": "days",
+      "mediatype": "software",
+      "rows": 27569
+    },
+    {
+      "class": "mismatch_not_updated_after_cutoff",
+      "kind": "days",
+      "mediatype": "software",
+      "rows": 4
+    },
+    {
+      "class": "mismatch_updated_after_cutoff",
+      "kind": "days",
+      "mediatype": "software",
+      "rows": 59
+    },
+    {
+      "class": "bound",
+      "kind": "days",
+      "mediatype": "texts",
+      "rows": 1067276
+    },
+    {
+      "class": "mismatch_not_updated_after_cutoff",
+      "kind": "days",
+      "mediatype": "texts",
+      "rows": 22
+    },
+    {
+      "class": "mismatch_updated_after_cutoff",
+      "kind": "days",
+      "mediatype": "texts",
+      "rows": 14199
+    },
+    {
+      "class": "orphan_added_before_cutoff",
+      "kind": "days",
+      "mediatype": "texts",
+      "rows": 17
+    },
+    {
+      "class": "bound",
+      "kind": "days",
+      "mediatype": "web",
+      "rows": 46749
+    },
+    {
+      "class": "mismatch_updated_after_cutoff",
+      "kind": "days",
+      "mediatype": "web",
+      "rows": 1
+    },
+    {
+      "class": "bound",
+      "kind": "stratum-etree",
+      "mediatype": "etree",
+      "rows": 288743
+    },
+    {
+      "class": "catalogue_record_absent_from_sweep",
+      "kind": "stratum-etree",
+      "mediatype": "etree",
+      "rows": 34
+    },
+    {
+      "class": "mismatch_not_updated_after_cutoff",
+      "kind": "stratum-etree",
+      "mediatype": "etree",
+      "rows": 35
+    },
+    {
+      "class": "mismatch_updated_after_cutoff",
+      "kind": "stratum-etree",
+      "mediatype": "etree",
+      "rows": 297
+    },
+    {
+      "class": "orphan_added_after_cutoff",
+      "kind": "stratum-etree",
+      "mediatype": "etree",
+      "rows": 351
+    },
+    {
+      "class": "orphan_added_before_cutoff",
+      "kind": "stratum-etree",
+      "mediatype": "etree",
+      "rows": 20
+    },
+    {
+      "class": "bound",
+      "kind": "stratum-software",
+      "mediatype": "software",
+      "rows": 249105
+    },
+    {
+      "class": "catalogue_record_absent_from_sweep",
+      "kind": "stratum-software",
+      "mediatype": "software",
+      "rows": 1199456
+    },
+    {
+      "class": "mismatch_not_updated_after_cutoff",
+      "kind": "stratum-software",
+      "mediatype": "software",
+      "rows": 2
+    },
+    {
+      "class": "mismatch_updated_after_cutoff",
+      "kind": "stratum-software",
+      "mediatype": "software",
+      "rows": 284
+    },
+    {
+      "class": "orphan_added_after_cutoff",
+      "kind": "stratum-software",
+      "mediatype": "software",
+      "rows": 573
+    },
+    {
+      "class": "orphan_added_before_cutoff",
+      "kind": "stratum-software",
+      "mediatype": "software",
+      "rows": 36
+    }
+  ],
+  "cutoff": "2026-12-01"
+}

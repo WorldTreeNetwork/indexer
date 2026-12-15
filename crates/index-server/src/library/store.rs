@@ -113,13 +113,28 @@ pub(crate) fn sync(dir: &Path) -> Result<()> {
     File::open(dir)?.sync_all()?;
     Ok(())
 }
+/// Sum of file lengths. The index writer deletes merged segment files while this walks, so a file
+/// that vanishes between listing and stat counts as zero instead of failing the build.
 fn bytes(dir: &Path) -> Result<u64> {
+    let gone = |e: &std::io::Error| e.kind() == std::io::ErrorKind::NotFound;
     let mut total = 0;
     for e in fs::read_dir(dir)? {
-        let e = e?;
-        let m = e.metadata()?;
+        let e = match e {
+            Ok(e) => e,
+            Err(e) if gone(&e) => continue,
+            Err(e) => return Err(e.into()),
+        };
+        let m = match e.metadata() {
+            Ok(m) => m,
+            Err(e) if gone(&e) => continue,
+            Err(e) => return Err(e.into()),
+        };
         total += if m.is_dir() {
-            bytes(&e.path())?
+            match bytes(&e.path()) {
+                Ok(n) => n,
+                Err(e) if e.downcast_ref::<std::io::Error>().is_some_and(gone) => 0,
+                Err(e) => return Err(e),
+            }
         } else {
             m.len()
         };

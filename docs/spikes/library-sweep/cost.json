@@ -1,0 +1,61 @@
+{
+ "accepted_requests": 768,
+ "failed_requests": [],
+ "cost": {
+  "days/short": {
+   "requests": 342.0,
+   "bytes": 895812797.0,
+   "seconds": 2746.5069999999996,
+   "first_byte_seconds": 2674.978999999999,
+   "max_bytes": 6032597,
+   "max_seconds": 25.595,
+   "full_pages": 199.0,
+   "full_page_seconds": 1875.1249999999993,
+   "full_page_bytes": 798801831.0
+  },
+  "days/prose": {
+   "requests": 342.0,
+   "bytes": 1543832367.0,
+   "seconds": 2718.778999999998,
+   "first_byte_seconds": 2597.576,
+   "max_bytes": 13490348,
+   "max_seconds": 26.236,
+   "full_pages": 229.0,
+   "full_page_seconds": 2122.0539999999987,
+   "full_page_bytes": 1467312658.0
+  },
+  "stratum-etree/short": {
+   "requests": 29.0,
+   "bytes": 130191774.0,
+   "seconds": 437.40000000000003,
+   "first_byte_seconds": 426.88700000000006,
+   "max_bytes": 5642353,
+   "max_seconds": 22.312,
+   "full_pages": 29.0,
+   "full_page_seconds": 437.40000000000003,
+   "full_page_bytes": 130191774.0
+  },
+  "stratum-etree/prose": {
+   "requests": 29.0,
+   "bytes": 295802190.0,
+   "seconds": 456.366,
+   "first_byte_seconds": 432.5950000000001,
+   "max_bytes": 11404980,
+   "max_seconds": 22.462,
+   "full_pages": 29.0,
+   "full_page_seconds": 456.366,
+   "full_page_bytes": 295802190.0
+  },
+  "stratum-software/short": {
+   "requests": 26.0,
+   "bytes": 105457028.0,
+   "seconds": 206.376,
+   "first_byte_seconds": 198.78,
+   "max_bytes": 4428922,
+   "max_seconds": 12.689,
+   "full_pages": 26.0,
+   "full_page_seconds": 206.376,
+   "full_page_bytes": 105457028.0
+  }
+ }
+}

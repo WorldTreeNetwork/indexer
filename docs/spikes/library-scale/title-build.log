@@ -1,0 +1,5 @@
+2026-12-15T17:19:30.677599Z  INFO index_server::ranked::indexer: rebuilding search index reason=no usable generation sequence=2
+2026-12-15T17:19:30.699420Z  INFO index_server::ranked::indexer: search index threads index_threads=2 merge_threads=2 cores=4
+2026-12-15T17:34:35.372806Z  INFO index_server::ranked::indexer: search indexing done kind="rebuild" indexed=90884774 elapsed_ms=903713
+2026-12-15T17:37:01.611705Z  INFO index_server::ranked::indexer: search index waiting for merges generation=1 elapsed_ms=144363
+2026-12-15T17:37:05.690838Z  INFO index_server::ranked::indexer: search index published sequence=2 generation=1 elapsed_ms=4077

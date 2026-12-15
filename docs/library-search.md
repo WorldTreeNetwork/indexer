@@ -66,8 +66,10 @@ cargo test -p index-server --test library_http --test library_facets --test libr
 
 The [release finding](spikes/library-release/finding.md) contains local website
 and bounded load reproduction commands and evidence limits. Production remains
-NO-GO under indexer-26s (host capacity/recovery/gateway) and indexer-mzg (feed
-coverage/identity at scale). Epic closure grants no deployment or enablement
+NO-GO: the complete source snapshot (about 75 GB) and one index generation
+(about 19 GB) exceed the catalogue VM's free disk; see the
+[scale finding](spikes/library-scale/finding.md) and the
+[sweep finding](spikes/library-sweep/finding.md). Epic closure grants no deployment or enablement
 approval. Living [HTTP](../openspec/specs/serve-http/spec.md) and
 [website](../openspec/specs/library-discovery/spec.md) specs govern behavior.
 

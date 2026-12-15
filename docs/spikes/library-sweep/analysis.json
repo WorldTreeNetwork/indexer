@@ -1,0 +1,1403 @@
+{
+  "duplicates_dropped": 10000,
+  "pairing": {
+    "btih_changed": 1,
+    "matched": 2313348,
+    "prose_only": 0,
+    "short_fields_changed": 1
+  },
+  "short_rows": 2563350,
+  "strata": [
+    {
+      "date_present_no_year": 27,
+      "description_clipped_after_html": 991,
+      "description_raw_bytes": {
+        "max": 98446,
+        "n": 200517,
+        "over_4096": 1008,
+        "p50": 84,
+        "p90": 745,
+        "p99": 2872,
+        "p999": 15946,
+        "sum": 61164786
+      },
+      "fields": {
+        "creator": {
+          "clipped": 0,
+          "malformed": 0,
+          "multivalued": 5026,
+          "present": 140894,
+          "value_bytes": 2857228
+        },
+        "date": {
+          "clipped": 0,
+          "malformed": 0,
+          "multivalued": 6,
+          "present": 110621,
+          "value_bytes": 2213104
+        },
+        "description": {
+          "clipped": 991,
+          "malformed": 49,
+          "multivalued": 0,
+          "present": 200468,
+          "value_bytes": 54383248
+        },
+        "language": {
+          "clipped": 0,
+          "malformed": 0,
+          "multivalued": 157,
+          "present": 55213,
+          "value_bytes": 215657
+        },
+        "subject": {
+          "clipped": 17,
+          "malformed": 0,
+          "multivalued": 99658,
+          "present": 200699,
+          "value_bytes": 9359647
+        }
+      },
+      "kind": "days",
+      "language_known": 54617,
+      "language_present_unmapped": 596,
+      "mediatype": "audio",
+      "oai_present": 224875,
+      "projection": "prose",
+      "rows": 224875,
+      "skipped_bad": 0,
+      "skipped_btih": 0,
+      "snapshot_bytes": 236275399,
+      "year_known": 110594
+    },
+    {
+      "date_present_no_year": 0,
+      "description_clipped_after_html": 3,
+      "description_raw_bytes": {
+        "max": 8589,
+        "n": 91585,
+        "over_4096": 3,
+        "p50": 21,
+        "p90": 28,
+        "p99": 760,
+        "p999": 1468,
+        "sum": 3659743
+      },
+      "fields": {
+        "creator": {
+          "clipped": 0,
+          "malformed": 0,
+          "multivalued": 0,
+          "present": 289,
+          "value_bytes": 7382
+        },
+        "date": {
+          "clipped": 0,
+          "malformed": 0,
+          "multivalued": 0,
+          "present": 504,
+          "value_bytes": 10080
+        },
+        "description": {
+          "clipped": 3,
+          "malformed": 0,
+          "multivalued": 0,
+          "present": 91585,
+          "value_bytes": 3649237
+        },
+        "language": {
+          "clipped": 0,
+          "malformed": 0,
+          "multivalued": 185,
+          "present": 2051,
+          "value_bytes": 15646
+        },
+        "subject": {
+          "clipped": 0,
+          "malformed": 0,
+          "multivalued": 723,
+          "present": 91200,
+          "value_bytes": 861695
+        }
+      },
+      "kind": "days",
+      "language_known": 1979,
+      "language_present_unmapped": 72,
+      "mediatype": "collection",
+      "oai_present": 91747,
+      "projection": "prose",
+      "rows": 91747,
+      "skipped_bad": 0,
+      "skipped_btih": 0,
+      "snapshot_bytes": 70437175,
+      "year_known": 504
+    },
+    {
+      "date_present_no_year": 0,
+      "description_clipped_after_html": 457,
+      "description_raw_bytes": {
+        "max": 68945,
+        "n": 173123,
+        "over_4096": 458,
+        "p50": 128,
+        "p90": 502,
+        "p99": 2153,
+        "p999": 6439,
+        "sum": 43532805
+      },
+      "fields": {
+        "creator": {
+          "clipped": 0,
+          "malformed": 0,
+          "multivalued": 5741,
+          "present": 152706,
+          "value_bytes": 3514266
+        },
+        "date": {
+          "clipped": 0,
+          "malformed": 0,
+          "multivalued": 0,
+          "present": 150170,
+          "value_bytes": 3003400
+        },
+        "description": {
+          "clipped": 457,
+          "malformed": 0,
+          "multivalued": 0,
+          "present": 173123,
+          "value_bytes": 41555369
+        },
+        "language": {
+          "clipped": 0,
+          "malformed": 0,
+          "multivalued": 10,
+          "present": 9437,
+          "value_bytes": 38742
+        },
+        "subject": {
+          "clipped": 0,
+          "malformed": 0,
+          "multivalued": 152416,
+          "present": 160533,
+          "value_bytes": 7299857
+        }
+      },
+      "kind": "days",
+      "language_known": 8800,
+      "language_present_unmapped": 637,
+      "mediatype": "data",
+      "oai_present": 190025,
+      "projection": "prose",
+      "rows": 190025,
+      "skipped_bad": 0,
+      "skipped_btih": 0,
+      "snapshot_bytes": 195175310,
+      "year_known": 150170
+    },
+    {
+      "date_present_no_year": 0,
+      "description_clipped_after_html": 4,
+      "description_raw_bytes": {
+        "max": 7991,
+        "n": 5791,
+        "over_4096": 5,
+        "p50": 439,
+        "p90": 1060,
+        "p99": 2384,
+        "p999": 3934,
+        "sum": 3219217
+      },
+      "fields": {
+        "creator": {
+          "clipped": 0,
+          "malformed": 0,
+          "multivalued": 0,
+          "present": 5895,
+          "value_bytes": 83636
+        },
+        "date": {
+          "clipped": 0,
+          "malformed": 0,
+          "multivalued": 0,
+          "present": 5897,
+          "value_bytes": 117940
+        },
+        "description": {
+          "clipped": 4,
+          "malformed": 0,
+          "multivalued": 0,
+          "present": 5791,
+          "value_bytes": 3140655
+        },
+        "language": {
+          "clipped": 0,
+          "malformed": 0,
+          "multivalued": 0,
+          "present": 307,
+          "value_bytes": 933
+        },
+        "subject": {
+          "clipped": 0,
+          "malformed": 0,
+          "multivalued": 1990,
+          "present": 4667,
+          "value_bytes": 157882
+        }
+      },
+      "kind": "days",
+      "language_known": 307,
+      "language_present_unmapped": 0,
+      "mediatype": "etree",
+      "oai_present": 5897,
+      "projection": "prose",
+      "rows": 5897,
+      "skipped_bad": 0,
+      "skipped_btih": 0,
+      "snapshot_bytes": 8004917,
+      "year_known": 5897
+    },
+    {
+      "date_present_no_year": 1226,
+      "description_clipped_after_html": 497,
+      "description_raw_bytes": {
+        "max": 131410,
+        "n": 60883,
+        "over_4096": 498,
+        "p50": 140,
+        "p90": 343,
+        "p99": 3370,
+        "p999": 19351,
+        "sum": 17385571
+      },
+      "fields": {
+        "creator": {
+          "clipped": 0,
+          "malformed": 0,
+          "multivalued": 87,
+          "present": 35751,
+          "value_bytes": 783910
+        },
+        "date": {
+          "clipped": 0,
+          "malformed": 0,
+          "multivalued": 2,
+          "present": 38967,
+          "value_bytes": 785620
+        },
+        "description": {
+          "clipped": 497,
+          "malformed": 94,
+          "multivalued": 0,
+          "present": 60789,
+          "value_bytes": 13200861
+        },
+        "language": {
+          "clipped": 0,
+          "malformed": 0,
+          "multivalued": 9223,
+          "present": 27212,
+          "value_bytes": 471730
+        },
+        "subject": {
+          "clipped": 10,
+          "malformed": 0,
+          "multivalued": 38176,
+          "present": 62939,
+          "value_bytes": 2835428
+        }
+      },
+      "kind": "days",
+      "language_known": 26677,
+      "language_present_unmapped": 535,
+      "mediatype": "image",
+      "oai_present": 71498,
+      "projection": "prose",
+      "rows": 71498,
+      "skipped_bad": 0,
+      "skipped_btih": 0,
+      "snapshot_bytes": 70737467,
+      "year_known": 37741
+    },
+    {
+      "date_present_no_year": 8,
+      "description_clipped_after_html": 1971,
+      "description_raw_bytes": {
+        "max": 139965,
+        "n": 240052,
+        "over_4096": 1984,
+        "p50": 112,
+        "p90": 933,
+        "p99": 3788,
+        "p999": 13359,
+        "sum": 93412125
+      },
+      "fields": {
+        "creator": {
+          "clipped": 0,
+          "malformed": 0,
+          "multivalued": 9089,
+          "present": 213734,
+          "value_bytes": 3815386
+        },
+        "date": {
+          "clipped": 0,
+          "malformed": 0,
+          "multivalued": 10,
+          "present": 201937,
+          "value_bytes": 4039206
+        },
+        "description": {
+          "clipped": 1971,
+          "malformed": 33,
+          "multivalued": 0,
+          "present": 240019,
+          "value_bytes": 85385873
+        },
+        "language": {
+          "clipped": 0,
+          "malformed": 0,
+          "multivalued": 60,
+          "present": 134966,
+          "value_bytes": 730024
+        },
+        "subject": {
+          "clipped": 42,
+          "malformed": 0,
+          "multivalued": 206238,
+          "present": 271041,
+          "value_bytes": 23241660
+        }
+      },
+      "kind": "days",
+      "language_known": 132824,
+      "language_present_unmapped": 2142,
+      "mediatype": "movies",
+      "oai_present": 283966,
+      "projection": "prose",
+      "rows": 283966,
+      "skipped_bad": 0,
+      "skipped_btih": 0,
+      "snapshot_bytes": 331874053,
+      "year_known": 201929
+    },
+    {
+      "date_present_no_year": 5,
+      "description_clipped_after_html": 738,
+      "description_raw_bytes": {
+        "max": 204452,
+        "n": 24870,
+        "over_4096": 750,
+        "p50": 70,
+        "p90": 1066,
+        "p99": 10493,
+        "p999": 71747,
+        "sum": 17592630
+      },
+      "fields": {
+        "creator": {
+          "clipped": 0,
+          "malformed": 0,
+          "multivalued": 221,
+          "present": 13897,
+          "value_bytes": 178854
+        },
+        "date": {
+          "clipped": 0,
+          "malformed": 0,
+          "multivalued": 1,
+          "present": 11565,
+          "value_bytes": 231320
+        },
+        "description": {
+          "clipped": 738,
+          "malformed": 1,
+          "multivalued": 0,
+          "present": 24869,
+          "value_bytes": 9841139
+        },
+        "language": {
+          "clipped": 0,
+          "malformed": 0,
+          "multivalued": 65,
+          "present": 10614,
+          "value_bytes": 35254
+        },
+        "subject": {
+          "clipped": 1,
+          "malformed": 0,
+          "multivalued": 13989,
+          "present": 22848,
+          "value_bytes": 804101
+        }
+      },
+      "kind": "days",
+      "language_known": 10221,
+      "language_present_unmapped": 393,
+      "mediatype": "software",
+      "oai_present": 27632,
+      "projection": "prose",
+      "rows": 27632,
+      "skipped_bad": 0,
+      "skipped_btih": 0,
+      "snapshot_bytes": 31414459,
+      "year_known": 11560
+    },
+    {
+      "date_present_no_year": 70,
+      "description_clipped_after_html": 2015,
+      "description_raw_bytes": {
+        "max": 143738,
+        "n": 794339,
+        "over_4096": 2536,
+        "p50": 209,
+        "p90": 943,
+        "p99": 2278,
+        "p999": 7731,
+        "sum": 315825317
+      },
+      "fields": {
+        "creator": {
+          "clipped": 38,
+          "malformed": 0,
+          "multivalued": 120063,
+          "present": 624222,
+          "value_bytes": 20714629
+        },
+        "date": {
+          "clipped": 0,
+          "malformed": 0,
+          "multivalued": 60,
+          "present": 726014,
+          "value_bytes": 14521660
+        },
+        "description": {
+          "clipped": 2015,
+          "malformed": 46065,
+          "multivalued": 0,
+          "present": 748274,
+          "value_bytes": 279906707
+        },
+        "language": {
+          "clipped": 0,
+          "malformed": 0,
+          "multivalued": 80763,
+          "present": 945508,
+          "value_bytes": 4912877
+        },
+        "subject": {
+          "clipped": 52,
+          "malformed": 0,
+          "multivalued": 544432,
+          "present": 718335,
+          "value_bytes": 47240856
+        }
+      },
+      "kind": "days",
+      "language_known": 933862,
+      "language_present_unmapped": 11646,
+      "mediatype": "texts",
+      "oai_present": 1081514,
+      "projection": "prose",
+      "rows": 1081514,
+      "skipped_bad": 0,
+      "skipped_btih": 0,
+      "snapshot_bytes": 1169163608,
+      "year_known": 725944
+    },
+    {
+      "date_present_no_year": 0,
+      "description_clipped_after_html": 0,
+      "description_raw_bytes": {
+        "max": 2115,
+        "n": 31792,
+        "over_4096": 0,
+        "p50": 142,
+        "p90": 192,
+        "p99": 385,
+        "p999": 884,
+        "sum": 4416452
+      },
+      "fields": {
+        "creator": {
+          "clipped": 0,
+          "malformed": 0,
+          "multivalued": 0,
+          "present": 8384,
+          "value_bytes": 131216
+        },
+        "date": {
+          "clipped": 0,
+          "malformed": 0,
+          "multivalued": 0,
+          "present": 40724,
+          "value_bytes": 814480
+        },
+        "description": {
+          "clipped": 0,
+          "malformed": 0,
+          "multivalued": 0,
+          "present": 31792,
+          "value_bytes": 4416350
+        },
+        "language": {
+          "clipped": 0,
+          "malformed": 0,
+          "multivalued": 0,
+          "present": 7872,
+          "value_bytes": 29805
+        },
+        "subject": {
+          "clipped": 0,
+          "malformed": 0,
+          "multivalued": 9324,
+          "present": 15115,
+          "value_bytes": 609647
+        }
+      },
+      "kind": "days",
+      "language_known": 6634,
+      "language_present_unmapped": 1238,
+      "mediatype": "web",
+      "oai_present": 46750,
+      "projection": "prose",
+      "rows": 46750,
+      "skipped_bad": 0,
+      "skipped_btih": 0,
+      "snapshot_bytes": 40042892,
+      "year_known": 40724
+    },
+    {
+      "date_present_no_year": 27,
+      "description_clipped_after_html": 0,
+      "description_raw_bytes": null,
+      "fields": {
+        "creator": {
+          "clipped": 0,
+          "malformed": 0,
+          "multivalued": 5026,
+          "present": 140894,
+          "value_bytes": 2857228
+        },
+        "date": {
+          "clipped": 0,
+          "malformed": 0,
+          "multivalued": 6,
+          "present": 110621,
+          "value_bytes": 2213104
+        },
+        "description": {
+          "clipped": 0,
+          "malformed": 0,
+          "multivalued": 0,
+          "present": 0,
+          "value_bytes": 0
+        },
+        "language": {
+          "clipped": 0,
+          "malformed": 0,
+          "multivalued": 157,
+          "present": 55213,
+          "value_bytes": 215657
+        },
+        "subject": {
+          "clipped": 17,
+          "malformed": 0,
+          "multivalued": 99658,
+          "present": 200699,
+          "value_bytes": 9359647
+        }
+      },
+      "kind": "days",
+      "language_known": 54617,
+      "language_present_unmapped": 596,
+      "mediatype": "audio",
+      "oai_present": 224875,
+      "projection": "short",
+      "rows": 224875,
+      "skipped_bad": 0,
+      "skipped_btih": 0,
+      "snapshot_bytes": 181848506,
+      "year_known": 110594
+    },
+    {
+      "date_present_no_year": 0,
+      "description_clipped_after_html": 0,
+      "description_raw_bytes": null,
+      "fields": {
+        "creator": {
+          "clipped": 0,
+          "malformed": 0,
+          "multivalued": 0,
+          "present": 289,
+          "value_bytes": 7382
+        },
+        "date": {
+          "clipped": 0,
+          "malformed": 0,
+          "multivalued": 0,
+          "present": 504,
+          "value_bytes": 10080
+        },
+        "description": {
+          "clipped": 0,
+          "malformed": 0,
+          "multivalued": 0,
+          "present": 0,
+          "value_bytes": 0
+        },
+        "language": {
+          "clipped": 0,
+          "malformed": 0,
+          "multivalued": 185,
+          "present": 2051,
+          "value_bytes": 15646
+        },
+        "subject": {
+          "clipped": 0,
+          "malformed": 0,
+          "multivalued": 723,
+          "present": 91200,
+          "value_bytes": 861695
+        }
+      },
+      "kind": "days",
+      "language_known": 1979,
+      "language_present_unmapped": 72,
+      "mediatype": "collection",
+      "oai_present": 91747,
+      "projection": "short",
+      "rows": 91747,
+      "skipped_bad": 0,
+      "skipped_btih": 0,
+      "snapshot_bytes": 66787706,
+      "year_known": 504
+    },
+    {
+      "date_present_no_year": 0,
+      "description_clipped_after_html": 0,
+      "description_raw_bytes": null,
+      "fields": {
+        "creator": {
+          "clipped": 0,
+          "malformed": 0,
+          "multivalued": 5741,
+          "present": 152706,
+          "value_bytes": 3514266
+        },
+        "date": {
+          "clipped": 0,
+          "malformed": 0,
+          "multivalued": 0,
+          "present": 150170,
+          "value_bytes": 3003400
+        },
+        "description": {
+          "clipped": 0,
+          "malformed": 0,
+          "multivalued": 0,
+          "present": 0,
+          "value_bytes": 0
+        },
+        "language": {
+          "clipped": 0,
+          "malformed": 0,
+          "multivalued": 10,
+          "present": 9437,
+          "value_bytes": 38742
+        },
+        "subject": {
+          "clipped": 0,
+          "malformed": 0,
+          "multivalued": 152416,
+          "present": 160533,
+          "value_bytes": 7299857
+        }
+      },
+      "kind": "days",
+      "language_known": 8800,
+      "language_present_unmapped": 637,
+      "mediatype": "data",
+      "oai_present": 190025,
+      "projection": "short",
+      "rows": 190025,
+      "skipped_bad": 0,
+      "skipped_btih": 0,
+      "snapshot_bytes": 153608813,
+      "year_known": 150170
+    },
+    {
+      "date_present_no_year": 0,
+      "description_clipped_after_html": 0,
+      "description_raw_bytes": null,
+      "fields": {
+        "creator": {
+          "clipped": 0,
+          "malformed": 0,
+          "multivalued": 0,
+          "present": 5895,
+          "value_bytes": 83636
+        },
+        "date": {
+          "clipped": 0,
+          "malformed": 0,
+          "multivalued": 0,
+          "present": 5897,
+          "value_bytes": 117940
+        },
+        "description": {
+          "clipped": 0,
+          "malformed": 0,
+          "multivalued": 0,
+          "present": 0,
+          "value_bytes": 0
+        },
+        "language": {
+          "clipped": 0,
+          "malformed": 0,
+          "multivalued": 0,
+          "present": 307,
+          "value_bytes": 933
+        },
+        "subject": {
+          "clipped": 0,
+          "malformed": 0,
+          "multivalued": 1990,
+          "present": 4667,
+          "value_bytes": 157882
+        }
+      },
+      "kind": "days",
+      "language_known": 307,
+      "language_present_unmapped": 0,
+      "mediatype": "etree",
+      "oai_present": 5897,
+      "projection": "short",
+      "rows": 5897,
+      "skipped_bad": 0,
+      "skipped_btih": 0,
+      "snapshot_bytes": 4862329,
+      "year_known": 5897
+    },
+    {
+      "date_present_no_year": 1226,
+      "description_clipped_after_html": 0,
+      "description_raw_bytes": null,
+      "fields": {
+        "creator": {
+          "clipped": 0,
+          "malformed": 0,
+          "multivalued": 87,
+          "present": 35751,
+          "value_bytes": 783910
+        },
+        "date": {
+          "clipped": 0,
+          "malformed": 0,
+          "multivalued": 2,
+          "present": 38967,
+          "value_bytes": 785620
+        },
+        "description": {
+          "clipped": 0,
+          "malformed": 0,
+          "multivalued": 0,
+          "present": 0,
+          "value_bytes": 0
+        },
+        "language": {
+          "clipped": 0,
+          "malformed": 0,
+          "multivalued": 9223,
+          "present": 27212,
+          "value_bytes": 471730
+        },
+        "subject": {
+          "clipped": 10,
+          "malformed": 0,
+          "multivalued": 38176,
+          "present": 62939,
+          "value_bytes": 2835428
+        }
+      },
+      "kind": "days",
+      "language_known": 26677,
+      "language_present_unmapped": 535,
+      "mediatype": "image",
+      "oai_present": 71498,
+      "projection": "short",
+      "rows": 71498,
+      "skipped_bad": 0,
+      "skipped_btih": 0,
+      "snapshot_bytes": 57522215,
+      "year_known": 37741
+    },
+    {
+      "date_present_no_year": 8,
+      "description_clipped_after_html": 0,
+      "description_raw_bytes": null,
+      "fields": {
+        "creator": {
+          "clipped": 0,
+          "malformed": 0,
+          "multivalued": 9089,
+          "present": 213734,
+          "value_bytes": 3815386
+        },
+        "date": {
+          "clipped": 0,
+          "malformed": 0,
+          "multivalued": 10,
+          "present": 201937,
+          "value_bytes": 4039206
+        },
+        "description": {
+          "clipped": 0,
+          "malformed": 0,
+          "multivalued": 0,
+          "present": 0,
+          "value_bytes": 0
+        },
+        "language": {
+          "clipped": 0,
+          "malformed": 0,
+          "multivalued": 60,
+          "present": 134966,
+          "value_bytes": 730024
+        },
+        "subject": {
+          "clipped": 42,
+          "malformed": 0,
+          "multivalued": 206238,
+          "present": 271041,
+          "value_bytes": 23241660
+        }
+      },
+      "kind": "days",
+      "language_known": 132824,
+      "language_present_unmapped": 2142,
+      "mediatype": "movies",
+      "oai_present": 283966,
+      "projection": "short",
+      "rows": 283966,
+      "skipped_bad": 0,
+      "skipped_btih": 0,
+      "snapshot_bytes": 246459461,
+      "year_known": 201929
+    },
+    {
+      "date_present_no_year": 5,
+      "description_clipped_after_html": 0,
+      "description_raw_bytes": null,
+      "fields": {
+        "creator": {
+          "clipped": 0,
+          "malformed": 0,
+          "multivalued": 221,
+          "present": 13897,
+          "value_bytes": 178854
+        },
+        "date": {
+          "clipped": 0,
+          "malformed": 0,
+          "multivalued": 1,
+          "present": 11565,
+          "value_bytes": 231320
+        },
+        "description": {
+          "clipped": 0,
+          "malformed": 0,
+          "multivalued": 0,
+          "present": 0,
+          "value_bytes": 0
+        },
+        "language": {
+          "clipped": 0,
+          "malformed": 0,
+          "multivalued": 65,
+          "present": 10614,
+          "value_bytes": 35254
+        },
+        "subject": {
+          "clipped": 1,
+          "malformed": 0,
+          "multivalued": 13989,
+          "present": 22848,
+          "value_bytes": 804101
+        }
+      },
+      "kind": "days",
+      "language_known": 10221,
+      "language_present_unmapped": 393,
+      "mediatype": "software",
+      "oai_present": 27632,
+      "projection": "short",
+      "rows": 27632,
+      "skipped_bad": 0,
+      "skipped_btih": 0,
+      "snapshot_bytes": 21562103,
+      "year_known": 11560
+    },
+    {
+      "date_present_no_year": 70,
+      "description_clipped_after_html": 0,
+      "description_raw_bytes": null,
+      "fields": {
+        "creator": {
+          "clipped": 38,
+          "malformed": 0,
+          "multivalued": 120063,
+          "present": 624222,
+          "value_bytes": 20714629
+        },
+        "date": {
+          "clipped": 0,
+          "malformed": 0,
+          "multivalued": 60,
+          "present": 726014,
+          "value_bytes": 14521660
+        },
+        "description": {
+          "clipped": 0,
+          "malformed": 0,
+          "multivalued": 0,
+          "present": 0,
+          "value_bytes": 0
+        },
+        "language": {
+          "clipped": 0,
+          "malformed": 0,
+          "multivalued": 80763,
+          "present": 945508,
+          "value_bytes": 4912877
+        },
+        "subject": {
+          "clipped": 52,
+          "malformed": 0,
+          "multivalued": 544432,
+          "present": 718335,
+          "value_bytes": 47240856
+        }
+      },
+      "kind": "days",
+      "language_known": 933862,
+      "language_present_unmapped": 11646,
+      "mediatype": "texts",
+      "oai_present": 1081514,
+      "projection": "short",
+      "rows": 1081514,
+      "skipped_bad": 0,
+      "skipped_btih": 0,
+      "snapshot_bytes": 889276327,
+      "year_known": 725944
+    },
+    {
+      "date_present_no_year": 0,
+      "description_clipped_after_html": 0,
+      "description_raw_bytes": null,
+      "fields": {
+        "creator": {
+          "clipped": 0,
+          "malformed": 0,
+          "multivalued": 0,
+          "present": 8384,
+          "value_bytes": 131216
+        },
+        "date": {
+          "clipped": 0,
+          "malformed": 0,
+          "multivalued": 0,
+          "present": 40724,
+          "value_bytes": 814480
+        },
+        "description": {
+          "clipped": 0,
+          "malformed": 0,
+          "multivalued": 0,
+          "present": 0,
+          "value_bytes": 0
+        },
+        "language": {
+          "clipped": 0,
+          "malformed": 0,
+          "multivalued": 0,
+          "present": 7872,
+          "value_bytes": 29805
+        },
+        "subject": {
+          "clipped": 0,
+          "malformed": 0,
+          "multivalued": 9324,
+          "present": 15115,
+          "value_bytes": 609647
+        }
+      },
+      "kind": "days",
+      "language_known": 6634,
+      "language_present_unmapped": 1238,
+      "mediatype": "web",
+      "oai_present": 46750,
+      "projection": "short",
+      "rows": 46750,
+      "skipped_bad": 0,
+      "skipped_btih": 0,
+      "snapshot_bytes": 35641320,
+      "year_known": 40724
+    },
+    {
+      "date_present_no_year": 2,
+      "description_clipped_after_html": 432,
+      "description_raw_bytes": {
+        "max": 21375,
+        "n": 283888,
+        "over_4096": 503,
+        "p50": 439,
+        "p90": 1032,
+        "p99": 2379,
+        "p999": 4957,
+        "sum": 156284706
+      },
+      "fields": {
+        "creator": {
+          "clipped": 0,
+          "malformed": 0,
+          "multivalued": 3,
+          "present": 289310,
+          "value_bytes": 4127073
+        },
+        "date": {
+          "clipped": 0,
+          "malformed": 0,
+          "multivalued": 0,
+          "present": 289403,
+          "value_bytes": 5788060
+        },
+        "description": {
+          "clipped": 432,
+          "malformed": 1,
+          "multivalued": 0,
+          "present": 283887,
+          "value_bytes": 152301801
+        },
+        "language": {
+          "clipped": 0,
+          "malformed": 0,
+          "multivalued": 0,
+          "present": 13609,
+          "value_bytes": 41530
+        },
+        "subject": {
+          "clipped": 0,
+          "malformed": 0,
+          "multivalued": 99970,
+          "present": 219640,
+          "value_bytes": 7846897
+        }
+      },
+      "kind": "stratum-etree-prose",
+      "language_known": 13566,
+      "language_present_unmapped": 43,
+      "mediatype": "etree",
+      "oai_present": 289446,
+      "projection": "prose",
+      "rows": 289446,
+      "skipped_bad": 0,
+      "skipped_btih": 0,
+      "snapshot_bytes": 391657246,
+      "year_known": 289401
+    },
+    {
+      "date_present_no_year": 2,
+      "description_clipped_after_html": 0,
+      "description_raw_bytes": null,
+      "fields": {
+        "creator": {
+          "clipped": 0,
+          "malformed": 0,
+          "multivalued": 3,
+          "present": 289310,
+          "value_bytes": 4127073
+        },
+        "date": {
+          "clipped": 0,
+          "malformed": 0,
+          "multivalued": 0,
+          "present": 289403,
+          "value_bytes": 5788060
+        },
+        "description": {
+          "clipped": 0,
+          "malformed": 0,
+          "multivalued": 0,
+          "present": 0,
+          "value_bytes": 0
+        },
+        "language": {
+          "clipped": 0,
+          "malformed": 0,
+          "multivalued": 0,
+          "present": 13609,
+          "value_bytes": 41530
+        },
+        "subject": {
+          "clipped": 0,
+          "malformed": 0,
+          "multivalued": 99970,
+          "present": 219640,
+          "value_bytes": 7846897
+        }
+      },
+      "kind": "stratum-etree-short",
+      "language_known": 13566,
+      "language_present_unmapped": 43,
+      "mediatype": "etree",
+      "oai_present": 289446,
+      "projection": "short",
+      "rows": 289446,
+      "skipped_bad": 0,
+      "skipped_btih": 0,
+      "snapshot_bytes": 239272575,
+      "year_known": 289401
+    },
+    {
+      "date_present_no_year": 12,
+      "description_clipped_after_html": 0,
+      "description_raw_bytes": null,
+      "fields": {
+        "creator": {
+          "clipped": 0,
+          "malformed": 0,
+          "multivalued": 3573,
+          "present": 86113,
+          "value_bytes": 1208312
+        },
+        "date": {
+          "clipped": 0,
+          "malformed": 0,
+          "multivalued": 7,
+          "present": 78027,
+          "value_bytes": 1560706
+        },
+        "description": {
+          "clipped": 0,
+          "malformed": 0,
+          "multivalued": 0,
+          "present": 0,
+          "value_bytes": 0
+        },
+        "language": {
+          "clipped": 0,
+          "malformed": 0,
+          "multivalued": 245,
+          "present": 130760,
+          "value_bytes": 422307
+        },
+        "subject": {
+          "clipped": 0,
+          "malformed": 0,
+          "multivalued": 94911,
+          "present": 134506,
+          "value_bytes": 4854727
+        }
+      },
+      "kind": "stratum-software-short",
+      "language_known": 129461,
+      "language_present_unmapped": 1299,
+      "mediatype": "software",
+      "oai_present": 250000,
+      "projection": "short",
+      "rows": 250000,
+      "skipped_bad": 0,
+      "skipped_btih": 0,
+      "snapshot_bytes": 191743231,
+      "year_known": 78015
+    }
+  ],
+  "unmapped_language_values": {
+    "distinct": 909,
+    "top": [
+      [
+        "Dari",
+        9171
+      ],
+      [
+        "Dari Romanized",
+        9171
+      ],
+      [
+        "Pashto Romanized",
+        9171
+      ],
+      [
+        "en_US",
+        4276
+      ],
+      [
+        "english-handwritten",
+        2588
+      ],
+      [
+        "Unknown",
+        2461
+      ],
+      [
+        "pol;rus",
+        2382
+      ],
+      [
+        "ASL",
+        1259
+      ],
+      [
+        "mul",
+        1198
+      ],
+      [
+        "grc",
+        646
+      ],
+      [
+        "rus ; Tekst ros., pol.",
+        577
+      ],
+      [
+        "scr",
+        476
+      ],
+      [
+        "und",
+        445
+      ],
+      [
+        "English-handwritten",
+        332
+      ],
+      [
+        "pol;ger",
+        332
+      ],
+      [
+        "zxx",
+        223
+      ],
+      [
+        "pol ; Streszcz. ang.",
+        190
+      ],
+      [
+        "Greek",
+        175
+      ],
+      [
+        "None",
+        158
+      ],
+      [
+        "pol ; streszczenie ang.",
+        123
+      ],
+      [
+        "No linguistic content",
+        119
+      ],
+      [
+        "unknown",
+        109
+      ],
+      [
+        "ger ; pol",
+        104
+      ],
+      [
+        "pol ; Streszcz. fr.",
+        101
+      ],
+      [
+        "Portugese",
+        92
+      ],
+      [
+        "pt-br",
+        92
+      ],
+      [
+        "pol ; streszczenia eng",
+        80
+      ],
+      [
+        "ger;pol",
+        75
+      ],
+      [
+        "pol ; Streszcz. niem.",
+        75
+      ],
+      [
+        "Multiple",
+        71
+      ],
+      [
+        "tag",
+        69
+      ],
+      [
+        "Kok",
+        67
+      ],
+      [
+        "pol;ger;fre;lat;eng",
+        61
+      ],
+      [
+        "ota",
+        56
+      ],
+      [
+        "Python",
+        55
+      ],
+      [
+        "pol, streszcz. niem",
+        52
+      ],
+      [
+        "English/French",
+        49
+      ],
+      [
+        "pol ; Streszcz. w jęz. pol., ang.",
+        49
+      ],
+      [
+        "العربية",
+        49
+      ],
+      [
+        "syr",
+        48
+      ]
+    ],
+    "total": 50471
+  },
+  "unparsed_date_shapes": {
+    "distinct": 4,
+    "top": [
+      [
+        "9999-99-99 99:99:99+99:99",
+        1238
+      ],
+      [
+        "9999-99-99T99:99:99Z",
+        66
+      ],
+      [
+        "9999-99-99T99:99:99Z|9999-99-99T99:99:99",
+        35
+      ],
+      [
+        "9999-99-99T99:99:99-99:99Z",
+        11
+      ]
+    ],
+    "total": 1350
+  }
+}

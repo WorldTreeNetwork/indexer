@@ -1,0 +1,259 @@
+{
+ "docs/spikes/library-scale/work/real/load-real.jsonl": {
+  "library": {
+   "sent": 1080,
+   "useful": 1080,
+   "valid_empty": 0,
+   "status": {
+    "200": 1080
+   },
+   "truncated": {},
+   "reasons": {},
+   "ok_ms": {
+    "p50": 14.1,
+    "p95": 56.8,
+    "p99": 255.4,
+    "max": 387.0
+   },
+   "all_ms_p99": 255.4
+  },
+  "library/broad": {
+   "sent": 30,
+   "useful": 30,
+   "valid_empty": 0,
+   "status": {
+    "200": 30
+   },
+   "truncated": {},
+   "reasons": {},
+   "ok_ms": {
+    "p50": 16.7,
+    "p95": 54.8,
+    "p99": 114.0,
+    "max": 114.0
+   },
+   "all_ms_p99": 114.0
+  },
+  "library/broad-facets": {
+   "sent": 14,
+   "useful": 14,
+   "valid_empty": 0,
+   "status": {
+    "200": 14
+   },
+   "truncated": {},
+   "reasons": {},
+   "ok_ms": {
+    "p50": 38.2,
+    "p95": 331.0,
+    "p99": 331.0,
+    "max": 331.0
+   },
+   "all_ms_p99": 331.0
+  },
+  "library/creator-title": {
+   "sent": 164,
+   "useful": 164,
+   "valid_empty": 0,
+   "status": {
+    "200": 164
+   },
+   "truncated": {},
+   "reasons": {},
+   "ok_ms": {
+    "p50": 13.4,
+    "p95": 43.3,
+    "p99": 255.4,
+    "max": 286.6
+   },
+   "all_ms_p99": 255.4
+  },
+  "library/description": {
+   "sent": 149,
+   "useful": 149,
+   "valid_empty": 0,
+   "status": {
+    "200": 149
+   },
+   "truncated": {},
+   "reasons": {},
+   "ok_ms": {
+    "p50": 15.7,
+    "p95": 42.9,
+    "p99": 264.0,
+    "max": 323.1
+   },
+   "all_ms_p99": 264.0
+  },
+  "library/exact": {
+   "sent": 37,
+   "useful": 37,
+   "valid_empty": 0,
+   "status": {
+    "200": 37
+   },
+   "truncated": {},
+   "reasons": {},
+   "ok_ms": {
+    "p50": 2.0,
+    "p95": 7.4,
+    "p99": 8.3,
+    "max": 8.3
+   },
+   "all_ms_p99": 8.3
+  },
+  "library/filtered-facets": {
+   "sent": 62,
+   "useful": 62,
+   "valid_empty": 0,
+   "status": {
+    "200": 62
+   },
+   "truncated": {},
+   "reasons": {},
+   "ok_ms": {
+    "p50": 23.4,
+    "p95": 316.8,
+    "p99": 387.0,
+    "max": 387.0
+   },
+   "all_ms_p99": 387.0
+  },
+  "library/subject": {
+   "sent": 206,
+   "useful": 206,
+   "valid_empty": 0,
+   "status": {
+    "200": 206
+   },
+   "truncated": {},
+   "reasons": {},
+   "ok_ms": {
+    "p50": 13.2,
+    "p95": 27.8,
+    "p99": 67.7,
+    "max": 165.0
+   },
+   "all_ms_p99": 67.7
+  },
+  "library/title-2tok": {
+   "sent": 241,
+   "useful": 241,
+   "valid_empty": 0,
+   "status": {
+    "200": 241
+   },
+   "truncated": {},
+   "reasons": {},
+   "ok_ms": {
+    "p50": 14.0,
+    "p95": 55.7,
+    "p99": 205.4,
+    "max": 247.8
+   },
+   "all_ms_p99": 205.4
+  },
+  "library/title-year": {
+   "sent": 177,
+   "useful": 177,
+   "valid_empty": 0,
+   "status": {
+    "200": 177
+   },
+   "truncated": {},
+   "reasons": {},
+   "ok_ms": {
+    "p50": 13.8,
+    "p95": 60.9,
+    "p99": 172.6,
+    "max": 251.9
+   },
+   "all_ms_p99": 172.6
+  },
+  "title": {
+   "sent": 720,
+   "useful": 717,
+   "valid_empty": 3,
+   "status": {
+    "200": 720
+   },
+   "truncated": {},
+   "reasons": {},
+   "ok_ms": {
+    "p50": 5.1,
+    "p95": 16.2,
+    "p99": 93.2,
+    "max": 253.8
+   },
+   "all_ms_p99": 93.2
+  },
+  "title/broad": {
+   "sent": 57,
+   "useful": 57,
+   "valid_empty": 0,
+   "status": {
+    "200": 57
+   },
+   "truncated": {},
+   "reasons": {},
+   "ok_ms": {
+    "p50": 12.8,
+    "p95": 76.8,
+    "p99": 253.8,
+    "max": 253.8
+   },
+   "all_ms_p99": 253.8
+  },
+  "title/exact": {
+   "sent": 86,
+   "useful": 86,
+   "valid_empty": 0,
+   "status": {
+    "200": 86
+   },
+   "truncated": {},
+   "reasons": {},
+   "ok_ms": {
+    "p50": 2.0,
+    "p95": 3.2,
+    "p99": 4.6,
+    "max": 4.6
+   },
+   "all_ms_p99": 4.6
+  },
+  "title/title-2tok": {
+   "sent": 530,
+   "useful": 527,
+   "valid_empty": 3,
+   "status": {
+    "200": 530
+   },
+   "truncated": {},
+   "reasons": {},
+   "ok_ms": {
+    "p50": 5.1,
+    "p95": 15.2,
+    "p99": 93.2,
+    "max": 199.7
+   },
+   "all_ms_p99": 93.2
+  },
+  "title/typed": {
+   "sent": 47,
+   "useful": 47,
+   "valid_empty": 0,
+   "status": {
+    "200": 47
+   },
+   "truncated": {},
+   "reasons": {},
+   "ok_ms": {
+    "p50": 9.1,
+    "p95": 16.6,
+    "p99": 29.9,
+    "max": 29.9
+   },
+   "all_ms_p99": 29.9
+  }
+ }
+}

@@ -1,0 +1,17 @@
+{
+ "samples": 3833,
+ "interval_s": 2,
+ "mem_peak_bytes": 8589934592,
+ "anon_peak_bytes": 1474015232,
+ "search_dir_peak_allocated": 9225957376,
+ "cpu_seconds_at_publish": 2389.1,
+ "mem_events": {
+  "low": 0,
+  "high": 0,
+  "max": 44776,
+  "oom": 0,
+  "oom_kill": 0,
+  "oom_group_kill": 0,
+  "sock_throttled": 4
+ }
+}
