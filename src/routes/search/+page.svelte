@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
+	import LibraryFilters from '#lib/components/LibraryFilters.svelte';
 	import MediaGlyph from '#lib/components/MediaGlyph.svelte';
 	import Pagination from '#lib/components/Pagination.svelte';
 	import ResultRow from '#lib/components/ResultRow.svelte';
@@ -12,7 +13,7 @@
 	import { search, type CatalogSearch } from '#lib/indexer/catalog.ts';
 	import { RANKED_DEPTH } from '#lib/indexer/config.ts';
 	import { parseSearch, searchHref } from '#lib/indexer/search-url.ts';
-	import type { Mediatype } from '#lib/indexer/types.ts';
+	import type { Mediatype, SearchQuery } from '#lib/indexer/types.ts';
 
 	const query = $derived(parseSearch(page.url.searchParams));
 	const empty = (q: typeof query): CatalogSearch => ({
@@ -128,7 +129,15 @@
 <div class="nave border-b border-gilt-600/40">
 	<div class="mx-auto max-w-6xl px-4 py-3 sm:px-8">
 		{#key page.url.search}
-			<SearchBar q={query.q} mediatype={query.mediatype} size="compact" ground="nave" />
+			<SearchBar
+				q={query.q}
+				year={query.year}
+				language={query.language}
+				mode={query.mode}
+				mediatype={query.mediatype}
+				size="compact"
+				ground="nave"
+			/>
 		{/key}
 	</div>
 </div>
@@ -141,11 +150,10 @@
 	{@const n = counts[m.id]}
 	<a
 		href={searchHref({
-			q: query.q,
-			mode: query.mode,
-			mediatype: m.id,
-			perPage: query.perPage,
-			sort: query.sort
+			...query,
+			page: 1,
+			identity: undefined,
+			mediatype: m.id
 		})}
 		aria-current={active ? 'true' : undefined}
 		class={[
@@ -224,6 +232,15 @@
 		{/if}
 
 		<div class="mt-4">
+			<LibraryFilters
+				{query}
+				facets={result.library?.facets}
+				{loading}
+				unavailable={!!failure || !!result.truncated || !!result.exact}
+				onapply={(next: SearchQuery) => {
+					void goto(searchHref(next));
+				}}
+			/>
 			{#if restarted}<p role="status" class="mb-3 text-sm text-ink-500">
 					The library changed. Restarted from the first page.
 				</p>{/if}
@@ -262,7 +279,14 @@
 					<p class="mt-1 text-sm text-ink-500">{failure}</p>
 					{#if query.mode !== 'title'}<a
 							class="mt-3 inline-block text-gilt-700 underline"
-							href={searchHref({ ...query, mode: 'title', page: 1, identity: undefined })}
+							href={searchHref({
+								...query,
+								mode: 'title',
+								year: undefined,
+								language: undefined,
+								page: 1,
+								identity: undefined
+							})}
 						>
 							Retry title search
 						</a>

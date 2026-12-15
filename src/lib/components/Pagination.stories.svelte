@@ -52,3 +52,24 @@
 	name="Single page"
 	args={{ query: { q: 'nosferatu', mediatype: 'all', page: 1, perPage: 25 }, total: 1 }}
 />
+
+<!-- Paging retains filters and identity; changing page size resets the offset. -->
+<Story
+	name="Library filters"
+	args={{
+		query: {
+			q: 'astronomy',
+			page: 2,
+			perPage: 25,
+			year: '1900-1999',
+			language: 'en',
+			identity: 'policy:g'
+		},
+		total: 100
+	}}
+/>
+<!-- Title mode survives a page-size form submission. -->
+<Story
+	name="Title retry"
+	args={{ query: { q: 'astronomy', page: 1, perPage: 25, mode: 'title' }, total: 100 }}
+/>

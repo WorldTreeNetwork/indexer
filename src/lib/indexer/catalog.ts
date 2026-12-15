@@ -41,7 +41,25 @@ export interface LibraryContext {
 	matched: { term: string; fields: string[] }[];
 }
 
+export interface FacetScope {
+	scope: LibraryAnswer['filters'];
+	strong_total: number;
+	weak_total: number;
+	unknown: number;
+}
+export interface LibraryFacets {
+	limit: number;
+	language?: (FacetScope & { values: { code: string; count: number }[] }) | null;
+	year?:
+		| (FacetScope & {
+				min: number | null;
+				max: number | null;
+				buckets: { min: number; max: number; count: number }[];
+		  })
+		| null;
+}
 export interface LibraryAnswer {
+	facets?: LibraryFacets | null;
 	policy: string;
 	generation: string;
 	page_identity: string;
@@ -96,6 +114,11 @@ export async function search(query: SearchQuery, f?: Fetch): Promise<CatalogSear
 	}
 	if (query.mode !== 'title') {
 		p.set('mode', 'library');
+		if (/[\p{L}\p{N}]/u.test(query.q)) {
+			p.set('facets', 'language,year');
+			if (query.year?.trim()) p.set('year', query.year.trim());
+			if (query.language?.trim()) p.set('language', query.language.trim().toLowerCase());
+		}
 		if (query.identity && query.page > 1) p.set('identity', query.identity);
 	}
 	const j = await getJson<SearchJson>(`/v1/search?${p}`, f);

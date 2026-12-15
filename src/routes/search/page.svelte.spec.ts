@@ -235,3 +235,60 @@ it('discards a changed generation and restarts page one', async () => {
 		.toHaveTextContent('The library changed. Restarted from the first page.');
 	expect(navigate).toHaveBeenCalledWith('/search/?q=alice', { replaceState: true });
 });
+
+it('restores shared filters on an empty response and offers clearing without destination totals', async () => {
+	state.url = new URL(
+		'http://localhost/search/?q=astronomy&language=en&year=1900-1999&page=3&identity=old'
+	);
+	const f = vi
+		.spyOn(globalThis, 'fetch')
+		.mockResolvedValue(
+			Response.json({
+				mode: 'library',
+				library: {
+					policy: 'p',
+					generation: 'g',
+					page_identity: 'old',
+					context: [],
+					facets: { limit: 1, language: null, year: null }
+				},
+				records: [],
+				total: 0,
+				counts: {},
+				ranked: true,
+				total_is_lower_bound: false
+			})
+		);
+	const screen = await render(SearchPage);
+	await expect.element(screen.getByText('Nothing in the catalogue matches.')).toBeVisible();
+	await expect.element(screen.getByLabelText('Language codes')).toHaveValue('en');
+	await expect.element(screen.getByLabelText('Year or range')).toHaveValue('1900-1999');
+	await expect
+		.element(screen.getByRole('link', { name: 'Clear filters' }))
+		.toHaveAttribute('href', '/search/?q=astronomy');
+	expect(f.mock.calls[0][0] as string).toContain('language=en');
+	expect(f.mock.calls[0][0] as string).toContain('year=1900-1999');
+	const nav = screen.getByRole('navigation', { name: 'Media type' });
+	await expect
+		.element(nav.getByRole('link', { name: 'Audio', exact: true }))
+		.toHaveAttribute('href', '/search/?q=astronomy&year=1900-1999&language=en&type=audio');
+});
+it('explains exact bypass with selected filters and keeps title retry honest', async () => {
+	state.url = new URL('http://localhost/search/?q=an-id&year=1979&language=en');
+	vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+		Response.json({
+			mode: 'library',
+			library: null,
+			records: [],
+			total: 0,
+			counts: {},
+			ranked: false,
+			exact: 'identifier'
+		})
+	);
+	const screen = await render(SearchPage);
+	await expect.element(screen.getByText(/Exact lookup uses the signed record/)).toBeVisible();
+	await expect
+		.element(screen.getByRole('link', { name: 'Clear filters' }))
+		.toHaveAttribute('href', '/search/?q=an-id');
+});

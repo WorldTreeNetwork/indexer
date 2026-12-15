@@ -15,6 +15,8 @@ export function parseSearch(params: Pick<URLSearchParams, 'get'>): SearchQuery {
 	const per = Number.parseInt(params.get('per') ?? String(DEFAULT_PER_PAGE), 10);
 	return {
 		q: params.get('q') ?? '',
+		year: params.get('year')?.trim() || undefined,
+		language: params.get('language')?.trim().toLowerCase() || undefined,
 		mode: params.get('mode') === 'title' ? 'title' : undefined,
 		identity: params.get('identity') || undefined,
 		mediatype,
@@ -29,6 +31,10 @@ export function searchQueryString(query: Partial<SearchQuery>): string {
 	const p = new URLSearchParams();
 	if (query.q) p.set('q', query.q);
 	if (query.mode === 'title') p.set('mode', 'title');
+	if (query.mode !== 'title' && /[\p{L}\p{N}]/u.test(query.q ?? '')) {
+		if (query.year?.trim()) p.set('year', query.year.trim());
+		if (query.language?.trim()) p.set('language', query.language.trim().toLowerCase());
+	}
 	if (query.identity && (query.page ?? 1) > 1 && query.mode !== 'title')
 		p.set('identity', query.identity);
 	if (query.mediatype !== undefined && query.mediatype !== 'all') {
@@ -49,4 +55,32 @@ export function searchHref(query: Partial<SearchQuery>): ResolvedPathname {
 /** A link to an item's page, base path included. The identifier travels in the query. */
 export function itemHref(identifier: string): ResolvedPathname {
 	return `${resolve('/item')}/?id=${encodeURIComponent(identifier)}` as ResolvedPathname;
+}
+
+/** Filter changes invalidate ranked offsets and identity, including clears. */
+export function withFilters(query: SearchQuery, year: string, language: string): SearchQuery {
+	return {
+		...query,
+		year: year.trim() || undefined,
+		language: language.trim().toLowerCase() || undefined,
+		page: 1,
+		identity: undefined
+	};
+}
+
+export function filterError(year: string, language: string): string | undefined {
+	if (year.trim()) {
+		const parts = /^(\d{1,4})(?:-(\d{0,4}))?$|^-(\d{1,4})$/.exec(year.trim());
+		if (!parts) return 'Enter a year or inclusive range: 1979, 1900-1999, 1900- or -1999.';
+		const lo = parts[1] ? Number(parts[1]) : 1;
+		const hi = parts[3] ? Number(parts[3]) : parts[2] !== undefined ? Number(parts[2] || 9999) : lo;
+		if (lo < 1 || hi < 1 || lo > hi || hi > 9999)
+			return 'Years must be within 1–9999, with the first no later than the last.';
+	}
+	if (language.trim()) {
+		const codes = language.split(',');
+		if (codes.length > 32 || codes.some((code) => !/^[a-z]{2}$/i.test(code.trim())))
+			return 'Enter up to 32 two-letter language codes, separated by commas (for example en,ar).';
+	}
+	return undefined;
 }

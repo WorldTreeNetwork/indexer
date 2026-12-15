@@ -99,6 +99,10 @@
 				value={query.mediatype === '' ? 'unclassified' : query.mediatype}
 			/>
 		{/if}
+		{#if query.mode === 'title'}<input type="hidden" name="mode" value="title" />{:else}
+			{#if query.year}<input type="hidden" name="year" value={query.year} />{/if}
+			{#if query.language}<input type="hidden" name="language" value={query.language} />{/if}
+		{/if}
 		{#if query.sort === 'identifier'}<input type="hidden" name="sort" value="identifier" />{/if}
 		<label for="per-page">Per page</label>
 		<select

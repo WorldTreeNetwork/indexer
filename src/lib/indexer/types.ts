@@ -58,6 +58,8 @@ export interface ItemDetail extends IndexRecord {
 }
 
 export interface SearchQuery {
+	year?: string;
+	language?: string;
 	mode?: 'title';
 	identity?: string;
 	q: string;

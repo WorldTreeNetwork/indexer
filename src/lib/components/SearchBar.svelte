@@ -9,6 +9,9 @@
 
 	interface Props {
 		q?: string;
+		year?: string;
+		language?: string;
+		mode?: 'title';
 		mediatype?: Mediatype | 'all';
 		/** `grand` sits in the facade; `compact` sits in the header and results. */
 		size?: 'grand' | 'compact';
@@ -16,7 +19,15 @@
 		ground?: 'nave' | 'stone';
 	}
 
-	let { q = '', mediatype = 'all', size = 'compact', ground = 'stone' }: Props = $props();
+	let {
+		q = '',
+		year,
+		language,
+		mode,
+		mediatype = 'all',
+		size = 'compact',
+		ground = 'stone'
+	}: Props = $props();
 
 	const grand = $derived(size === 'grand');
 	const onNave = $derived(ground === 'nave');
@@ -32,6 +43,10 @@
 		grand ? 'max-w-3xl flex-wrap gap-y-3 lg:flex-nowrap lg:gap-y-0' : 'max-w-2xl gap-0'
 	]}
 >
+	{#if mode === 'title'}<input type="hidden" name="mode" value="title" />{:else}
+		{#if year}<input type="hidden" name="year" value={year} />{/if}
+		{#if language}<input type="hidden" name="language" value={language} />{/if}
+	{/if}
 	<label class="sr-only" for="search-q-{size}">Search the catalogue</label>
 	<input
 		id="search-q-{size}"

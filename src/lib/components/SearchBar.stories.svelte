@@ -29,3 +29,8 @@
 
 <!-- On a light stone page. -->
 <Story name="On stone" args={{ size: 'compact', ground: 'stone' }} />
+
+<!-- Applied constraints travel with a changed search; paging identity does not. -->
+<Story name="Library constraints" args={{ q: 'astronomy', year: '1900-1999', language: 'en' }} />
+<!-- Title retry remains explicit on subsequent searches. -->
+<Story name="Title retry" args={{ q: 'astronomy', mode: 'title' }} />

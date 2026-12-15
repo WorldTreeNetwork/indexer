@@ -1,0 +1,36 @@
+{
+  "node_id": "indexer-2h4.10",
+  "kind": "change",
+  "change_id": "add-library-filters",
+  "capability": "library-discovery",
+  "constraints": {
+    "paths": [
+      "src/lib/components/LibraryFilters.svelte",
+      "src/lib/components/LibraryFilters.stories.svelte",
+      "src/lib/components/LibraryFilters.svelte.spec.ts",
+      "src/lib/components/SearchBar.svelte",
+      "src/lib/components/SearchBar.stories.svelte",
+      "src/lib/components/Pagination.svelte",
+      "src/lib/components/Pagination.stories.svelte",
+      "src/lib/indexer/types.ts",
+      "src/lib/indexer/catalog.ts",
+      "src/lib/indexer/catalog.spec.ts",
+      "src/lib/indexer/search-url.ts",
+      "src/lib/indexer/search-url.spec.ts",
+      "src/routes/search/+page.svelte",
+      "src/routes/search/page.svelte.spec.ts",
+      "openspec/changes/add-library-filters/",
+      "groups/indexer-2h4.10/"
+    ],
+    "permission": "write",
+    "do_not": [
+      "push",
+      "fold",
+      "deploy",
+      "delegate"
+    ]
+  },
+  "acceptance": {
+    "command": "bun run test:unit -- --run src/lib/indexer/catalog.spec.ts src/lib/indexer/search-url.spec.ts src/lib/components/LibraryFilters.svelte.spec.ts src/routes/search/page.svelte.spec.ts"
+  }
+}
