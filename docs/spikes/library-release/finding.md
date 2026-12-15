@@ -32,3 +32,21 @@ Sustained simultaneous separate title/library HTTP traffic, diverse representati
 Representative local gateway 503 passthrough and title retry, concurrent refresh/rollup starvation and finite lag, normalization rollback outage, filtered paging across refresh, actual signed chunk I/O failures, peak refresh/rollback disk and crash recovery need dedicated representative trials. Existing deterministic outage/budget/swap tests simulate mechanisms only. Projection pagination, population metadata coverage and unbound btih rates also remain insufficient for release.
 
 No product defect was observed in these checks. No positive launch recommendation is supported. The orchestrator should retain release gates and commission the missing trials before enabling library search in production.
+
+## Decision 14: integrated real website and API journey
+
+The previously missing integrated journey now **passes**. Reproduce from repository root:
+
+```sh
+cargo test -p index-server --test library_release_ui -- --ignored --nocapture
+```
+
+Requires installed Node, Bun, Playwright Chromium and timeout. The ignored Rust test creates 40 bounded signed records and matching SnapshotWriter metadata, four equal language/year quadrants. It builds the library via library::tick, serves the actual router on ephemeral localhost, and starts the actual Vite website with CATALOG_UPSTREAM pointing to that listener. ui-journey.mjs drives Chromium through the website and dev proxy. Browser routing aborts every request outside the exact local website origin; it never fulfills or mocks catalogue responses. Vite process cleanup kills and waits for its direct Node child. Readiness is bounded at 60 seconds and each browser process at 120 seconds.
+
+Measured checks: rendered unsigned Alice metadata and title-match explanation; edition links and magnet bound to the synthetic signed hash; ten records per page, disjoint second page and nonempty paging identity; language alone gives 20, year alone gives 20, conjunction gives 10, blank inputs restore 40 and omit filters. Applying filters from page 2 clears page and identity. An explicitly stale identity restarts page 1 with the visible disclosure. Eight real catalogue responses succeed in the ready journey. A second real router without a configured library produces a real HTTP 503 through Vite; the displayed title-retry link removes filters, chooses title mode, and renders ten signed results.
+
+Evidence: ui-tests.log and vite-ready.log / vite-outage.log. Early harness attempts exposed collection-link selection, asynchronous navigation assertions, and Vite wrapper process ownership; these were harness issues resolved within this lane. No product defect observed. The dev proxy is exercised; this is not proof of deployed gateway behavior.
+
+This section supersedes the earlier statement that integrated UI/API is unverified. **Release remains NO-GO** until the orchestrator reconciles .12 concurrent-load evidence and other outstanding representative-host gates. No production calls, product changes, deployment or push. The fixture is synthetic and small; this journey measures behavior, not resource capacity or population quality.
+
+Final tightened hash-binding journey passed; see ui-tests.log for measured elapsed time. No owned Vite process remained after completion. Rust formatting and git diff whitespace checks passed.

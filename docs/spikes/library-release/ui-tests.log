@@ -1,0 +1,12 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.16s
+     Running tests/library_release_ui.rs (target/debug/deps/library_release_ui-93ab596db3646eb4)
+
+running 1 test
+PASS real library API: explanations, signed links, disjoint page 2, individual/combined filters, blank reset, stale identity restart; requests=8
+
+PASS real 503 through Vite; explicit title retry returned signed records
+
+test real_website_library_journey ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 11.03s
+

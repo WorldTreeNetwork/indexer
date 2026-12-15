@@ -7,4 +7,3 @@ $ vitest --run src/lib/indexer/catalog.spec.ts src/lib/indexer/search-url.spec.t
       Tests  38 passed (38)
    Start at  00:06:30
    Duration  2.86s (worker 37%, tests 35%, import 21%, transform 8%)
-

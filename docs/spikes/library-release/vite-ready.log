@@ -1,0 +1,17 @@
+12:12:17 AM [vite] (ssr) connected.
+
+  svelte-devtools MCP ready — register it once with Claude Code:
+    claude mcp add svelte-devtools -- npx @sveltejs/vite-devtools-svelte mcp
+
+
+  VITE v8.4.1  ready in 1304 ms
+
+  ➜  Local:   http://127.0.0.1:44367/
+200 GET /
+200 GET /search/?q=owl&per=10
+200 GET /_app/env.js
+200 GET /search/?q=owl&per=10&page=2&identity=stale
+200 GET /_app/env.js
+12:12:22 AM [vite] (client) [console.warn] [sveltekit] goto_replace_state_deprecated
+The `goto(..., { replaceState: true })` option has been deprecated in favour of `replace`
+https://svelte.dev/e/kit/goto_replace_state_deprecated

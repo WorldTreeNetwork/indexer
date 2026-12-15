@@ -1,0 +1,12 @@
+12:12:23 AM [vite] (ssr) connected.
+
+  svelte-devtools MCP ready — register it once with Claude Code:
+    claude mcp add svelte-devtools -- npx @sveltejs/vite-devtools-svelte mcp
+
+
+  VITE v8.4.1  ready in 1340 ms
+
+  ➜  Local:   http://127.0.0.1:40061/
+200 GET /
+200 GET /search/?q=owl&per=10&year=1979&language=en
+200 GET /_app/env.js

@@ -108,4 +108,3 @@ test title_query_returns_magnets ... ok
 test warm_cache_is_not_charged ... ok
 
 test result: ok. 26 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.67s
-

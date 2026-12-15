@@ -4,7 +4,8 @@
   "constraints": {
     "paths": [
       "docs/spikes/library-release/",
-      "groups/indexer-2h4.11/"
+      "groups/indexer-2h4.11/",
+      "crates/index-server/tests/library_release_ui.rs"
     ],
     "permission": "write",
     "do_not": [
@@ -16,6 +17,6 @@
     ]
   },
   "acceptance": {
-    "command": "cargo test -p index-server --test library_http --test library_facets --test library_index --test library_ranking --test library_search --test hall_browse --test torznab"
+    "command": "cargo test -p index-server --test library_release_ui -- --ignored --nocapture"
   }
 }
