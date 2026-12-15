@@ -1,0 +1,21 @@
+{
+  "node_id": "indexer-2h4.11",
+  "kind": "brief",
+  "constraints": {
+    "paths": [
+      "docs/spikes/library-release/",
+      "groups/indexer-2h4.11/"
+    ],
+    "permission": "write",
+    "do_not": [
+      "push",
+      "fold",
+      "deploy",
+      "delegate",
+      "product changes"
+    ]
+  },
+  "acceptance": {
+    "command": "cargo test -p index-server --test library_http --test library_facets --test library_index --test library_ranking --test library_search --test hall_browse --test torznab"
+  }
+}

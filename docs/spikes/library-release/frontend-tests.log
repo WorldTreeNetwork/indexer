@@ -1,0 +1,10 @@
+$ vitest --run src/lib/indexer/catalog.spec.ts src/lib/indexer/search-url.spec.ts src/lib/components/LibraryFilters.svelte.spec.ts src/routes/search/page.svelte.spec.ts
+
+ RUN  v5.1.2 /home/dorje/work/WorldTree/indexer
+
+
+ Test Files  4 passed (4)
+      Tests  38 passed (38)
+   Start at  00:06:30
+   Duration  2.86s (worker 37%, tests 35%, import 21%, transform 8%)
+

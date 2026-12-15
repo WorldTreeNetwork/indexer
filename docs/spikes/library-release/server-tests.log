@@ -1,0 +1,111 @@
+   Compiling index-server v0.1.0 (/home/dorje/work/WorldTree/indexer/crates/index-server)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 4.54s
+     Running tests/hall_browse.rs (target/debug/deps/hall_browse-856f382991ea59b7)
+
+running 1 test
+test hall_browse_and_long_token_title_semantics ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.29s
+
+     Running tests/library_facets.rs (target/debug/deps/library_facets-c0e8b45e8ceed46e)
+
+running 7 tests
+test broad_local_measurement ... ignored, local mechanism measurement, not a release capacity gate
+test facet_wire_validation_and_opt_in ... ok
+test facet_click_counts_follow_strong_or_total_contract ... ok
+test normalization_rebuild_and_package_diagnostics ... ok
+test http_matrix_matches_oracle_and_filtered_base_parity ... ok
+test independent_matrix_and_planted_boundaries ... ok
+test multithread_limit_boundaries_and_empty_analysis ... ok
+
+test result: ok. 6 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 12.01s
+
+     Running tests/library_http.rs (target/debug/deps/library_http-b8db8ec809f715cf)
+
+running 12 tests
+test opt_in_outage_exact_and_defaults ... ok
+test reader_absence_staleness_and_depth_are_distinct ... ok
+test actual_server_hall_and_torznab_contracts_remain_unchanged ... ok
+test context_filter_counts_paging_and_signed_identity ... ok
+test description_terms_and_unbound_metadata_are_separate_from_signed_records ... ok
+test validation_is_mode_wide_and_normalized_echo_is_pinned ... ok
+test facets_are_opt_in_bounded_and_keep_bypass_contracts ... ok
+test trailing_hydration_drops_deleted_retyped_and_rehashed_hits_without_refill ... ok
+test one_edition_and_generation_are_pinned_across_swap ... ok
+test rollup_withdrawal_and_source_conflict_report_outage_while_title_works ... ok
+test shared_admission_survives_disconnect_and_generation_mismatch_needs_no_permit ... ok
+test budget_discards_partial_records_and_context ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.66s
+
+     Running tests/library_index.rs (target/debug/deps/library_index-daef1e1be2e1a415)
+
+running 15 tests
+test library_cli_flags_require_explicit_limits_and_parse_settings ... ok
+test creator_boundaries_plain_title_and_description_off ... ok
+test configured_background_worker_publishes_and_stops ... ok
+test combined_join_filters_evidence_and_description_switch ... ok
+test equal_sequence_different_manifest_and_foreign_publisher_refuse ... ok
+test unconfigured_defaults_and_required_bounds ... ok
+test lag_is_enforced_on_acquisition_and_survives_restart ... ok
+test byte_refusal_preserves_current_and_short_projection_omits_prose ... ok
+test equal_source_generation_conflict_withdraws_and_is_not_built ... ok
+test crash_recovery_verified_stamp_and_startup_requires_source ... ok
+test metadata_replacement_static_target_and_source_rollback_reuse ... ok
+test source_failure_expires_pinned_reader_without_reload ... ok
+test rollup_during_build_cannot_publish_unproven_history ... ok
+test catalogue_append_coalesces_and_rollup_withdraws ... ok
+test deletion_and_source_lineage_rollback_rebuild_branch ... ok
+
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.69s
+
+     Running tests/library_ranking.rs (target/debug/deps/library_ranking-e147936702f0a14c)
+
+running 4 tests
+test sparse_threshold_is_global_and_term_depth_limits_are_enforced ... ok
+test strict_priority_filters_paging_and_bounds ... ok
+test development_policy_and_original_cutoffs ... ok
+test frozen_evaluation ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.40s
+
+     Running tests/library_search.rs (target/debug/deps/library_search-5de456e21ce9af79)
+
+running 2 tests
+test graded_metric_hand_calculation ... ok
+test frozen_library_baseline ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.29s
+
+     Running tests/torznab.rs (target/debug/deps/torznab-0f77a24ad9c3bb3b)
+
+running 26 tests
+test caps_shape ... ok
+test paging_and_window ... ok
+test empty_query_reads_nothing ... ok
+test ranked_busy_is_zero_items ... ok
+test empty_query_is_newest_segment_first ... ok
+test ranked_category_filter_is_exact ... ok
+test cleared_flags_keep_the_torrent_link_and_encode_the_identifier ... ok
+test deleted_record_hidden ... ok
+test ranked_order_matches_json_search ... ok
+test ranked_record_read_failure_is_error_900 ... ok
+test queue_overflow_is_busy ... ok
+test exact_total_when_complete ... ok
+test errors ... ok
+test categories_filter_by_family ... ok
+test ranked_totals_past_the_window_limit_zero_and_depth ... ok
+test ranked_query_without_analyzed_terms_is_empty ... ok
+test ranked_stale_matches_are_dropped_without_refill ... ok
+test budget_truncates ... ok
+test ranked_permit_held_through_hydration_on_disconnect ... ok
+test scan_before_the_index_is_ready ... ok
+test ranked_budget_is_zero_items ... ok
+test trackers_hostile_titles_and_empty_titles ... ok
+test concurrency_cancellation_and_reuse ... ok
+test selective_category_beyond_prefix ... ok
+test title_query_returns_magnets ... ok
+test warm_cache_is_not_charged ... ok
+
+test result: ok. 26 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.67s
+
