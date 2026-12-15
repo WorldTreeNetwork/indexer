@@ -2,6 +2,8 @@ import { render } from 'vitest-browser-svelte';
 import { afterEach, expect, it, vi } from 'vitest';
 import SearchPage from './+page.svelte';
 
+const navigate = vi.hoisted(() => vi.fn());
+vi.mock('$app/navigation', () => ({ goto: navigate }));
 const state = vi.hoisted(() => ({ url: new URL('http://localhost/search/') }));
 vi.mock('$app/state', () => ({ page: state }));
 afterEach(() => vi.restoreAllMocks());
@@ -19,6 +21,8 @@ it('fetches a selected hall and renders its edition page', async () => {
 	const fetcher = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
 		new Response(
 			JSON.stringify({
+				mode: 'library',
+				library: null,
 				records: [
 					{
 						identifier: 'hall-book',
@@ -57,6 +61,8 @@ async function miss(params: string, response: Record<string, unknown> = {}) {
 	vi.spyOn(globalThis, 'fetch').mockResolvedValue(
 		new Response(
 			JSON.stringify({
+				mode: 'library',
+				library: null,
 				records: [],
 				total: 0,
 				counts: {},
@@ -98,7 +104,17 @@ for (const [name, params, response] of [
 		const screen = await miss(params, response);
 		await expect
 			.element(
-				screen.getByText(name === 'depth' ? /Only the first/ : 'Nothing in the catalogue matches.')
+				screen.getByText(
+					name === 'depth'
+						? /Only the first/
+						: name === 'busy'
+							? /catalogue is busy/
+							: name === 'budget'
+								? /reads too much/
+								: name === 'partial window'
+									? /Search\s+incomplete/
+									: 'Nothing in the catalogue matches.'
+				)
 			)
 			.toBeVisible();
 		await expect
@@ -126,4 +142,96 @@ it('does not offer fewer words while loading or after a failed request', async (
 	await expect
 		.element(screen.getByRole('navigation', { name: 'Try fewer words' }))
 		.not.toBeInTheDocument();
+});
+
+it('shows author/title editions as safe unsigned context and pages with identity', async () => {
+	state.url = new URL('http://localhost/search/?q=alice+owl');
+	const record = {
+		identifier: 'owl-1979',
+		title: 'Owl dusk',
+		infohash: 'ab'.repeat(20),
+		size: 42,
+		mediatype: 'texts',
+		collections: []
+	};
+	const fetcher = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+		Response.json({
+			mode: 'library',
+			records: [record],
+			total: 30,
+			counts: { texts: 30 },
+			ranked: true,
+			total_is_lower_bound: false,
+			library: {
+				policy: 'p',
+				generation: 'g',
+				page_identity: 'p:g',
+				context: [
+					{
+						identifier: record.identifier,
+						creators: ['<b>Alice</b>'],
+						year: 1979,
+						languages: ['en'],
+						metadata: 'bound',
+						tier: 'weak',
+						matched: [
+							{ term: 'alice', fields: ['creator'] },
+							{ term: 'owl', fields: [] }
+						]
+					}
+				]
+			}
+		})
+	);
+	const screen = await render(SearchPage);
+	await expect
+		.element(screen.getByRole('link', { name: 'Owl dusk', exact: true }))
+		.toHaveAttribute('href', '/item/?id=owl-1979');
+	await expect.element(screen.getByText(/<b>Alice<\/b>.*1979.*en/)).toBeVisible();
+	await expect.element(screen.getByText(/Weaker match/)).toBeVisible();
+	await expect
+		.element(screen.getByRole('link', { name: 'Next ›' }))
+		.toHaveAttribute('href', '/search/?q=alice+owl&identity=p%3Ag&page=2');
+	expect(fetcher).toHaveBeenCalledTimes(1);
+	expect(fetcher.mock.calls[0][0] as string).toContain('mode=library');
+	await expect
+		.element(
+			screen
+				.getByRole('navigation', { name: 'Media type' })
+				.getByRole('link', { name: 'Audio', exact: true })
+		)
+		.toBeInTheDocument();
+});
+it('offers explicit title retry on library outage without false empty results', async () => {
+	state.url = new URL('http://localhost/search/?q=alice+owl&page=3&identity=old');
+	vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+		Response.json({ error: 'library_unavailable' }, { status: 503 })
+	);
+	const screen = await render(SearchPage);
+	await expect
+		.element(screen.getByRole('link', { name: 'Retry title search' }))
+		.toHaveAttribute('href', '/search/?q=alice+owl&mode=title');
+	await expect
+		.element(screen.getByText('Nothing in the catalogue matches.'))
+		.not.toBeInTheDocument();
+});
+
+it('discards a changed generation and restarts page one', async () => {
+	state.url = new URL('http://localhost/search/?q=alice&page=2&identity=old');
+	vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+		Response.json({
+			mode: 'library',
+			library: { policy: 'p', generation: 'new', page_identity: 'p:new', context: [] },
+			records: [],
+			total: 0,
+			counts: {},
+			ranked: true,
+			truncated: 'generation'
+		})
+	);
+	const screen = await render(SearchPage);
+	await expect
+		.element(screen.getByRole('status'))
+		.toHaveTextContent('The library changed. Restarted from the first page.');
+	expect(navigate).toHaveBeenCalledWith('/search/?q=alice', { replaceState: true });
 });

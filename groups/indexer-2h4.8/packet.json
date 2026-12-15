@@ -1,0 +1,32 @@
+{
+  "node_id": "indexer-2h4.8",
+  "change_id": "add-library-results",
+  "capability": "library-discovery",
+  "kind": "change",
+  "constraints": {
+    "paths": [
+      "src/lib/indexer/catalog.ts",
+      "src/lib/indexer/types.ts",
+      "src/lib/indexer/search-url.ts",
+      "src/lib/indexer/catalog.spec.ts",
+      "src/lib/components/ResultRow.svelte",
+      "src/lib/components/ResultRow.stories.svelte",
+      "src/lib/components/SearchNotice.svelte",
+      "src/lib/components/SearchNotice.stories.svelte",
+      "src/routes/search/+page.svelte",
+      "src/routes/search/page.svelte.spec.ts",
+      "openspec/changes/add-library-results/",
+      "groups/indexer-2h4.8/"
+    ],
+    "permission": "write",
+    "do_not": [
+      "push",
+      "fold",
+      "deploy",
+      "delegate"
+    ]
+  },
+  "acceptance": {
+    "command": "bun run test:unit -- --run src/lib/indexer/catalog.spec.ts src/routes/search/page.svelte.spec.ts src/lib/components/ResultRow.svelte.spec.ts"
+  }
+}

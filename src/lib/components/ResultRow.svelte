@@ -7,17 +7,19 @@
 	import { formatBytes, magnetUri } from '#lib/indexer/format.ts';
 	import { mediatypeInfo } from '#lib/indexer/mediatypes.ts';
 	import { itemHref } from '#lib/indexer/search-url.ts';
+	import type { LibraryContext } from '#lib/indexer/catalog.ts';
 	import type { IndexRecord } from '#lib/indexer/types.ts';
 	import Hash from './Hash.svelte';
 	import MediaGlyph from './MediaGlyph.svelte';
 
 	interface Props {
 		record: IndexRecord;
+		context?: LibraryContext;
 		/** Ordinal in the whole result list, shown in the margin. */
 		ordinal?: number;
 	}
 
-	let { record, ordinal }: Props = $props();
+	let { record, ordinal, context }: Props = $props();
 
 	const info = $derived(mediatypeInfo(record.mediatype));
 	const href = $derived(itemHref(record.identifier));
@@ -59,6 +61,28 @@
 			<span aria-hidden="true" class="text-stone-400">◆</span>
 			<code class="font-mono text-xs">{record.identifier}</code>
 		</p>
+		{#if context && context.identifier === record.identifier}
+			<div class="mt-2 text-sm text-ink-500">
+				<p class="inscription text-[0.65rem]">Archive metadata · unsigned</p>
+				{#if context.metadata === 'bound'}
+					<p>
+						{context.creators.join(', ')}{context.creators_truncated ? ' …' : ''}{context.year
+							? ` · ${context.year}`
+							: ''}{context.languages.length ? ` · ${context.languages.join(', ')}` : ''}
+					</p>
+					{#if !context.creators.length && !context.year && !context.languages.length}<p>
+							Edition metadata unavailable.
+						</p>{/if}
+				{:else}<p>Edition metadata unavailable.</p>{/if}
+				<p>
+					{context.tier === 'weak' ? 'Weaker match. ' : ''}{#each context.matched as match, i (i)}{i
+							? '; '
+							: ''}“{match.term}”: {match.fields.length
+							? match.fields.join(', ')
+							: 'not matched'}{/each}
+				</p>
+			</div>
+		{/if}
 		{#if record.collections.length}
 			<p class="mt-1 text-sm text-ink-500 italic">
 				In {#each record.collections as collection, i (i)}{#if i > 0},

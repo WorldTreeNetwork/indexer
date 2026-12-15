@@ -15,6 +15,8 @@ export function parseSearch(params: Pick<URLSearchParams, 'get'>): SearchQuery {
 	const per = Number.parseInt(params.get('per') ?? String(DEFAULT_PER_PAGE), 10);
 	return {
 		q: params.get('q') ?? '',
+		mode: params.get('mode') === 'title' ? 'title' : undefined,
+		identity: params.get('identity') || undefined,
 		mediatype,
 		page: Number.isFinite(page) && page > 0 ? page : 1,
 		perPage: (PER_PAGE_CHOICES as readonly number[]).includes(per) ? per : DEFAULT_PER_PAGE,
@@ -26,6 +28,9 @@ export function parseSearch(params: Pick<URLSearchParams, 'get'>): SearchQuery {
 export function searchQueryString(query: Partial<SearchQuery>): string {
 	const p = new URLSearchParams();
 	if (query.q) p.set('q', query.q);
+	if (query.mode === 'title') p.set('mode', 'title');
+	if (query.identity && (query.page ?? 1) > 1 && query.mode !== 'title')
+		p.set('identity', query.identity);
 	if (query.mediatype !== undefined && query.mediatype !== 'all') {
 		p.set('type', query.mediatype === '' ? 'unclassified' : query.mediatype);
 	}

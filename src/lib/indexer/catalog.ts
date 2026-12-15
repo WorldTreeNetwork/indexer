@@ -30,7 +30,31 @@ async function getJson<T>(path: string, f: Fetch = fetch): Promise<T> {
 	return (await r.json()) as T;
 }
 
+export interface LibraryContext {
+	identifier: string;
+	tier: 'strong' | 'weak';
+	metadata: 'bound' | 'absent' | 'mismatch';
+	creators: string[];
+	creators_truncated: boolean;
+	year: number | null;
+	languages: string[];
+	matched: { term: string; fields: string[] }[];
+}
+
+export interface LibraryAnswer {
+	policy: string;
+	generation: string;
+	page_identity: string;
+	source_generation: number;
+	strong_total: number;
+	weak_total: number;
+	filters: { type: string | null; year: { min: number; max: number } | null; languages: string[] };
+	context: LibraryContext[];
+}
+
 interface SearchJson {
+	mode?: string;
+	library?: LibraryAnswer | null;
 	records: IndexRecord[];
 	total: number;
 	total_is_lower_bound: boolean;
@@ -38,7 +62,7 @@ interface SearchJson {
 	limit: number;
 	counts: Record<string, number>;
 	exact: 'infohash' | 'identifier' | null;
-	truncated: 'window' | 'budget' | 'busy' | 'depth' | null;
+	truncated: 'window' | 'budget' | 'busy' | 'depth' | 'generation' | null;
 	/** True when the title index answered; false for the scan and exact lookups. */
 	ranked?: boolean;
 	/** The manifest sequence the ranking reflects. */
@@ -46,13 +70,14 @@ interface SearchJson {
 }
 
 export interface CatalogSearch extends SearchResult {
+	library?: LibraryAnswer;
 	/** Matches per mediatype (exact when ranked, else within the scanned window); key `all` is their sum. */
 	counts: Record<string, number>;
 	/**
 	 * Why the answer may be incomplete: `window` (scan cut), `budget` or `busy`
 	 * (refused), `depth` (the page is past the ranked depth; totals are exact).
 	 */
-	truncated?: 'window' | 'budget' | 'busy' | 'depth';
+	truncated?: 'window' | 'budget' | 'busy' | 'depth' | 'generation';
 	/** Relevance order from the title index. False: catalogue order (scan or exact lookup). */
 	ranked: boolean;
 	/** The manifest sequence the index reflects. */
@@ -69,10 +94,21 @@ export async function search(query: SearchQuery, f?: Fetch): Promise<CatalogSear
 	if (query.mediatype !== undefined && query.mediatype !== 'all') {
 		p.set('type', query.mediatype === '' ? 'unclassified' : query.mediatype);
 	}
+	if (query.mode !== 'title') {
+		p.set('mode', 'library');
+		if (query.identity && query.page > 1) p.set('identity', query.identity);
+	}
 	const j = await getJson<SearchJson>(`/v1/search?${p}`, f);
+	if (query.mode !== 'title' && j.mode !== 'library') {
+		throw new CatalogError(
+			'This catalogue does not support library search. Retry title search.',
+			503
+		);
+	}
 	const counts: Record<string, number> = { ...j.counts };
-	counts.all = Object.values(j.counts).reduce((a, b) => a + b, 0);
+	if (!j.library) counts.all = Object.values(j.counts).reduce((a, b) => a + b, 0);
 	return {
+		library: j.library ?? undefined,
 		records: j.records,
 		total: j.total,
 		totalIsLowerBound: j.total_is_lower_bound,

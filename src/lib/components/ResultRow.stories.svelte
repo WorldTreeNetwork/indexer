@@ -2,6 +2,7 @@
 	import { expect } from 'storybook/test';
 	import preview from '../../../.storybook/preview';
 	import ResultRow from './ResultRow.svelte';
+	import type { LibraryContext } from '#lib/indexer/catalog.ts';
 	import { magnetUri } from '#lib/indexer/format.ts';
 	import { getRecord } from '#lib/indexer/mock.ts';
 
@@ -9,6 +10,16 @@
 	const episode = getRecord('otr_the_shadow_e001')!;
 	const unclassified = getRecord('misc_upload_8f2a')!;
 	const film = getRecord('nosferatu_1922')!;
+	const context: LibraryContext = {
+		identifier: film.identifier,
+		tier: 'strong',
+		metadata: 'bound',
+		creators: ['<b>Alice</b>'],
+		creators_truncated: true,
+		year: 1922,
+		languages: ['en'],
+		matched: [{ term: 'alice', fields: ['creator'] }]
+	};
 </script>
 
 <!-- A result in a list, with its ordinal. The magnet uses the Archive. -->
@@ -58,4 +69,45 @@
 			'/item/?id=a%20collection%20%26%20more%2F%23%3F'
 		);
 	}}
+/>
+
+<!-- Unsigned values render literally and do not change signed links. -->
+<Story
+	name="Library edition"
+	args={{ record: film, context }}
+	play={async ({ canvas, canvasElement }) => {
+		await expect(canvas.getByText('<b>Alice</b>', { exact: false })).toBeVisible();
+		await expect(canvasElement.querySelector('b')).toBeNull();
+		await expect(canvas.getByRole('link', { name: 'Magnet' })).toHaveAttribute(
+			'href',
+			magnetUri(film.infohash, film.title, film.identifier)
+		);
+	}}
+/>
+<!-- Partial matches stay in the same list and disclose unmatched clues. -->
+<Story
+	name="Weaker library match"
+	args={{
+		record: film,
+		context: { ...context, tier: 'weak', matched: [{ term: 'dusk', fields: [] }] }
+	}}
+/>
+<!-- Absent or mismatched metadata does not invent edition details. -->
+<Story
+	name="Missing library metadata"
+	args={{
+		record: film,
+		context: { ...context, metadata: 'absent', creators: [], year: null, languages: [] }
+	}}
+/>
+<Story
+	name="Mismatched library metadata"
+	args={{
+		record: film,
+		context: { ...context, metadata: 'mismatch', creators: [], year: null, languages: [] }
+	}}
+/>
+<Story
+	name="Bound empty metadata"
+	args={{ record: film, context: { ...context, creators: [], year: null, languages: [] } }}
 />

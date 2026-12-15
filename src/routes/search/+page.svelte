@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import MediaGlyph from '#lib/components/MediaGlyph.svelte';
 	import Pagination from '#lib/components/Pagination.svelte';
@@ -27,6 +28,8 @@
 	let result = $state<CatalogSearch>(empty(parseSearch(new URLSearchParams())));
 	let loading = $state(false);
 	let failure = $state<string | null>(null);
+	let pagingIdentity = $state<string | undefined>();
+	let restarted = $state(false);
 	const counts = $derived(result.counts);
 	const words = $derived(
 		query.q
@@ -65,9 +68,20 @@
 		}
 		let stale = false;
 		loading = true;
+		result = empty(q);
+		failure = null;
 		search(q)
 			.then((r) => {
 				if (stale) return;
+				if (
+					r.truncated === 'generation' ||
+					(q.identity && r.library && q.identity !== r.library.page_identity)
+				) {
+					restarted = true;
+					void goto(searchHref({ ...q, page: 1, identity: undefined }), { replaceState: true });
+					return;
+				}
+				pagingIdentity = r.library?.page_identity;
 				result = r;
 				failure = null;
 			})
@@ -124,9 +138,15 @@
 	layout: 'rail' | 'chip'
 )}
 	{@const active = query.mediatype === m.id}
-	{@const n = counts[m.id] ?? 0}
+	{@const n = counts[m.id]}
 	<a
-		href={searchHref({ q: query.q, mediatype: m.id, perPage: query.perPage, sort: query.sort })}
+		href={searchHref({
+			q: query.q,
+			mode: query.mode,
+			mediatype: m.id,
+			perPage: query.perPage,
+			sort: query.sort
+		})}
 		aria-current={active ? 'true' : undefined}
 		class={[
 			'flex items-center gap-2',
@@ -142,13 +162,16 @@
 						active
 							? 'border-ink-900 bg-ink-900 text-gilt-300'
 							: 'border-stone-300 bg-stone-50 text-ink-700 hover:border-gilt-500'
-					],
-			query.q && n === 0 && !active && 'opacity-45'
+					]
 		]}
 	>
 		{#if m.id !== 'all'}<MediaGlyph mediatype={m.id} class="size-4 shrink-0" />{/if}
 		<span class={layout === 'rail' ? 'flex-1' : ''}>{m.label}</span>
-		{#if query.q}<span class="font-mono text-xs opacity-70">{formatCount(n)}</span>{/if}
+		{#if query.q && n !== undefined && !loading && !failure}<span
+				class="font-mono text-xs opacity-70"
+			>
+				{formatCount(n)}
+			</span>{/if}
 	</a>
 {/snippet}
 
@@ -167,7 +190,10 @@
 		<div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
 			<h1 class="font-serif text-2xl text-ink-900">
 				{#if query.q}
-					{#if result.total > 0}{formatCount(result.total)}{result.totalIsLowerBound ? '+' : ''}
+					{#if loading}Searching{:else if failure}Search unavailable{:else if result.truncated && result.truncated !== 'depth'}Search
+						incomplete{:else if result.total > 0}{formatCount(
+							result.total
+						)}{result.totalIsLowerBound ? '+' : ''}
 						{result.total === 1 ? 'result' : 'results'}{:else}No results{/if}
 					for <em class="text-gilt-700">“{query.q}”</em>
 					{#if typeInfo}<span class="text-ink-500">in {typeInfo.label}</span>{/if}
@@ -185,7 +211,7 @@
 		<!-- Media type as a chip row on narrow screens -->
 		<nav aria-label="Media type" class="-mx-4 mt-3 overflow-x-auto px-4 lg:hidden">
 			<ul class="flex gap-2 pb-1 text-sm">
-				{#each TYPES.filter((m) => !query.q || m.id === 'all' || query.mediatype === m.id || (counts[m.id] ?? 0) > 0) as m (m.slug)}
+				{#each TYPES as m (m.slug)}
 					<li>{@render typeLink(m, 'chip')}</li>
 				{/each}
 			</ul>
@@ -198,10 +224,25 @@
 		{/if}
 
 		<div class="mt-4">
+			{#if restarted}<p role="status" class="mb-3 text-sm text-ink-500">
+					The library changed. Restarted from the first page.
+				</p>{/if}
+			{#if query.mode === 'title'}<p class="mb-3 text-sm text-ink-500">
+					Title search · year and language filters are not applied. <a
+						class="underline"
+						href={searchHref({ ...query, mode: undefined, page: 1, identity: undefined })}
+					>
+						Return to library search
+					</a>
+				</p>{/if}
+			{#if result.exact && query.mode !== 'title'}<p class="mb-3 text-sm text-ink-500">
+					Exact lookup uses the signed record. Year and language filters are not applied.
+				</p>{/if}
 			{#if !query.q.trim() && !typeInfo}
 				<div class="stone keyline flex flex-col items-center gap-4 px-6 py-14 text-center">
 					<p class="max-w-md font-serif text-xl text-ink-800">
-						Search by words in the title, or paste an infohash or an exact identifier.
+						Search by title, creator or remembered clues, or paste an infohash or an exact
+						identifier.
 					</p>
 					<p class="text-sm text-ink-500">
 						Try
@@ -219,6 +260,16 @@
 				<div class="border-l-2 border-oxblood-600 bg-stone-50 px-4 py-6">
 					<p class="font-serif text-xl text-ink-800">The catalogue did not answer.</p>
 					<p class="mt-1 text-sm text-ink-500">{failure}</p>
+					{#if query.mode !== 'title'}<a
+							class="mt-3 inline-block text-gilt-700 underline"
+							href={searchHref({ ...query, mode: 'title', page: 1, identity: undefined })}
+						>
+							Retry title search
+						</a>
+						<p class="mt-1 text-sm text-ink-500">
+							Title search uses titles and identifiers only. Year and language filters will be
+							removed.
+						</p>{/if}
 				</div>
 			{:else if loading && result.records.length === 0}
 				<p class="py-14 text-center font-serif text-xl text-stone-500 italic" aria-live="polite">
@@ -231,7 +282,7 @@
 					<p class="mb-4 text-sm text-ink-500">Newest catalogue edition first.</p>
 				{/if}
 
-				{#if result.records.length === 0 && result.truncated === 'depth'}
+				{#if result.records.length === 0 && result.truncated}
 					<!-- Past the ranked depth: the notice above says so. -->
 				{:else if result.records.length === 0}
 					<div class="border-y border-stone-300 py-14 text-center">
@@ -246,7 +297,7 @@
 									Search all media
 								</a>.
 							{:else}
-								Every word has to appear in the title or identifier. Try fewer words.
+								Try fewer words or different title, creator or description clues.
 							{/if}
 						</p>
 						{#if fewerWords.length > 0}
@@ -273,19 +324,25 @@
 					>
 						{#each records as record, i (record.identifier)}
 							<li>
-								<ResultRow {record} ordinal={(query.page - 1) * query.perPage + i + 1} />
+								<ResultRow
+									{record}
+									context={result.library?.context.find((c) => c.identifier === record.identifier)}
+									ordinal={(query.page - 1) * query.perPage + i + 1}
+								/>
 							</li>
 						{/each}
 					</ol>
 				{/if}
-				<div class="mt-8">
-					<Pagination
-						{query}
-						total={result.total}
-						totalIsLowerBound={result.totalIsLowerBound}
-						depth={result.ranked || (!query.q.trim() && typeInfo) ? RANKED_DEPTH : undefined}
-					/>
-				</div>
+				{#if !result.truncated || result.truncated === 'depth' || result.truncated === 'window'}
+					<div class="mt-8">
+						<Pagination
+							query={{ ...query, identity: pagingIdentity }}
+							total={result.total}
+							totalIsLowerBound={result.totalIsLowerBound}
+							depth={result.ranked || (!query.q.trim() && typeInfo) ? RANKED_DEPTH : undefined}
+						/>
+					</div>
+				{/if}
 			{/if}
 		</div>
 
@@ -295,11 +352,14 @@
 			</summary>
 			<ul class="mt-3 max-w-prose list-disc space-y-1 pl-5 leading-relaxed">
 				<li>
-					Every word you type must appear in the title or the identifier. Fewer words find more.
+					Library search matches title, identifier, creator, subject and description clues. Weaker
+					matches join the same ranked list when strong matches are scarce. Archive metadata is
+					unsigned.
 				</li>
 				<li>
-					Results are ranked by relevance, best first, and the counts are exact. While the
-					catalogue's relevance index is starting they come in identifier order instead.
+					Results are ranked by relevance, best first. Library counts describe this selection;
+					missing hall counts are unknown. Title retry is available when library search is
+					unavailable.
 				</li>
 				<li>
 					Sorting by identifier reorders the page you are on; the catalogue ranks only by relevance.
