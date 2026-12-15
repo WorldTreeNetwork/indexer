@@ -5,7 +5,9 @@
     "paths": [
       "docs/spikes/library-release/",
       "groups/indexer-2h4.11/",
-      "crates/index-server/tests/library_release_ui.rs"
+      "crates/index-server/tests/library_release_ui.rs",
+      "docs/spikes/library-http-load/run.log",
+      "docs/spikes/library-http-load/paced-run.log"
     ],
     "permission": "write",
     "do_not": [
@@ -13,10 +15,11 @@
       "fold",
       "deploy",
       "delegate",
-      "product changes"
+      "product changes",
+      "modify load logs except trailing blank EOF cleanup"
     ]
   },
   "acceptance": {
-    "command": "cargo test -p index-server --test library_release_ui -- --ignored --nocapture"
+    "command": "python3 docs/spikes/library-release/verify-evidence.py"
   }
 }
