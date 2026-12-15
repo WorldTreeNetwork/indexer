@@ -530,7 +530,9 @@ and server consumers: the crawler already depends on index-server, so putting
 the reader there would create a dependency cycle. It does not alter the signed
 format, peer protocol or WASM. Version 1 is magic-tagged, sorted JSON lines;
 the atomic head records byte length, count, SHA-256 and source configuration.
-Readers verify the entire immutable file before yielding rows and expose the
+Version 2 (change `update-library-snapshot-compression`) stores the same stream
+zstd-compressed, with the digest and count over the decoded stream and the head
+length over the stored file. Readers verify the entire immutable file before yielding rows and expose the
 normalization version. Verification cost and host fit remain release questions
 in indexer-2h4.11, not claims established by the bounded trials.
 
