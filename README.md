@@ -10,7 +10,7 @@ JSON:
 
 - `GET /v1/items/{identifier}` — the visible record for one Archive identifier.
 - `GET /v1/infohash/{hex}` — the visible records with that 40-hex-digit v1 infohash.
-- `GET /v1/search` — title search. Parameters are `q`, `limit` (default 25, maximum 100), `offset`, and `type` (a mediatype, or `unclassified`). A single token that is an identifier, or 40 hex digits, is looked up directly. With a published search index, a query with no catalogue tokens and a specific `type` browses that hall in newest catalogue edition order; exact lookups take precedence. Hall pages use the search depth and read budgets, report `ranked: false` and `search_sequence`, and count only the selected type. Without a ready index, or without a specific type, an empty query returns no records.
+- `GET /v1/search` — title search by default at the API; explicit `mode=library` selects combined metadata ranking (see [library search](docs/library-search.md)). Parameters are `q`, `limit` (default 25, maximum 100), `offset`, and `type` (a mediatype, or `unclassified`). A single token that is an identifier, or 40 hex digits, is looked up directly. With a published search index, a query with no catalogue tokens and a specific `type` browses that hall in newest catalogue edition order; exact lookups take precedence. Hall pages use the search depth and read budgets, report `ranked: false` and `search_sequence`, and count only the selected type. Without a ready index, or without a specific type, an empty query returns no records.
 - `GET /v1/catalog` — an unsigned JSON summary of the manifest in service: sequence, id, publisher key, chunk size, and segments.
 - `GET /chunks/{root}` — one content-addressed chunk of the catalogue.
 
@@ -55,6 +55,8 @@ The website's magnet names the Archive's trackers `http://bt1.archive.org:6969/a
 
 ## Browsing the website
 
+The website explicitly requests library search by default, with shareable year and language filters and optional facet counts. Signed records supply identity and links; creator, year, language and match evidence are unsigned context. If library search is unavailable, use the explicit title retry; it clears metadata filters and restarts paging. Local implementation and verification do not approve production enablement: indexer-26s and indexer-mzg remain open release gates.
+
 Choose a hall without search words to browse newest catalogue editions first. Result rows show lazy Archive thumbnails (hidden if loading fails) alongside the media glyph. Collection names link to catalogue item pages; a collection absent from the catalogue follows the normal item-not-found path.
 
 Item pages show the signed catalogue record before Archive descriptions, files, viewers and collection members finish loading. Archive failures leave that record visible. These extra details come from archive.org and are outside the signed catalogue.
@@ -64,6 +66,7 @@ For a complete, non-exact multiword search with no matches, the site offers link
 ## Repository layout
 
 - `crates/index-format` — the catalogue format: bounded segments, piece-aligned chunks, and an Ed25519-signed manifest. The default build does no filesystem, network, or threading, so it can compile for `wasm32`.
+- `crates/library-format` — bounded unsigned metadata snapshots and language normalization, separate from signed catalogue formats.
 - `crates/index-server` — the one binary: the JSON API, ranked title search, Torznab, and the catalogue torrent. `index-server gc` lists, and with `--delete` removes, pack files the installed catalogue no longer references.
 - `crates/index-crawler` — scrapes the Archive (`full`, `refresh`, `rollup`) and publishes into a data directory. `--min-records` refuses a short first publish; `pubkey` prints the publisher key that `index-server serve` needs.
 - `crates/index-load` — an open-loop load test against `index-server`.
@@ -104,6 +107,8 @@ cargo build -p index-server
 ./target/debug/index-server fixture --out /tmp/wt-catalog
 ./target/debug/index-server serve --data /tmp/wt-catalog --publisher-key <key printed by fixture> --http 127.0.0.1:8080
 ```
+
+For the website against this fixture, run `CATALOG_UPSTREAM=http://127.0.0.1:8080 bun run dev` in another terminal. The fixture has no library metadata: use the visible title retry to exercise title search. For configured library service and offline verification, see [library search](docs/library-search.md#operation-and-verification).
 
 `fixture` writes a synthetic signed data directory and prints its public key. It refuses a directory that already holds a manifest. `serve` will not start unless `--publisher-key` is the key that signed that directory.
 

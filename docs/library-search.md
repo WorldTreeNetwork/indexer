@@ -1,6 +1,81 @@
 # Library search for Open Stacks
 
-Architecture draft · indexer-2h4 · for discussion before OpenSpec
+Campaign indexer-2h4 · implemented locally; production NO-GO
+
+## Current behavior
+
+The website requests library mode by default. The API requires explicit
+`mode=library`; absent, empty or `title` mode preserves title search. Torznab
+remains independent. Library configuration is optional: without it, ranked
+library requests return JSON 503 `library_unavailable`, not an empty result.
+The website offers an explicit title retry, clearing year, language, facets
+and paging identity, restarting at offset zero and disclosing lost filters.
+Exact identifier/infohash lookups bypass metadata filters; ordinary halls
+remain available without enrichment.
+
+Library ranking combines title, identifier, creator, subject, optional description
+and year. Strict matches precede weaker matches when fewer than ten strict
+matches exist. Signed records alone determine membership, title and links;
+unsigned context is separately labeled and joined by identifier with infohash
+binding. Search makes no Archive requests.
+
+On nonblank queries, `year` accepts Y, LO-HI, LO- or -HI within 1..9999.
+`language` accepts comma-separated canonical codes, normalized to lowercase,
+without query-time aliases. Type, year and language combine with AND; language
+values combine with OR. Omit blank inputs. Metadata filters on no-token browse
+are rejected after exact lookup misses. `facets=language,year` requests optional
+self-excluding distributions: each removes only its own filter. Missing or null
+counts mean unavailable, never zero; manual controls and all halls stay usable.
+Paging carries policy/generation/page_identity together and sends `identity`
+on later pages; changed identity restarts page one. Totals describe the indexed
+filtered generation; dropped unbound hits are not refilled.
+
+## Operation and verification
+
+Use the [README local commands](../README.md#build-and-run) for a signed fixture
+and website. That fixture does not create unsigned library metadata. To serve
+an existing completed metadata snapshot locally, append these flags to `serve`:
+
+```sh
+--library /path/to/library --library-index-max-bytes 1000000000 --library-max-lag-secs 3600
+```
+
+These example bounds are local trial settings, not capacity recommendations.
+`--library-index-dir` selects derived storage; `--library-description on` enables
+description postings (off by default). `--library-writer-heap` is decimal MB;
+index/search threads default to one each. `--library-rebuild-secs` defaults to
+30. Positive byte/lag/rebuild bounds are required when enabled. Acquisition is
+a separate resumable full sweep via `index-crawler library --library PATH`;
+`--prose` requests descriptions. It contacts Archive and is not part of the
+offline verification below. Signed publication does not wait for that sweep.
+
+Source or catalogue changes trigger coalesced full index replacements, not
+incremental document updates. Budget for duplicate title postings, active,
+staging, rollback and merge space. The generation byte threshold is a refusal
+threshold, not a hard peak-disk cap. Normalization v2 rebuilds from unchanged
+source rows; incompatible readers cannot serve and rollback may need a rebuild.
+Finite conservative lag expiry preserves independent title service.
+`--library-facet-max-docs` defaults to 1000000 per tier; it bounds collected
+matches, not CPU, postings traversal or host memory.
+
+```sh
+cargo test -p library-format
+cargo test -p index-crawler --test library
+cargo test -p index-server --test library_http --test library_facets --test library_index --test library_ranking --test library_search
+```
+
+The [release finding](spikes/library-release/finding.md) contains local website
+and bounded load reproduction commands and evidence limits. Production remains
+NO-GO under indexer-26s (host capacity/recovery/gateway) and indexer-mzg (feed
+coverage/identity at scale). Epic closure grants no deployment or enablement
+approval. Living [HTTP](../openspec/specs/serve-http/spec.md) and
+[website](../openspec/specs/library-discovery/spec.md) specs govern behavior.
+
+## Historical original proposal
+
+The remainder preserves the pre-implementation proposal. Its opt-in UI,
+strict-only ranking, refresh suggestions and rollout targets are historical
+hypotheses, superseded by the current behavior and evidence above.
 
 A reader types **Adams hitchhiker 1979**. The surname lives in a creator field,
 the title in a signed catalogue record, and the year in Archive metadata. The

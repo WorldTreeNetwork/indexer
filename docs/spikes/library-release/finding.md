@@ -39,7 +39,7 @@ Evidence: [paced summary](../library-http-load/paced-summary.json), [paced raw o
 
 [Frontend regression log](frontend-tests.log): **38 passed across four files**. These component/client tests supplement the real integrated journey above.
 
-[Frozen ranking evaluation](../../../openspec/changes/add-library-ranking/evaluation.md): independently graded synthetic prose holdout recall@10 was **0.924731 blended versus 0.725806 strict**; blending added **eight grade-zero hits among 54 returned hits**, while the no-positive query stayed empty. Original four baseline cases and twelve non-description cutoffs passed. The ranking suite passed again without tuning policy or changing frozen inputs. Improved synthetic recall comes with weaker specificity; these model judgments are not patron or population relevance evidence.
+[Frozen ranking evaluation](../../../openspec/changes/archive/2026-12-15-add-library-ranking/evaluation.md): independently graded synthetic prose holdout recall@10 was **0.924731 blended versus 0.725806 strict**; blending added **eight grade-zero hits among 54 returned hits**, while the no-positive query stayed empty. Original four baseline cases and twelve non-description cutoffs passed. The ranking suite passed again without tuning policy or changing frozen inputs. Improved synthetic recall comes with weaker specificity; these model judgments are not patron or population relevance evidence.
 
 ## Remaining release gates
 

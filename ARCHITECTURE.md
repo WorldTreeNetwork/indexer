@@ -640,8 +640,7 @@ reconciled by Codex, independently accepted by fable-arch-review round 3 of
 checks or the frozen `library-ranking/1` policy.
 
 Only `GET /v1/search?mode=library` opts in. Absent, empty or `title` mode keeps
-the existing ten-key response and Torznab behavior. No frontend changes here;
-.8 explicitly requests library mode. Unknown mode is JSON 400. Every library
+the existing ten-key response and Torznab behavior. The website explicitly requests library mode by default. Unknown mode is JSON 400. Every library
 request validates the decoded raw `type` at 128 UTF-8 bytes before trimming,
 normalization or exact/hall/ranking precedence. All library validation errors
 and unknown-mode errors are no-store. Library 200 responses are no-cache.
@@ -733,3 +732,11 @@ There is no live migration or production placement decision here. Internal
 unmapped diagnostics cap retained keys and displayed entries, and neither raw
 labels nor their summaries enter HTTP or logs. See the change's verification,
 package verification, local measurement and `.10` handoff for evidence and limits.
+
+## Campaign indexer-2h4 release status
+
+Local functional and bounded paced HTTP evidence does not establish production
+capacity or feed coverage. Production remains NO-GO pending indexer-26s and
+indexer-mzg; campaign closure grants no deployment or enablement approval. See
+[release evidence and limitations](docs/spikes/library-release/finding.md) and
+[current operation](docs/library-search.md#operation-and-verification).
