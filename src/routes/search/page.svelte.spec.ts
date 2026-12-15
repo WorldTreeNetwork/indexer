@@ -240,25 +240,23 @@ it('restores shared filters on an empty response and offers clearing without des
 	state.url = new URL(
 		'http://localhost/search/?q=astronomy&language=en&year=1900-1999&page=3&identity=old'
 	);
-	const f = vi
-		.spyOn(globalThis, 'fetch')
-		.mockResolvedValue(
-			Response.json({
-				mode: 'library',
-				library: {
-					policy: 'p',
-					generation: 'g',
-					page_identity: 'old',
-					context: [],
-					facets: { limit: 1, language: null, year: null }
-				},
-				records: [],
-				total: 0,
-				counts: {},
-				ranked: true,
-				total_is_lower_bound: false
-			})
-		);
+	const f = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+		Response.json({
+			mode: 'library',
+			library: {
+				policy: 'p',
+				generation: 'g',
+				page_identity: 'old',
+				context: [],
+				facets: { limit: 1, language: null, year: null }
+			},
+			records: [],
+			total: 0,
+			counts: {},
+			ranked: true,
+			total_is_lower_bound: false
+		})
+	);
 	const screen = await render(SearchPage);
 	await expect.element(screen.getByText('Nothing in the catalogue matches.')).toBeVisible();
 	await expect.element(screen.getByLabelText('Language codes')).toHaveValue('en');
