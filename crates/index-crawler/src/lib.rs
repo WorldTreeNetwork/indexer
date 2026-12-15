@@ -11,6 +11,7 @@
 //! when the installed index has no record count, which is the case the
 //! percent guard does not cover.
 
+pub mod archive;
 mod clock;
 pub mod library;
 pub mod options;

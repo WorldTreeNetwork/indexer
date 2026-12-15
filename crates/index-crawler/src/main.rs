@@ -32,6 +32,23 @@ struct Cli {
 enum Cmd {
     /// Acquire a separate unsigned full metadata snapshot.
     Library(LibraryArgs),
+    /// Upload the installed library snapshot to a blob door and print its bundle hash.
+    LibraryArchive {
+        #[arg(long)]
+        library: PathBuf,
+        #[arg(long)]
+        blob_door: String,
+    },
+    /// Restore a library snapshot from a blob door into a clean directory.
+    LibraryRestore {
+        #[arg(long)]
+        library: PathBuf,
+        #[arg(long)]
+        blob_door: String,
+        /// Bundle hash printed by `library-archive`.
+        #[arg(long)]
+        bundle: String,
+    },
     /// Scrape a query and publish a new base.
     Full(RunArgs),
     /// Scrape items changed since the watermark and publish upserts.
@@ -70,6 +87,9 @@ struct LibraryArgs {
     allow_shrink: bool,
     #[arg(long, default_value_t = DEFAULT_MIN_PERCENT)]
     min_percent: u32,
+    /// After a completed sweep, archive the snapshot to this blob door.
+    #[arg(long)]
+    blob_door: Option<String>,
 }
 
 #[derive(Args)]
@@ -144,6 +164,12 @@ fn real_main() -> Result<ExitCode> {
             allow_shrink: a.allow_shrink,
             min_percent: a.min_percent,
         };
+        // Fail on a bad door address before a day-long sweep, not after it.
+        let door = a
+            .blob_door
+            .as_deref()
+            .map(index_crawler::archive::Door::new)
+            .transpose()?;
         let mut transport = library::Transport::new(opts.response_limit)?;
         let head = library::run(
             &opts,
@@ -153,6 +179,38 @@ fn real_main() -> Result<ExitCode> {
         )?;
         println!(
             "library generation {}: {} rows ({})",
+            head.generation, head.rows, head.sha256
+        );
+        if let Some(door) = &door {
+            // The sweep is installed either way; a failed upload is retried with library-archive.
+            let done = index_crawler::archive::archive(&a.library, door).context(
+                "snapshot installed but not archived; rerun `index-crawler library-archive`",
+            )?;
+            println!("library bundle {}", done.bundle_b3);
+        }
+        return Ok(ExitCode::SUCCESS);
+    }
+    if let Cmd::LibraryArchive { library, blob_door } = &cli.cmd {
+        let done = index_crawler::archive::archive(
+            library,
+            &index_crawler::archive::Door::new(blob_door)?,
+        )?;
+        println!("library bundle {}", done.bundle_b3);
+        return Ok(ExitCode::SUCCESS);
+    }
+    if let Cmd::LibraryRestore {
+        library,
+        blob_door,
+        bundle,
+    } = &cli.cmd
+    {
+        let head = index_crawler::archive::restore(
+            library,
+            &index_crawler::archive::Door::new(blob_door)?,
+            bundle,
+        )?;
+        println!(
+            "library generation {}: {} rows ({}) restored",
             head.generation, head.rows, head.sha256
         );
         return Ok(ExitCode::SUCCESS);
@@ -166,7 +224,9 @@ fn real_main() -> Result<ExitCode> {
         Cmd::Full(args) => (Mode::Full, args),
         Cmd::Refresh(args) => (Mode::Refresh, args),
         Cmd::Rollup(args) => (Mode::Rollup, args),
-        Cmd::Library(_) => unreachable!("library returned above"),
+        Cmd::Library(_) | Cmd::LibraryArchive { .. } | Cmd::LibraryRestore { .. } => {
+            unreachable!("library commands returned above")
+        }
         Cmd::Pubkey { .. } => unreachable!("pubkey returned above"),
     };
     let key = load_key(args.signing_key.as_deref())?;

@@ -86,11 +86,11 @@ fn random_id() -> Result<String> {
     getrandom::getrandom(&mut b).map_err(|e| anyhow::anyhow!("random sweep identity: {e}"))?;
     Ok(b.iter().map(|b| format!("{b:02x}")).collect())
 }
-fn sync_dir(p: &Path) -> Result<()> {
+pub(crate) fn sync_dir(p: &Path) -> Result<()> {
     File::open(p)?.sync_all()?;
     Ok(())
 }
-fn atomic(p: &Path, bytes: &[u8]) -> Result<()> {
+pub(crate) fn atomic(p: &Path, bytes: &[u8]) -> Result<()> {
     let temp = p.with_extension("tmp");
     let mut f = File::create(&temp)?;
     f.write_all(bytes)?;

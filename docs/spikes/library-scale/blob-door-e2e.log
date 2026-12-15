@@ -1,0 +1,12 @@
+source: -rw-r--r-- 1 dorje dorje 290056584 Dec 15 14:14 0000000000000000000000000000abce.jsonl.zst
+library bundle 5kG9wz4xQRd8FvTV99kJoiCT446p5bGT4KeZkx6QBc4x
+archive seconds: 9.196586560
+library bundle 5kG9wz4xQRd8FvTV99kJoiCT446p5bGT4KeZkx6QBc4x
+library generation 1: 2023904 rows (102c7e088cb9e691cc311b46cc384296b99144a020178df607fda1ff2fc2d530) restored
+restore seconds: 9.520173538
+SNAPSHOT_IDENTICAL
+HEAD_IDENTICAL
+error: restore needs a clean library directory; found library.json
+second restore exit 1
+error: error sending request for url (http://127.0.0.1:9/storage/blob/b3/2yQa7FBEU4o5XtS5BwavSHkov2NFq8kBJzUSxhQJqkFZ): client error (Connect): tcp connect error: Connection refused (os error 111)
+unreachable door exit 1
