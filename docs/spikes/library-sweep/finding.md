@@ -101,5 +101,7 @@ Latency is the Archive's time to first byte, so descriptions cost bandwidth
 and disk, not time. The default query `*:*` would fetch 130.0M items and skip
 the 38.7M without a torrent; `btih:*` avoids that.
 
-Reproduce offline from the retained raw pages with `plan.py`, `tools/analyze`
+The raw pages are kept outside git under `work/raw` on the workstation; the
+per-day crawler directories and metadata responses were deleted after analysis.
+Reproduce offline from the raw pages with `plan.py`, `tools/analyze`
 and `tools/join`. `sweep.py` reacquires live, mutable data.

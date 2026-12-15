@@ -508,6 +508,16 @@ fn seals_compressed_version_two_and_refuses_older_checkpoint() {
         }
     )
     .is_err());
+    // Give it the uncompressed page the version 1 crawler spooled.
+    let packed = old.path().join("pages/00000000.json.zst");
+    let plain_page = old.path().join("pages/00000000.json");
+    std::fs::write(
+        &plain_page,
+        zstd::decode_all(std::fs::File::open(&packed).unwrap()).unwrap(),
+    )
+    .unwrap();
+    std::fs::remove_file(&packed).unwrap();
+    let page_before = std::fs::read(&plain_page).unwrap();
     let path = old.path().join("sweep.json");
     let mut sweep: Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
     sweep["version"] = json!(1);
@@ -519,6 +529,81 @@ fn seals_compressed_version_two_and_refuses_older_checkpoint() {
         .to_string();
     assert!(error.contains("clean directory"), "{error}");
     assert_eq!(std::fs::read(&path).unwrap(), before);
-    assert!(old.path().join("pages/00000000.json.zst").exists());
+    assert!(t.urls.is_empty(), "refused before any request");
+    assert_eq!(std::fs::read(&plain_page).unwrap(), page_before);
+    assert!(!packed.exists());
     assert!(!old.path().join("library.json").exists());
+}
+#[test]
+fn seal_bounds_decoded_spool_pages() {
+    let d = tempfile::tempdir().unwrap();
+    let o = opts(d.path());
+    let first = json!({"items":[item("a")],"cursor":index_crawler::scrape::encode_cursor("a")});
+    assert!(library::run(
+        &o,
+        &mut Fake::new(vec![first]),
+        &mut ManualClock::default(),
+        &Hooks {
+            stop_after_pages: Some(1),
+            ..Default::default()
+        }
+    )
+    .is_err());
+    // A few kilobytes on disk that decode to one byte past the 128 MiB spool bound.
+    let bomb = zstd::encode_all(&vec![b' '; 128 * 1024 * 1024 + 1][..], 3).unwrap();
+    assert!(bomb.len() < 64 * 1024);
+    std::fs::write(d.path().join("pages/00000000.json.zst"), bomb).unwrap();
+    let error = library::run(
+        &o,
+        &mut Fake::new(vec![json!({"items":[item("b")]})]),
+        &mut ManualClock::default(),
+        &Hooks::default(),
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(error.contains("oversize"), "{error}");
+    assert!(!d.path().join("library.json").exists());
+}
+#[test]
+fn library_cli_keeps_the_head_and_names_the_retry_when_the_door_is_down() {
+    use std::io::{Read, Write};
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("http://{}/scrape", listener.local_addr().unwrap());
+    let thread = std::thread::spawn(move || {
+        let (mut s, _) = listener.accept().unwrap();
+        let mut b = [0u8; 8192];
+        let _ = s.read(&mut b).unwrap();
+        let body = serde_json::to_vec(&json!({"items":[item("a")],"count":1})).unwrap();
+        write!(
+            s,
+            "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+            body.len()
+        )
+        .unwrap();
+        s.write_all(&body).unwrap();
+    });
+    // A port nothing listens on: bind, read the address, close.
+    let dead = {
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        format!("http://{}", l.local_addr().unwrap())
+    };
+    let d = tempfile::tempdir().unwrap();
+    let output = std::process::Command::new(env!("CARGO_BIN_EXE_index-crawler"))
+        .args(["library", "--library"])
+        .arg(d.path())
+        .args(["--scrape-url", &url, "--min-interval-ms", "0"])
+        .args(["--blob-door", &dead])
+        .output()
+        .unwrap();
+    thread.join().unwrap();
+    let (out, err) = (
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr),
+    );
+    assert!(!output.status.success());
+    assert!(out.contains("library generation 1: 1 rows"), "{out}");
+    assert!(err.contains("library-archive"), "{err}");
+    assert!(!out.contains("library bundle"));
+    assert_eq!(rows(d.path()).len(), 1);
+    assert!(!d.path().join("archive.json").exists());
 }
