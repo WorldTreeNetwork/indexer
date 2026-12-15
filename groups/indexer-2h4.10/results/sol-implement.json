@@ -1,0 +1,64 @@
+{
+  "node_id": "indexer-2h4.10",
+  "member_id": "sol-implement",
+  "disposition": "pass",
+  "summary": "Shareable inclusive year/range and language filters, honest optional distributions, back/clear recovery, blank/title omission and identity reset implemented.",
+  "commit": {
+    "sha": "b4803d740967a987dea68a99002d3022b33f42a5",
+    "paths": [
+      "groups/indexer-2h4.10/packet.json",
+      "openspec/changes/add-library-filters/example-response.json",
+      "openspec/changes/add-library-filters/proposal.md",
+      "openspec/changes/add-library-filters/specs/library-discovery/spec.md",
+      "openspec/changes/add-library-filters/tasks.md",
+      "openspec/changes/add-library-filters/verification.md",
+      "src/lib/components/LibraryFilters.stories.svelte",
+      "src/lib/components/LibraryFilters.svelte",
+      "src/lib/components/LibraryFilters.svelte.spec.ts",
+      "src/lib/components/Pagination.stories.svelte",
+      "src/lib/components/Pagination.svelte",
+      "src/lib/components/SearchBar.stories.svelte",
+      "src/lib/components/SearchBar.svelte",
+      "src/lib/indexer/catalog.spec.ts",
+      "src/lib/indexer/catalog.ts",
+      "src/lib/indexer/search-url.spec.ts",
+      "src/lib/indexer/search-url.ts",
+      "src/lib/indexer/types.ts",
+      "src/routes/search/+page.svelte",
+      "src/routes/search/page.svelte.spec.ts"
+    ]
+  },
+  "artifacts": [
+    "groups/indexer-2h4.10/packet.json",
+    "openspec/changes/add-library-filters/example-response.json",
+    "openspec/changes/add-library-filters/proposal.md",
+    "openspec/changes/add-library-filters/specs/library-discovery/spec.md",
+    "openspec/changes/add-library-filters/tasks.md",
+    "openspec/changes/add-library-filters/verification.md",
+    "src/lib/components/LibraryFilters.stories.svelte",
+    "src/lib/components/LibraryFilters.svelte",
+    "src/lib/components/LibraryFilters.svelte.spec.ts",
+    "src/lib/components/Pagination.stories.svelte",
+    "src/lib/components/Pagination.svelte",
+    "src/lib/components/SearchBar.stories.svelte",
+    "src/lib/components/SearchBar.svelte",
+    "src/lib/indexer/catalog.spec.ts",
+    "src/lib/indexer/catalog.ts",
+    "src/lib/indexer/search-url.spec.ts",
+    "src/lib/indexer/search-url.ts",
+    "src/lib/indexer/types.ts",
+    "src/routes/search/+page.svelte",
+    "src/routes/search/page.svelte.spec.ts"
+  ],
+  "verification": {
+    "focused": "38 tests pass in four files, including Chromium controls and page tests",
+    "check": "zero errors/warnings",
+    "build": "static production build pass",
+    "eslint": "all changed frontend files pass",
+    "browser": "language alone, year alone, together, URL/back restoration, empty clear recovery, 390px layout"
+  },
+  "raw_ref": "openspec/changes/add-library-filters/verification.md",
+  "signature": {
+    "content_hash": "sha256:9660494d7f48e72ad86a08b9705b9e935d9bca0591c6fc4b96d04393560f8aef"
+  }
+}
