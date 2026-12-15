@@ -543,6 +543,9 @@ Old snapshots are retained; there are no delta or GC commands. Unreferenced
 snapshots may be removed manually after readers stop using them. Corrupt state
 fails closed; restore a verified copy or move the directory aside and acquire
 into a clean directory. There is no command to abandon an in-flight sweep.
+`index-crawler library-archive` and `library-restore` (change
+`add-library-blob-archive`) keep that verified copy off-host in a
+content-addressed blob door; the index server never contacts the door.
 
 Rows store bounded source creator/subject/date/language and oai_updatedate
 values. Year and language codes are derived at read so alias corrections need

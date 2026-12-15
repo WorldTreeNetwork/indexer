@@ -49,6 +49,11 @@ a separate resumable full sweep via `index-crawler library --library PATH`;
 `--prose` requests descriptions. It contacts Archive and is not part of the
 offline verification below. Signed publication does not wait for that sweep.
 
+`index-crawler library-archive --library PATH --blob-door URL` copies the
+installed snapshot off-host and prints a bundle hash; keep it, because
+`index-crawler library-restore --library PATH --blob-door URL --bundle HASH`
+needs it to rebuild a clean directory. The index server never contacts the door.
+
 Source or catalogue changes trigger coalesced full index replacements, not
 incremental document updates. Budget for duplicate title postings, active,
 staging, rollback and merge space. The generation byte threshold is a refusal
