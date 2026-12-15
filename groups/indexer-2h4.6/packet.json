@@ -1,0 +1,31 @@
+{
+  "node_id": "indexer-2h4.6",
+  "campaign_id": "indexer-2h4",
+  "change_id": "add-library-ranking",
+  "capability": "serve-http",
+  "role": "worker",
+  "rigor": "change",
+  "constraints": {
+    "permission": "write",
+    "paths": [
+      "openspec/changes/add-library-ranking/",
+      "crates/index-server/src/library/",
+      "crates/index-server/tests/library_ranking.rs",
+      "groups/indexer-2h4.6/"
+    ],
+    "do_not": [
+      "push",
+      "fold",
+      "HTTP changes",
+      "edit frozen evaluation inputs"
+    ]
+  },
+  "acceptance": {
+    "command": "cargo test -p index-server --test library_ranking"
+  },
+  "anchors": [
+    "openspec/changes/add-library-ranking/proposal.md",
+    "crates/index-server/src/library/mod.rs",
+    "crates/index-server/tests/fixtures/library-search/README.md"
+  ]
+}

@@ -1,5 +1,6 @@
 //! Optional unsigned combined index. All query access checks compatibility and lag.
 pub mod schema;
+pub mod ranking;
 mod store;
 mod worker;
 use crate::state::Snapshot;

@@ -1,0 +1,31 @@
+{
+  "policy": "library-ranking/1",
+  "frozen_at": "2026-12-15T00:42:56.031223+00:00",
+  "development_result": "All 13 original cutoffs passed with prose; all 12 non-description cases satisfied with short fields. Original four preserved. Strict vs blended dev relevance identical; blending adds grade-zero hits. No holdout tuning.",
+  "weights": {
+    "title": 5,
+    "title_plain": 1,
+    "creator": 4,
+    "subject": 2,
+    "identifier": 0.5,
+    "description": 0.25,
+    "typed_year": 3,
+    "creator_phrase_const": 20,
+    "creator_plus_distinct_title_const": 12
+  },
+  "selection": {
+    "strict": "all term groups",
+    "weak": "ceil(n/2) groups, excludes strict",
+    "blend_if_filtered_strict_below": 10,
+    "max_terms": 16,
+    "max_depth": 10000
+  },
+  "hashes": {
+    "crates/index-server/src/library/ranking.rs": "74c02c25921ff09cb1e85ee76c1ea0522806cde9b50833703865d998ecc53c3d",
+    "crates/index-server/tests/fixtures/library-search/records.json": "3fa6099f2d70cc1b273f01c1efad86168bca930cb978c82bfe84b02eb62123ff",
+    "crates/index-server/tests/fixtures/library-search/queries.json": "0afbf0a9b44aad6d62bc00d1132a148804bda7eda671905bef5d0d9370858781",
+    "crates/index-server/tests/fixtures/library-search/development-grades.json": "08d9e765a0b00b44524240255247ece622325df0f22ca68e2194c9b9af6e82cf",
+    "crates/index-server/tests/fixtures/library-search/holdout-freeze.json": "37a9079d1530259e47714dcdf36023bff53548271b45358b979aafcc470cb480",
+    "crates/index-server/tests/fixtures/library-search/holdout-grades.json": "0667a1c7de697cf6bb1c22a195f78d5fef6ca4fe1487d1208063301c5401e49f"
+  }
+}
