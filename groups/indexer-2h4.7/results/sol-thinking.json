@@ -1,0 +1,74 @@
+{
+  "node_id": "indexer-2h4.7",
+  "change_id": "add-library-search",
+  "disposition": "pass",
+  "commit": {
+    "sha": "187c94d91e8a6420346f60103b23e4be02ff70c6",
+    "paths": [
+      "ARCHITECTURE.md",
+      "crates/index-server/src/library/http.rs",
+      "crates/index-server/src/library/mod.rs",
+      "crates/index-server/src/search.rs",
+      "crates/index-server/tests/library_http.rs",
+      "groups/indexer-2h4.7/packet.json",
+      "openspec/changes/add-library-search/design.md",
+      "openspec/changes/add-library-search/example-response.json",
+      "openspec/changes/add-library-search/handoff.md",
+      "openspec/changes/add-library-search/proposal.md",
+      "openspec/changes/add-library-search/reviews/2026-12-15-advise.md",
+      "openspec/changes/add-library-search/reviews/2026-12-15-round2-advise.md",
+      "openspec/changes/add-library-search/reviews/2026-12-15-round3-advise.md",
+      "openspec/changes/add-library-search/specs/serve-http/spec.md",
+      "openspec/changes/add-library-search/steer.md",
+      "openspec/changes/add-library-search/tasks.md"
+    ]
+  },
+  "summary": "Explicit mode=library blended HTTP search, no-store JSON503/title retry, shared limits, policy/generation paging identity, filtered counts and separate unsigned context with same-Edition binding. Exact/halls/title/Torznab defaults preserved.",
+  "reviews": [
+    {
+      "reader": "fable-arch-review",
+      "round": 1,
+      "verdict": "send-back",
+      "path": "openspec/changes/add-library-search/reviews/2026-12-15-advise.md"
+    },
+    {
+      "reader": "fable-arch-review",
+      "round": 2,
+      "verdict": "send-back",
+      "path": "openspec/changes/add-library-search/reviews/2026-12-15-round2-advise.md"
+    },
+    {
+      "reader": "fable-arch-review",
+      "round": 3,
+      "verdict": "accept",
+      "path": "openspec/changes/add-library-search/reviews/2026-12-15-round3-advise.md"
+    }
+  ],
+  "verified": [
+    "cargo test -p index-server: 251 passed across19 groups including11 HTTP tests",
+    "cargo clippy -p index-server --all-targets -- -D warnings: passed",
+    "scoped rustfmt, git diff --check and packet lint: passed",
+    "ranking.rs SHA256 remains frozen",
+    "local gateway source at Mjolnir2b6aca3d checked against catalog route; no production calls"
+  ],
+  "facts": [
+    "Fixed matched_fields postings seek assertion for documents before the first matching posting",
+    "Library counts/tier totals are filtered generation counts; stale hydration drops do not refill or revise totals",
+    "Exact mode uses library:null, valid year/language ignored; title retry removes filters/identity and restarts offset0",
+    "Type raw decoded bound128 applies before trimming on every library request; omitted blank year/language required"
+  ],
+  "handoff": [
+    "openspec/changes/add-library-search/handoff.md",
+    "openspec/changes/add-library-search/example-response.json",
+    "crates/index-server/src/library/http.rs",
+    "crates/index-server/tests/library_http.rs"
+  ],
+  "limits": [
+    "No frontend, fold or push",
+    "Deployed gateway, generation churn, conservative lag availability and representative capacity remain .11"
+  ],
+  "eyes": [],
+  "signature": {
+    "content_hash": "sha256:d6f2f143e54b4690d1241a5e24e9a5ee27a5d316098ac6ba2a553fe768639372"
+  }
+}
