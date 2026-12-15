@@ -19,7 +19,9 @@ export default defineConfig(
 	svelte.configs.prettier,
 	{
 		languageOptions: {
-			parserOptions: { projectService: true },
+			parserOptions: {
+				projectService: { allowDefaultProject: ['docs/spikes/library-release/ui-journey.mjs'] }
+			},
 			globals: { ...globals.browser, ...globals.node }
 		},
 		rules: {
