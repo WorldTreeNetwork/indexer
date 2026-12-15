@@ -1,0 +1,522 @@
+[
+  {
+    "prose": false,
+    "mode": "Strict",
+    "short_satisfied": 12,
+    "short_cases": 12,
+    "description_satisfied": false,
+    "cases": [
+      {
+        "query": "motivation",
+        "ranks": [
+          1,
+          2
+        ],
+        "cutoff": 2,
+        "passed": true,
+        "original_baseline": true
+      },
+      {
+        "query": "organizational motivation",
+        "ranks": [
+          1
+        ],
+        "cutoff": 1,
+        "passed": true,
+        "original_baseline": false
+      },
+      {
+        "query": "ford motor co.",
+        "ranks": [
+          1
+        ],
+        "cutoff": 1,
+        "passed": true,
+        "original_baseline": false
+      },
+      {
+        "query": "motifs art deco",
+        "ranks": [
+          1
+        ],
+        "cutoff": 1,
+        "passed": true,
+        "original_baseline": false
+      },
+      {
+        "query": "motifs art nouveau",
+        "ranks": [
+          1
+        ],
+        "cutoff": 1,
+        "passed": true,
+        "original_baseline": false
+      },
+      {
+        "query": "medical encyclopedia",
+        "ranks": [
+          1
+        ],
+        "cutoff": 1,
+        "passed": true,
+        "original_baseline": true
+      },
+      {
+        "query": "beer mathematics",
+        "ranks": [
+          1
+        ],
+        "cutoff": 1,
+        "passed": true,
+        "original_baseline": false
+      },
+      {
+        "query": "Douglas Adams",
+        "ranks": [
+          1,
+          2
+        ],
+        "cutoff": 2,
+        "passed": true,
+        "original_baseline": false
+      },
+      {
+        "query": "hitchhiker guide",
+        "ranks": [
+          1,
+          2
+        ],
+        "cutoff": 2,
+        "passed": true,
+        "original_baseline": true
+      },
+      {
+        "query": "Adams hitchhiker",
+        "ranks": [
+          1,
+          2
+        ],
+        "cutoff": 2,
+        "passed": true,
+        "original_baseline": false
+      },
+      {
+        "query": "hitchhiker 1979",
+        "ranks": [
+          1
+        ],
+        "cutoff": 1,
+        "passed": true,
+        "original_baseline": false
+      },
+      {
+        "query": "owls at dusk",
+        "ranks": [
+          null
+        ],
+        "cutoff": 1,
+        "passed": false,
+        "original_baseline": false
+      },
+      {
+        "query": "lib03",
+        "ranks": [
+          1
+        ],
+        "cutoff": 1,
+        "passed": true,
+        "original_baseline": true
+      }
+    ]
+  },
+  {
+    "prose": false,
+    "mode": "Blended",
+    "short_satisfied": 12,
+    "short_cases": 12,
+    "description_satisfied": false,
+    "cases": [
+      {
+        "query": "motivation",
+        "ranks": [
+          1,
+          2
+        ],
+        "cutoff": 2,
+        "passed": true,
+        "original_baseline": true
+      },
+      {
+        "query": "organizational motivation",
+        "ranks": [
+          1
+        ],
+        "cutoff": 1,
+        "passed": true,
+        "original_baseline": false
+      },
+      {
+        "query": "ford motor co.",
+        "ranks": [
+          1
+        ],
+        "cutoff": 1,
+        "passed": true,
+        "original_baseline": false
+      },
+      {
+        "query": "motifs art deco",
+        "ranks": [
+          1
+        ],
+        "cutoff": 1,
+        "passed": true,
+        "original_baseline": false
+      },
+      {
+        "query": "motifs art nouveau",
+        "ranks": [
+          1
+        ],
+        "cutoff": 1,
+        "passed": true,
+        "original_baseline": false
+      },
+      {
+        "query": "medical encyclopedia",
+        "ranks": [
+          1
+        ],
+        "cutoff": 1,
+        "passed": true,
+        "original_baseline": true
+      },
+      {
+        "query": "beer mathematics",
+        "ranks": [
+          1
+        ],
+        "cutoff": 1,
+        "passed": true,
+        "original_baseline": false
+      },
+      {
+        "query": "Douglas Adams",
+        "ranks": [
+          1,
+          2
+        ],
+        "cutoff": 2,
+        "passed": true,
+        "original_baseline": false
+      },
+      {
+        "query": "hitchhiker guide",
+        "ranks": [
+          1,
+          2
+        ],
+        "cutoff": 2,
+        "passed": true,
+        "original_baseline": true
+      },
+      {
+        "query": "Adams hitchhiker",
+        "ranks": [
+          1,
+          2
+        ],
+        "cutoff": 2,
+        "passed": true,
+        "original_baseline": false
+      },
+      {
+        "query": "hitchhiker 1979",
+        "ranks": [
+          1
+        ],
+        "cutoff": 1,
+        "passed": true,
+        "original_baseline": false
+      },
+      {
+        "query": "owls at dusk",
+        "ranks": [
+          null
+        ],
+        "cutoff": 1,
+        "passed": false,
+        "original_baseline": false
+      },
+      {
+        "query": "lib03",
+        "ranks": [
+          1
+        ],
+        "cutoff": 1,
+        "passed": true,
+        "original_baseline": true
+      }
+    ]
+  },
+  {
+    "prose": true,
+    "mode": "Strict",
+    "short_satisfied": 12,
+    "short_cases": 12,
+    "description_satisfied": true,
+    "cases": [
+      {
+        "query": "motivation",
+        "ranks": [
+          1,
+          2
+        ],
+        "cutoff": 2,
+        "passed": true,
+        "original_baseline": true
+      },
+      {
+        "query": "organizational motivation",
+        "ranks": [
+          1
+        ],
+        "cutoff": 1,
+        "passed": true,
+        "original_baseline": false
+      },
+      {
+        "query": "ford motor co.",
+        "ranks": [
+          1
+        ],
+        "cutoff": 1,
+        "passed": true,
+        "original_baseline": false
+      },
+      {
+        "query": "motifs art deco",
+        "ranks": [
+          1
+        ],
+        "cutoff": 1,
+        "passed": true,
+        "original_baseline": false
+      },
+      {
+        "query": "motifs art nouveau",
+        "ranks": [
+          1
+        ],
+        "cutoff": 1,
+        "passed": true,
+        "original_baseline": false
+      },
+      {
+        "query": "medical encyclopedia",
+        "ranks": [
+          1
+        ],
+        "cutoff": 1,
+        "passed": true,
+        "original_baseline": true
+      },
+      {
+        "query": "beer mathematics",
+        "ranks": [
+          1
+        ],
+        "cutoff": 1,
+        "passed": true,
+        "original_baseline": false
+      },
+      {
+        "query": "Douglas Adams",
+        "ranks": [
+          1,
+          2
+        ],
+        "cutoff": 2,
+        "passed": true,
+        "original_baseline": false
+      },
+      {
+        "query": "hitchhiker guide",
+        "ranks": [
+          1,
+          2
+        ],
+        "cutoff": 2,
+        "passed": true,
+        "original_baseline": true
+      },
+      {
+        "query": "Adams hitchhiker",
+        "ranks": [
+          1,
+          2
+        ],
+        "cutoff": 2,
+        "passed": true,
+        "original_baseline": false
+      },
+      {
+        "query": "hitchhiker 1979",
+        "ranks": [
+          1
+        ],
+        "cutoff": 1,
+        "passed": true,
+        "original_baseline": false
+      },
+      {
+        "query": "owls at dusk",
+        "ranks": [
+          1
+        ],
+        "cutoff": 1,
+        "passed": true,
+        "original_baseline": false
+      },
+      {
+        "query": "lib03",
+        "ranks": [
+          1
+        ],
+        "cutoff": 1,
+        "passed": true,
+        "original_baseline": true
+      }
+    ]
+  },
+  {
+    "prose": true,
+    "mode": "Blended",
+    "short_satisfied": 12,
+    "short_cases": 12,
+    "description_satisfied": true,
+    "cases": [
+      {
+        "query": "motivation",
+        "ranks": [
+          1,
+          2
+        ],
+        "cutoff": 2,
+        "passed": true,
+        "original_baseline": true
+      },
+      {
+        "query": "organizational motivation",
+        "ranks": [
+          1
+        ],
+        "cutoff": 1,
+        "passed": true,
+        "original_baseline": false
+      },
+      {
+        "query": "ford motor co.",
+        "ranks": [
+          1
+        ],
+        "cutoff": 1,
+        "passed": true,
+        "original_baseline": false
+      },
+      {
+        "query": "motifs art deco",
+        "ranks": [
+          1
+        ],
+        "cutoff": 1,
+        "passed": true,
+        "original_baseline": false
+      },
+      {
+        "query": "motifs art nouveau",
+        "ranks": [
+          1
+        ],
+        "cutoff": 1,
+        "passed": true,
+        "original_baseline": false
+      },
+      {
+        "query": "medical encyclopedia",
+        "ranks": [
+          1
+        ],
+        "cutoff": 1,
+        "passed": true,
+        "original_baseline": true
+      },
+      {
+        "query": "beer mathematics",
+        "ranks": [
+          1
+        ],
+        "cutoff": 1,
+        "passed": true,
+        "original_baseline": false
+      },
+      {
+        "query": "Douglas Adams",
+        "ranks": [
+          1,
+          2
+        ],
+        "cutoff": 2,
+        "passed": true,
+        "original_baseline": false
+      },
+      {
+        "query": "hitchhiker guide",
+        "ranks": [
+          1,
+          2
+        ],
+        "cutoff": 2,
+        "passed": true,
+        "original_baseline": true
+      },
+      {
+        "query": "Adams hitchhiker",
+        "ranks": [
+          1,
+          2
+        ],
+        "cutoff": 2,
+        "passed": true,
+        "original_baseline": false
+      },
+      {
+        "query": "hitchhiker 1979",
+        "ranks": [
+          1
+        ],
+        "cutoff": 1,
+        "passed": true,
+        "original_baseline": false
+      },
+      {
+        "query": "owls at dusk",
+        "ranks": [
+          1
+        ],
+        "cutoff": 1,
+        "passed": true,
+        "original_baseline": false
+      },
+      {
+        "query": "lib03",
+        "ranks": [
+          1
+        ],
+        "cutoff": 1,
+        "passed": true,
+        "original_baseline": true
+      }
+    ]
+  }
+]

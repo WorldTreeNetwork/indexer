@@ -120,28 +120,27 @@ fn rank(
     let q = e.library.as_ref().unwrap().acquire(&e.snapshot).unwrap();
     q.rank(text, filters, mode, offset, limit).unwrap()
 }
+#[derive(Default)]
+struct Aggregate {
+    n: usize,
+    binary_n: usize,
+    graded_n: usize,
+    rr: f64,
+    ndcg: f64,
+    recall: f64,
+    empty: usize,
+    false_hits: usize,
+    returned: usize,
+    false_queries: usize,
+    weak_hits: usize,
+}
 fn evaluate(split: &str, docs: Value, queries: Value, grades: Value) -> Value {
     let mut all = Vec::new();
     for prose in [false, true] {
         let c = corpus(&docs, prose);
         for mode in [Mode::Strict, Mode::Blended] {
             let mut queries_out = Vec::new();
-            let mut sums: BTreeMap<
-                String,
-                (
-                    usize,
-                    usize,
-                    usize,
-                    f64,
-                    f64,
-                    f64,
-                    usize,
-                    usize,
-                    usize,
-                    usize,
-                    usize,
-                ),
-            > = BTreeMap::new();
+            let mut sums: BTreeMap<String, Aggregate> = BTreeMap::new();
             for query in queries.as_array().unwrap() {
                 let id = query["id"].as_str().unwrap();
                 let text = query["text"].as_str().unwrap();
@@ -194,25 +193,25 @@ fn evaluate(split: &str, docs: Value, queries: Value, grades: Value) -> Value {
                 );
                 for group in ["ALL", intent] {
                     let a = sums.entry(group.into()).or_default();
-                    a.0 += 1;
-                    a.1 += usize::from(positives > 0);
-                    a.2 += usize::from(idcg > 0.);
+                    a.n += 1;
+                    a.binary_n += usize::from(positives > 0);
+                    a.graded_n += usize::from(idcg > 0.);
                     if positives > 0 {
-                        a.3 += rr;
-                        a.5 += recall;
+                        a.rr += rr;
+                        a.recall += recall;
                     }
                     if idcg > 0. {
-                        a.4 += ndcg;
+                        a.ndcg += ndcg;
                     }
-                    a.6 += usize::from(p.records.is_empty());
-                    a.7 += fp;
-                    a.8 += p.records.len();
-                    a.9 += usize::from(gs.is_empty() && !p.records.is_empty());
-                    a.10 += weak;
+                    a.empty += usize::from(p.records.is_empty());
+                    a.false_hits += fp;
+                    a.returned += p.records.len();
+                    a.false_queries += usize::from(gs.is_empty() && !p.records.is_empty());
+                    a.weak_hits += weak;
                 }
                 queries_out.push(json!({"id":id,"query":text,"intent":intent,"records":p.records,"strong_total":p.strong_total,"weak_total":p.weak_total,"total":p.total,"rr10":(positives>0).then_some(rr),"ndcg10":(idcg>0.).then_some(ndcg),"recall10":(positives>0).then_some(recall),"false_positive_hits":fp,"grade1_hits":weak}));
             }
-            let groups:Value=sums.into_iter().map(|(key,a)|{let mean=|v:f64,n:usize|if n>0{Some(v/n as f64)}else{None};(key,json!({"queries":a.0,"binary_n":a.1,"graded_n":a.2,"mrr10":mean(a.3,a.1),"ndcg10":mean(a.4,a.2),"recall10":mean(a.5,a.1),"empty_rate":a.6 as f64/a.0 as f64,"false_positive_hits":a.7,"returned_hits":a.8,"no_positive_nonempty_queries":a.9,"grade1_hits":a.10}))}).collect::<serde_json::Map<_,_>>().into();
+            let groups:Value=sums.into_iter().map(|(key,a)|{let mean=|v:f64,n:usize|if n>0{Some(v/n as f64)}else{None};(key,json!({"queries":a.n,"binary_n":a.binary_n,"graded_n":a.graded_n,"mrr10":mean(a.rr,a.binary_n),"ndcg10":mean(a.ndcg,a.graded_n),"recall10":mean(a.recall,a.binary_n),"empty_rate":a.empty as f64/a.n as f64,"false_positive_hits":a.false_hits,"returned_hits":a.returned,"no_positive_nonempty_queries":a.false_queries,"grade1_hits":a.weak_hits}))}).collect::<serde_json::Map<_,_>>().into();
             all.push(json!({"split":split,"prose":prose,"mode":mode,"groups":groups,"queries":queries_out}));
         }
     }
@@ -293,4 +292,41 @@ fn frozen_evaluation() {
     } else {
         eprintln!("{}", serde_json::to_string(&report).unwrap());
     }
+}
+#[test]
+fn sparse_threshold_is_global_and_term_depth_limits_are_enforced() {
+    let docs: Value = (0..11)
+        .map(|i| json!({"id":format!("id{i:02}"),"title":if i<10{"owl dusk"}else{"owl"}}))
+        .collect();
+    let c = corpus(&docs, true);
+    let p = rank(&c, "owl dusk", &Filters::default(), Mode::Blended, 0, 1);
+    assert_eq!((p.strong_total, p.weak_total, p.total), (10, 0, 10));
+    assert_eq!(
+        rank(&c, "owl dusk", &Filters::default(), Mode::Blended, 10, 1)
+            .records
+            .len(),
+        0
+    );
+    let e = c.state.edition();
+    let q = e.library.as_ref().unwrap().acquire(&e.snapshot).unwrap();
+    assert!(q.rank("one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen",&Filters::default(),Mode::Blended,0,10).is_err());
+    assert!(q
+        .rank(
+            "owl",
+            &Filters {
+                years: Some((2000, 1900)),
+                ..Default::default()
+            },
+            Mode::Strict,
+            0,
+            10
+        )
+        .is_err());
+    let a = q
+        .rank("owl dusk", &Filters::default(), Mode::Strict, 0, 10)
+        .unwrap();
+    let b = q
+        .rank("owl dusk", &Filters::default(), Mode::Strict, 0, 10)
+        .unwrap();
+    assert_eq!(a, b);
 }

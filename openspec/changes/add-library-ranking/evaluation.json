@@ -1,0 +1,3889 @@
+{
+  "development": [
+    {
+      "groups": {
+        "ALL": {
+          "binary_n": 13,
+          "empty_rate": 0.07692307692307693,
+          "false_positive_hits": 2,
+          "grade1_hits": 0,
+          "graded_n": 13,
+          "mrr10": 0.9230769230769231,
+          "ndcg10": 0.9230769230769231,
+          "no_positive_nonempty_queries": 0,
+          "queries": 13,
+          "recall10": 0.9230769230769231,
+          "returned_hits": 18
+        },
+        "creator": {
+          "binary_n": 4,
+          "empty_rate": 0.0,
+          "false_positive_hits": 2,
+          "grade1_hits": 0,
+          "graded_n": 4,
+          "mrr10": 1.0,
+          "ndcg10": 1.0,
+          "no_positive_nonempty_queries": 0,
+          "queries": 4,
+          "recall10": 1.0,
+          "returned_hits": 8
+        },
+        "description": {
+          "binary_n": 1,
+          "empty_rate": 1.0,
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "graded_n": 1,
+          "mrr10": 0.0,
+          "ndcg10": 0.0,
+          "no_positive_nonempty_queries": 0,
+          "queries": 1,
+          "recall10": 0.0,
+          "returned_hits": 0
+        },
+        "edition": {
+          "binary_n": 1,
+          "empty_rate": 0.0,
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "graded_n": 1,
+          "mrr10": 1.0,
+          "ndcg10": 1.0,
+          "no_positive_nonempty_queries": 0,
+          "queries": 1,
+          "recall10": 1.0,
+          "returned_hits": 1
+        },
+        "exact-id": {
+          "binary_n": 1,
+          "empty_rate": 0.0,
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "graded_n": 1,
+          "mrr10": 1.0,
+          "ndcg10": 1.0,
+          "no_positive_nonempty_queries": 0,
+          "queries": 1,
+          "recall10": 1.0,
+          "returned_hits": 1
+        },
+        "subject": {
+          "binary_n": 4,
+          "empty_rate": 0.0,
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "graded_n": 4,
+          "mrr10": 1.0,
+          "ndcg10": 1.0,
+          "no_positive_nonempty_queries": 0,
+          "queries": 4,
+          "recall10": 1.0,
+          "returned_hits": 5
+        },
+        "title": {
+          "binary_n": 2,
+          "empty_rate": 0.0,
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "graded_n": 2,
+          "mrr10": 1.0,
+          "ndcg10": 1.0,
+          "no_positive_nonempty_queries": 0,
+          "queries": 2,
+          "recall10": 1.0,
+          "returned_hits": 3
+        }
+      },
+      "mode": "Strict",
+      "prose": false,
+      "queries": [
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "d001",
+          "intent": "subject",
+          "ndcg10": 1.0,
+          "query": "motivation",
+          "recall10": 1.0,
+          "records": [
+            "lib01",
+            "lib02"
+          ],
+          "rr10": 1.0,
+          "strong_total": 2,
+          "total": 2,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "d002",
+          "intent": "subject",
+          "ndcg10": 1.0,
+          "query": "organizational motivation",
+          "recall10": 1.0,
+          "records": [
+            "lib01"
+          ],
+          "rr10": 1.0,
+          "strong_total": 1,
+          "total": 1,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "d003",
+          "intent": "creator",
+          "ndcg10": 1.0,
+          "query": "ford motor co.",
+          "recall10": 1.0,
+          "records": [
+            "lib03"
+          ],
+          "rr10": 1.0,
+          "strong_total": 1,
+          "total": 1,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "d004",
+          "intent": "subject",
+          "ndcg10": 1.0,
+          "query": "motifs art deco",
+          "recall10": 1.0,
+          "records": [
+            "lib05"
+          ],
+          "rr10": 1.0,
+          "strong_total": 1,
+          "total": 1,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "d005",
+          "intent": "subject",
+          "ndcg10": 1.0,
+          "query": "motifs art nouveau",
+          "recall10": 1.0,
+          "records": [
+            "lib06"
+          ],
+          "rr10": 1.0,
+          "strong_total": 1,
+          "total": 1,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "d006",
+          "intent": "title",
+          "ndcg10": 1.0,
+          "query": "medical encyclopedia",
+          "recall10": 1.0,
+          "records": [
+            "lib07"
+          ],
+          "rr10": 1.0,
+          "strong_total": 1,
+          "total": 1,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 1,
+          "grade1_hits": 0,
+          "id": "d007",
+          "intent": "creator",
+          "ndcg10": 1.0,
+          "query": "beer mathematics",
+          "recall10": 1.0,
+          "records": [
+            "lib08",
+            "lib09"
+          ],
+          "rr10": 1.0,
+          "strong_total": 2,
+          "total": 2,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 1,
+          "grade1_hits": 0,
+          "id": "d008",
+          "intent": "creator",
+          "ndcg10": 1.0,
+          "query": "Douglas Adams",
+          "recall10": 1.0,
+          "records": [
+            "lib10",
+            "lib12",
+            "lib11"
+          ],
+          "rr10": 1.0,
+          "strong_total": 3,
+          "total": 3,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "d009",
+          "intent": "title",
+          "ndcg10": 1.0,
+          "query": "hitchhiker guide",
+          "recall10": 1.0,
+          "records": [
+            "lib10",
+            "lib12"
+          ],
+          "rr10": 1.0,
+          "strong_total": 2,
+          "total": 2,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "d010",
+          "intent": "creator",
+          "ndcg10": 1.0,
+          "query": "Adams hitchhiker",
+          "recall10": 1.0,
+          "records": [
+            "lib10",
+            "lib12"
+          ],
+          "rr10": 1.0,
+          "strong_total": 2,
+          "total": 2,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "d011",
+          "intent": "edition",
+          "ndcg10": 1.0,
+          "query": "hitchhiker 1979",
+          "recall10": 1.0,
+          "records": [
+            "lib10"
+          ],
+          "rr10": 1.0,
+          "strong_total": 1,
+          "total": 1,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "d012",
+          "intent": "description",
+          "ndcg10": -0.0,
+          "query": "owls at dusk",
+          "recall10": 0.0,
+          "records": [],
+          "rr10": 0.0,
+          "strong_total": 0,
+          "total": 0,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "d013",
+          "intent": "exact-id",
+          "ndcg10": 1.0,
+          "query": "lib03",
+          "recall10": 1.0,
+          "records": [
+            "lib03"
+          ],
+          "rr10": 1.0,
+          "strong_total": 1,
+          "total": 1,
+          "weak_total": 0
+        }
+      ],
+      "split": "development"
+    },
+    {
+      "groups": {
+        "ALL": {
+          "binary_n": 13,
+          "empty_rate": 0.07692307692307693,
+          "false_positive_hits": 7,
+          "grade1_hits": 0,
+          "graded_n": 13,
+          "mrr10": 0.9230769230769231,
+          "ndcg10": 0.9230769230769231,
+          "no_positive_nonempty_queries": 0,
+          "queries": 13,
+          "recall10": 0.9230769230769231,
+          "returned_hits": 23
+        },
+        "creator": {
+          "binary_n": 4,
+          "empty_rate": 0.0,
+          "false_positive_hits": 3,
+          "grade1_hits": 0,
+          "graded_n": 4,
+          "mrr10": 1.0,
+          "ndcg10": 1.0,
+          "no_positive_nonempty_queries": 0,
+          "queries": 4,
+          "recall10": 1.0,
+          "returned_hits": 9
+        },
+        "description": {
+          "binary_n": 1,
+          "empty_rate": 1.0,
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "graded_n": 1,
+          "mrr10": 0.0,
+          "ndcg10": 0.0,
+          "no_positive_nonempty_queries": 0,
+          "queries": 1,
+          "recall10": 0.0,
+          "returned_hits": 0
+        },
+        "edition": {
+          "binary_n": 1,
+          "empty_rate": 0.0,
+          "false_positive_hits": 1,
+          "grade1_hits": 0,
+          "graded_n": 1,
+          "mrr10": 1.0,
+          "ndcg10": 1.0,
+          "no_positive_nonempty_queries": 0,
+          "queries": 1,
+          "recall10": 1.0,
+          "returned_hits": 2
+        },
+        "exact-id": {
+          "binary_n": 1,
+          "empty_rate": 0.0,
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "graded_n": 1,
+          "mrr10": 1.0,
+          "ndcg10": 1.0,
+          "no_positive_nonempty_queries": 0,
+          "queries": 1,
+          "recall10": 1.0,
+          "returned_hits": 1
+        },
+        "subject": {
+          "binary_n": 4,
+          "empty_rate": 0.0,
+          "false_positive_hits": 3,
+          "grade1_hits": 0,
+          "graded_n": 4,
+          "mrr10": 1.0,
+          "ndcg10": 1.0,
+          "no_positive_nonempty_queries": 0,
+          "queries": 4,
+          "recall10": 1.0,
+          "returned_hits": 8
+        },
+        "title": {
+          "binary_n": 2,
+          "empty_rate": 0.0,
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "graded_n": 2,
+          "mrr10": 1.0,
+          "ndcg10": 1.0,
+          "no_positive_nonempty_queries": 0,
+          "queries": 2,
+          "recall10": 1.0,
+          "returned_hits": 3
+        }
+      },
+      "mode": "Blended",
+      "prose": false,
+      "queries": [
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "d001",
+          "intent": "subject",
+          "ndcg10": 1.0,
+          "query": "motivation",
+          "recall10": 1.0,
+          "records": [
+            "lib01",
+            "lib02"
+          ],
+          "rr10": 1.0,
+          "strong_total": 2,
+          "total": 2,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 1,
+          "grade1_hits": 0,
+          "id": "d002",
+          "intent": "subject",
+          "ndcg10": 1.0,
+          "query": "organizational motivation",
+          "recall10": 1.0,
+          "records": [
+            "lib01",
+            "lib02"
+          ],
+          "rr10": 1.0,
+          "strong_total": 1,
+          "total": 2,
+          "weak_total": 1
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "d003",
+          "intent": "creator",
+          "ndcg10": 1.0,
+          "query": "ford motor co.",
+          "recall10": 1.0,
+          "records": [
+            "lib03"
+          ],
+          "rr10": 1.0,
+          "strong_total": 1,
+          "total": 1,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 1,
+          "grade1_hits": 0,
+          "id": "d004",
+          "intent": "subject",
+          "ndcg10": 1.0,
+          "query": "motifs art deco",
+          "recall10": 1.0,
+          "records": [
+            "lib05",
+            "lib06"
+          ],
+          "rr10": 1.0,
+          "strong_total": 1,
+          "total": 2,
+          "weak_total": 1
+        },
+        {
+          "false_positive_hits": 1,
+          "grade1_hits": 0,
+          "id": "d005",
+          "intent": "subject",
+          "ndcg10": 1.0,
+          "query": "motifs art nouveau",
+          "recall10": 1.0,
+          "records": [
+            "lib06",
+            "lib05"
+          ],
+          "rr10": 1.0,
+          "strong_total": 1,
+          "total": 2,
+          "weak_total": 1
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "d006",
+          "intent": "title",
+          "ndcg10": 1.0,
+          "query": "medical encyclopedia",
+          "recall10": 1.0,
+          "records": [
+            "lib07"
+          ],
+          "rr10": 1.0,
+          "strong_total": 1,
+          "total": 1,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 1,
+          "grade1_hits": 0,
+          "id": "d007",
+          "intent": "creator",
+          "ndcg10": 1.0,
+          "query": "beer mathematics",
+          "recall10": 1.0,
+          "records": [
+            "lib08",
+            "lib09"
+          ],
+          "rr10": 1.0,
+          "strong_total": 2,
+          "total": 2,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 1,
+          "grade1_hits": 0,
+          "id": "d008",
+          "intent": "creator",
+          "ndcg10": 1.0,
+          "query": "Douglas Adams",
+          "recall10": 1.0,
+          "records": [
+            "lib10",
+            "lib12",
+            "lib11"
+          ],
+          "rr10": 1.0,
+          "strong_total": 3,
+          "total": 3,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "d009",
+          "intent": "title",
+          "ndcg10": 1.0,
+          "query": "hitchhiker guide",
+          "recall10": 1.0,
+          "records": [
+            "lib10",
+            "lib12"
+          ],
+          "rr10": 1.0,
+          "strong_total": 2,
+          "total": 2,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 1,
+          "grade1_hits": 0,
+          "id": "d010",
+          "intent": "creator",
+          "ndcg10": 1.0,
+          "query": "Adams hitchhiker",
+          "recall10": 1.0,
+          "records": [
+            "lib10",
+            "lib12",
+            "lib11"
+          ],
+          "rr10": 1.0,
+          "strong_total": 2,
+          "total": 3,
+          "weak_total": 1
+        },
+        {
+          "false_positive_hits": 1,
+          "grade1_hits": 0,
+          "id": "d011",
+          "intent": "edition",
+          "ndcg10": 1.0,
+          "query": "hitchhiker 1979",
+          "recall10": 1.0,
+          "records": [
+            "lib10",
+            "lib12"
+          ],
+          "rr10": 1.0,
+          "strong_total": 1,
+          "total": 2,
+          "weak_total": 1
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "d012",
+          "intent": "description",
+          "ndcg10": -0.0,
+          "query": "owls at dusk",
+          "recall10": 0.0,
+          "records": [],
+          "rr10": 0.0,
+          "strong_total": 0,
+          "total": 0,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "d013",
+          "intent": "exact-id",
+          "ndcg10": 1.0,
+          "query": "lib03",
+          "recall10": 1.0,
+          "records": [
+            "lib03"
+          ],
+          "rr10": 1.0,
+          "strong_total": 1,
+          "total": 1,
+          "weak_total": 0
+        }
+      ],
+      "split": "development"
+    },
+    {
+      "groups": {
+        "ALL": {
+          "binary_n": 13,
+          "empty_rate": 0.0,
+          "false_positive_hits": 2,
+          "grade1_hits": 0,
+          "graded_n": 13,
+          "mrr10": 1.0,
+          "ndcg10": 1.0,
+          "no_positive_nonempty_queries": 0,
+          "queries": 13,
+          "recall10": 1.0,
+          "returned_hits": 19
+        },
+        "creator": {
+          "binary_n": 4,
+          "empty_rate": 0.0,
+          "false_positive_hits": 2,
+          "grade1_hits": 0,
+          "graded_n": 4,
+          "mrr10": 1.0,
+          "ndcg10": 1.0,
+          "no_positive_nonempty_queries": 0,
+          "queries": 4,
+          "recall10": 1.0,
+          "returned_hits": 8
+        },
+        "description": {
+          "binary_n": 1,
+          "empty_rate": 0.0,
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "graded_n": 1,
+          "mrr10": 1.0,
+          "ndcg10": 1.0,
+          "no_positive_nonempty_queries": 0,
+          "queries": 1,
+          "recall10": 1.0,
+          "returned_hits": 1
+        },
+        "edition": {
+          "binary_n": 1,
+          "empty_rate": 0.0,
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "graded_n": 1,
+          "mrr10": 1.0,
+          "ndcg10": 1.0,
+          "no_positive_nonempty_queries": 0,
+          "queries": 1,
+          "recall10": 1.0,
+          "returned_hits": 1
+        },
+        "exact-id": {
+          "binary_n": 1,
+          "empty_rate": 0.0,
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "graded_n": 1,
+          "mrr10": 1.0,
+          "ndcg10": 1.0,
+          "no_positive_nonempty_queries": 0,
+          "queries": 1,
+          "recall10": 1.0,
+          "returned_hits": 1
+        },
+        "subject": {
+          "binary_n": 4,
+          "empty_rate": 0.0,
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "graded_n": 4,
+          "mrr10": 1.0,
+          "ndcg10": 1.0,
+          "no_positive_nonempty_queries": 0,
+          "queries": 4,
+          "recall10": 1.0,
+          "returned_hits": 5
+        },
+        "title": {
+          "binary_n": 2,
+          "empty_rate": 0.0,
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "graded_n": 2,
+          "mrr10": 1.0,
+          "ndcg10": 1.0,
+          "no_positive_nonempty_queries": 0,
+          "queries": 2,
+          "recall10": 1.0,
+          "returned_hits": 3
+        }
+      },
+      "mode": "Strict",
+      "prose": true,
+      "queries": [
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "d001",
+          "intent": "subject",
+          "ndcg10": 1.0,
+          "query": "motivation",
+          "recall10": 1.0,
+          "records": [
+            "lib01",
+            "lib02"
+          ],
+          "rr10": 1.0,
+          "strong_total": 2,
+          "total": 2,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "d002",
+          "intent": "subject",
+          "ndcg10": 1.0,
+          "query": "organizational motivation",
+          "recall10": 1.0,
+          "records": [
+            "lib01"
+          ],
+          "rr10": 1.0,
+          "strong_total": 1,
+          "total": 1,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "d003",
+          "intent": "creator",
+          "ndcg10": 1.0,
+          "query": "ford motor co.",
+          "recall10": 1.0,
+          "records": [
+            "lib03"
+          ],
+          "rr10": 1.0,
+          "strong_total": 1,
+          "total": 1,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "d004",
+          "intent": "subject",
+          "ndcg10": 1.0,
+          "query": "motifs art deco",
+          "recall10": 1.0,
+          "records": [
+            "lib05"
+          ],
+          "rr10": 1.0,
+          "strong_total": 1,
+          "total": 1,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "d005",
+          "intent": "subject",
+          "ndcg10": 1.0,
+          "query": "motifs art nouveau",
+          "recall10": 1.0,
+          "records": [
+            "lib06"
+          ],
+          "rr10": 1.0,
+          "strong_total": 1,
+          "total": 1,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "d006",
+          "intent": "title",
+          "ndcg10": 1.0,
+          "query": "medical encyclopedia",
+          "recall10": 1.0,
+          "records": [
+            "lib07"
+          ],
+          "rr10": 1.0,
+          "strong_total": 1,
+          "total": 1,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 1,
+          "grade1_hits": 0,
+          "id": "d007",
+          "intent": "creator",
+          "ndcg10": 1.0,
+          "query": "beer mathematics",
+          "recall10": 1.0,
+          "records": [
+            "lib08",
+            "lib09"
+          ],
+          "rr10": 1.0,
+          "strong_total": 2,
+          "total": 2,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 1,
+          "grade1_hits": 0,
+          "id": "d008",
+          "intent": "creator",
+          "ndcg10": 1.0,
+          "query": "Douglas Adams",
+          "recall10": 1.0,
+          "records": [
+            "lib10",
+            "lib12",
+            "lib11"
+          ],
+          "rr10": 1.0,
+          "strong_total": 3,
+          "total": 3,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "d009",
+          "intent": "title",
+          "ndcg10": 1.0,
+          "query": "hitchhiker guide",
+          "recall10": 1.0,
+          "records": [
+            "lib10",
+            "lib12"
+          ],
+          "rr10": 1.0,
+          "strong_total": 2,
+          "total": 2,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "d010",
+          "intent": "creator",
+          "ndcg10": 1.0,
+          "query": "Adams hitchhiker",
+          "recall10": 1.0,
+          "records": [
+            "lib10",
+            "lib12"
+          ],
+          "rr10": 1.0,
+          "strong_total": 2,
+          "total": 2,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "d011",
+          "intent": "edition",
+          "ndcg10": 1.0,
+          "query": "hitchhiker 1979",
+          "recall10": 1.0,
+          "records": [
+            "lib10"
+          ],
+          "rr10": 1.0,
+          "strong_total": 1,
+          "total": 1,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "d012",
+          "intent": "description",
+          "ndcg10": 1.0,
+          "query": "owls at dusk",
+          "recall10": 1.0,
+          "records": [
+            "lib13"
+          ],
+          "rr10": 1.0,
+          "strong_total": 1,
+          "total": 1,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "d013",
+          "intent": "exact-id",
+          "ndcg10": 1.0,
+          "query": "lib03",
+          "recall10": 1.0,
+          "records": [
+            "lib03"
+          ],
+          "rr10": 1.0,
+          "strong_total": 1,
+          "total": 1,
+          "weak_total": 0
+        }
+      ],
+      "split": "development"
+    },
+    {
+      "groups": {
+        "ALL": {
+          "binary_n": 13,
+          "empty_rate": 0.0,
+          "false_positive_hits": 7,
+          "grade1_hits": 0,
+          "graded_n": 13,
+          "mrr10": 1.0,
+          "ndcg10": 1.0,
+          "no_positive_nonempty_queries": 0,
+          "queries": 13,
+          "recall10": 1.0,
+          "returned_hits": 24
+        },
+        "creator": {
+          "binary_n": 4,
+          "empty_rate": 0.0,
+          "false_positive_hits": 3,
+          "grade1_hits": 0,
+          "graded_n": 4,
+          "mrr10": 1.0,
+          "ndcg10": 1.0,
+          "no_positive_nonempty_queries": 0,
+          "queries": 4,
+          "recall10": 1.0,
+          "returned_hits": 9
+        },
+        "description": {
+          "binary_n": 1,
+          "empty_rate": 0.0,
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "graded_n": 1,
+          "mrr10": 1.0,
+          "ndcg10": 1.0,
+          "no_positive_nonempty_queries": 0,
+          "queries": 1,
+          "recall10": 1.0,
+          "returned_hits": 1
+        },
+        "edition": {
+          "binary_n": 1,
+          "empty_rate": 0.0,
+          "false_positive_hits": 1,
+          "grade1_hits": 0,
+          "graded_n": 1,
+          "mrr10": 1.0,
+          "ndcg10": 1.0,
+          "no_positive_nonempty_queries": 0,
+          "queries": 1,
+          "recall10": 1.0,
+          "returned_hits": 2
+        },
+        "exact-id": {
+          "binary_n": 1,
+          "empty_rate": 0.0,
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "graded_n": 1,
+          "mrr10": 1.0,
+          "ndcg10": 1.0,
+          "no_positive_nonempty_queries": 0,
+          "queries": 1,
+          "recall10": 1.0,
+          "returned_hits": 1
+        },
+        "subject": {
+          "binary_n": 4,
+          "empty_rate": 0.0,
+          "false_positive_hits": 3,
+          "grade1_hits": 0,
+          "graded_n": 4,
+          "mrr10": 1.0,
+          "ndcg10": 1.0,
+          "no_positive_nonempty_queries": 0,
+          "queries": 4,
+          "recall10": 1.0,
+          "returned_hits": 8
+        },
+        "title": {
+          "binary_n": 2,
+          "empty_rate": 0.0,
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "graded_n": 2,
+          "mrr10": 1.0,
+          "ndcg10": 1.0,
+          "no_positive_nonempty_queries": 0,
+          "queries": 2,
+          "recall10": 1.0,
+          "returned_hits": 3
+        }
+      },
+      "mode": "Blended",
+      "prose": true,
+      "queries": [
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "d001",
+          "intent": "subject",
+          "ndcg10": 1.0,
+          "query": "motivation",
+          "recall10": 1.0,
+          "records": [
+            "lib01",
+            "lib02"
+          ],
+          "rr10": 1.0,
+          "strong_total": 2,
+          "total": 2,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 1,
+          "grade1_hits": 0,
+          "id": "d002",
+          "intent": "subject",
+          "ndcg10": 1.0,
+          "query": "organizational motivation",
+          "recall10": 1.0,
+          "records": [
+            "lib01",
+            "lib02"
+          ],
+          "rr10": 1.0,
+          "strong_total": 1,
+          "total": 2,
+          "weak_total": 1
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "d003",
+          "intent": "creator",
+          "ndcg10": 1.0,
+          "query": "ford motor co.",
+          "recall10": 1.0,
+          "records": [
+            "lib03"
+          ],
+          "rr10": 1.0,
+          "strong_total": 1,
+          "total": 1,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 1,
+          "grade1_hits": 0,
+          "id": "d004",
+          "intent": "subject",
+          "ndcg10": 1.0,
+          "query": "motifs art deco",
+          "recall10": 1.0,
+          "records": [
+            "lib05",
+            "lib06"
+          ],
+          "rr10": 1.0,
+          "strong_total": 1,
+          "total": 2,
+          "weak_total": 1
+        },
+        {
+          "false_positive_hits": 1,
+          "grade1_hits": 0,
+          "id": "d005",
+          "intent": "subject",
+          "ndcg10": 1.0,
+          "query": "motifs art nouveau",
+          "recall10": 1.0,
+          "records": [
+            "lib06",
+            "lib05"
+          ],
+          "rr10": 1.0,
+          "strong_total": 1,
+          "total": 2,
+          "weak_total": 1
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "d006",
+          "intent": "title",
+          "ndcg10": 1.0,
+          "query": "medical encyclopedia",
+          "recall10": 1.0,
+          "records": [
+            "lib07"
+          ],
+          "rr10": 1.0,
+          "strong_total": 1,
+          "total": 1,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 1,
+          "grade1_hits": 0,
+          "id": "d007",
+          "intent": "creator",
+          "ndcg10": 1.0,
+          "query": "beer mathematics",
+          "recall10": 1.0,
+          "records": [
+            "lib08",
+            "lib09"
+          ],
+          "rr10": 1.0,
+          "strong_total": 2,
+          "total": 2,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 1,
+          "grade1_hits": 0,
+          "id": "d008",
+          "intent": "creator",
+          "ndcg10": 1.0,
+          "query": "Douglas Adams",
+          "recall10": 1.0,
+          "records": [
+            "lib10",
+            "lib12",
+            "lib11"
+          ],
+          "rr10": 1.0,
+          "strong_total": 3,
+          "total": 3,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "d009",
+          "intent": "title",
+          "ndcg10": 1.0,
+          "query": "hitchhiker guide",
+          "recall10": 1.0,
+          "records": [
+            "lib10",
+            "lib12"
+          ],
+          "rr10": 1.0,
+          "strong_total": 2,
+          "total": 2,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 1,
+          "grade1_hits": 0,
+          "id": "d010",
+          "intent": "creator",
+          "ndcg10": 1.0,
+          "query": "Adams hitchhiker",
+          "recall10": 1.0,
+          "records": [
+            "lib10",
+            "lib12",
+            "lib11"
+          ],
+          "rr10": 1.0,
+          "strong_total": 2,
+          "total": 3,
+          "weak_total": 1
+        },
+        {
+          "false_positive_hits": 1,
+          "grade1_hits": 0,
+          "id": "d011",
+          "intent": "edition",
+          "ndcg10": 1.0,
+          "query": "hitchhiker 1979",
+          "recall10": 1.0,
+          "records": [
+            "lib10",
+            "lib12"
+          ],
+          "rr10": 1.0,
+          "strong_total": 1,
+          "total": 2,
+          "weak_total": 1
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "d012",
+          "intent": "description",
+          "ndcg10": 1.0,
+          "query": "owls at dusk",
+          "recall10": 1.0,
+          "records": [
+            "lib13"
+          ],
+          "rr10": 1.0,
+          "strong_total": 1,
+          "total": 1,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "d013",
+          "intent": "exact-id",
+          "ndcg10": 1.0,
+          "query": "lib03",
+          "recall10": 1.0,
+          "records": [
+            "lib03"
+          ],
+          "rr10": 1.0,
+          "strong_total": 1,
+          "total": 1,
+          "weak_total": 0
+        }
+      ],
+      "split": "development"
+    }
+  ],
+  "holdout": [
+    {
+      "groups": {
+        "ALL": {
+          "binary_n": 31,
+          "empty_rate": 0.78125,
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "graded_n": 31,
+          "mrr10": 0.22580645161290322,
+          "ndcg10": 0.197413791367471,
+          "no_positive_nonempty_queries": 0,
+          "queries": 32,
+          "recall10": 0.1774193548387097,
+          "returned_hits": 10
+        },
+        "creator": {
+          "binary_n": 7,
+          "empty_rate": 0.5714285714285714,
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "graded_n": 7,
+          "mrr10": 0.42857142857142855,
+          "ndcg10": 0.36963148502491877,
+          "no_positive_nonempty_queries": 0,
+          "queries": 7,
+          "recall10": 0.35714285714285715,
+          "returned_hits": 6
+        },
+        "description": {
+          "binary_n": 4,
+          "empty_rate": 1.0,
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "graded_n": 4,
+          "mrr10": 0.0,
+          "ndcg10": 0.0,
+          "no_positive_nonempty_queries": 0,
+          "queries": 4,
+          "recall10": 0.0,
+          "returned_hits": 0
+        },
+        "edition": {
+          "binary_n": 2,
+          "empty_rate": 0.5,
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "graded_n": 2,
+          "mrr10": 0.5,
+          "ndcg10": 0.3726262671130988,
+          "no_positive_nonempty_queries": 0,
+          "queries": 2,
+          "recall10": 0.25,
+          "returned_hits": 1
+        },
+        "exact-id": {
+          "binary_n": 1,
+          "empty_rate": 0.0,
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "graded_n": 1,
+          "mrr10": 1.0,
+          "ndcg10": 1.0,
+          "no_positive_nonempty_queries": 0,
+          "queries": 1,
+          "recall10": 1.0,
+          "returned_hits": 1
+        },
+        "format": {
+          "binary_n": 2,
+          "empty_rate": 1.0,
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "graded_n": 2,
+          "mrr10": 0.0,
+          "ndcg10": 0.0,
+          "no_positive_nonempty_queries": 0,
+          "queries": 2,
+          "recall10": 0.0,
+          "returned_hits": 0
+        },
+        "language": {
+          "binary_n": 3,
+          "empty_rate": 1.0,
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "graded_n": 3,
+          "mrr10": 0.0,
+          "ndcg10": 0.0,
+          "no_positive_nonempty_queries": 0,
+          "queries": 3,
+          "recall10": 0.0,
+          "returned_hits": 0
+        },
+        "no-match": {
+          "binary_n": 0,
+          "empty_rate": 1.0,
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "graded_n": 0,
+          "mrr10": null,
+          "ndcg10": null,
+          "no_positive_nonempty_queries": 0,
+          "queries": 1,
+          "recall10": null,
+          "returned_hits": 0
+        },
+        "subject": {
+          "binary_n": 7,
+          "empty_rate": 1.0,
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "graded_n": 7,
+          "mrr10": 0.0,
+          "ndcg10": 0.0,
+          "no_positive_nonempty_queries": 0,
+          "queries": 7,
+          "recall10": 0.0,
+          "returned_hits": 0
+        },
+        "title": {
+          "binary_n": 4,
+          "empty_rate": 0.5,
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "graded_n": 4,
+          "mrr10": 0.5,
+          "ndcg10": 0.446788650747743,
+          "no_positive_nonempty_queries": 0,
+          "queries": 4,
+          "recall10": 0.375,
+          "returned_hits": 2
+        },
+        "typo": {
+          "binary_n": 1,
+          "empty_rate": 1.0,
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "graded_n": 1,
+          "mrr10": 0.0,
+          "ndcg10": 0.0,
+          "no_positive_nonempty_queries": 0,
+          "queries": 1,
+          "recall10": 0.0,
+          "returned_hits": 0
+        }
+      },
+      "mode": "Strict",
+      "prose": false,
+      "queries": [
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q001",
+          "intent": "creator",
+          "ndcg10": 1.0,
+          "query": "Mira Stone",
+          "recall10": 1.0,
+          "records": [
+            "c40645",
+            "c53959",
+            "c88979"
+          ],
+          "rr10": 1.0,
+          "strong_total": 3,
+          "total": 3,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q002",
+          "intent": "edition",
+          "ndcg10": 0.7452525342261976,
+          "query": "lantern keeper 1982",
+          "recall10": 0.5,
+          "records": [
+            "c53959"
+          ],
+          "rr10": 1.0,
+          "strong_total": 1,
+          "total": 1,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q003",
+          "intent": "edition",
+          "ndcg10": -0.0,
+          "query": "lantern keeper revised edition",
+          "recall10": 0.0,
+          "records": [],
+          "rr10": 0.0,
+          "strong_total": 0,
+          "total": 0,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q004",
+          "intent": "language",
+          "ndcg10": -0.0,
+          "query": "lantern keeper French",
+          "recall10": 0.0,
+          "records": [],
+          "rr10": 0.0,
+          "strong_total": 0,
+          "total": 0,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q005",
+          "intent": "creator",
+          "ndcg10": 1.0,
+          "query": "Alex Kim river",
+          "recall10": 1.0,
+          "records": [
+            "c29763",
+            "c50313"
+          ],
+          "rr10": 1.0,
+          "strong_total": 2,
+          "total": 2,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q006",
+          "intent": "creator",
+          "ndcg10": 0.5874203951744313,
+          "query": "Sam Lee orchard",
+          "recall10": 0.5,
+          "records": [
+            "c65221"
+          ],
+          "rr10": 1.0,
+          "strong_total": 1,
+          "total": 1,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q007",
+          "intent": "title",
+          "ndcg10": -0.0,
+          "query": "quiet orchard novel",
+          "recall10": 0.0,
+          "records": [],
+          "rr10": 0.0,
+          "strong_total": 0,
+          "total": 0,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q008",
+          "intent": "language",
+          "ndcg10": -0.0,
+          "query": "orchard Spanish translation",
+          "recall10": 0.0,
+          "records": [],
+          "rr10": 0.0,
+          "strong_total": 0,
+          "total": 0,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q009",
+          "intent": "description",
+          "ndcg10": -0.0,
+          "query": "owls calling at dusk",
+          "recall10": 0.0,
+          "records": [],
+          "rr10": 0.0,
+          "strong_total": 0,
+          "total": 0,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q010",
+          "intent": "format",
+          "ndcg10": -0.0,
+          "query": "nocturnal bird audio guide",
+          "recall10": 0.0,
+          "records": [],
+          "rr10": 0.0,
+          "strong_total": 0,
+          "total": 0,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q011",
+          "intent": "subject",
+          "ndcg10": -0.0,
+          "query": "bicycle brake repair",
+          "recall10": 0.0,
+          "records": [],
+          "rr10": 0.0,
+          "strong_total": 0,
+          "total": 0,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q012",
+          "intent": "creator",
+          "ndcg10": -0.0,
+          "query": "Jo Wells travel diary",
+          "recall10": 0.0,
+          "records": [],
+          "rr10": 0.0,
+          "strong_total": 0,
+          "total": 0,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q013",
+          "intent": "title",
+          "ndcg10": 0.7871546029909718,
+          "query": "réparer vélo",
+          "recall10": 0.5,
+          "records": [
+            "c55443"
+          ],
+          "rr10": 1.0,
+          "strong_total": 1,
+          "total": 1,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q014",
+          "intent": "subject",
+          "ndcg10": -0.0,
+          "query": "gluten free bread rice flour",
+          "recall10": 0.0,
+          "records": [],
+          "rr10": 0.0,
+          "strong_total": 0,
+          "total": 0,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q015",
+          "intent": "creator",
+          "ndcg10": -0.0,
+          "query": "Priya Shah farming",
+          "recall10": 0.0,
+          "records": [],
+          "rr10": 0.0,
+          "strong_total": 0,
+          "total": 0,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q016",
+          "intent": "description",
+          "ndcg10": -0.0,
+          "query": "railway stations maps photographs",
+          "recall10": 0.0,
+          "records": [],
+          "rr10": 0.0,
+          "strong_total": 0,
+          "total": 0,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q017",
+          "intent": "description",
+          "ndcg10": -0.0,
+          "query": "train departure tables 1976",
+          "recall10": 0.0,
+          "records": [],
+          "rr10": 0.0,
+          "strong_total": 0,
+          "total": 0,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q018",
+          "intent": "format",
+          "ndcg10": -0.0,
+          "query": "Desert Rain audiobook",
+          "recall10": 0.0,
+          "records": [],
+          "rr10": 0.0,
+          "strong_total": 0,
+          "total": 0,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q019",
+          "intent": "description",
+          "ndcg10": -0.0,
+          "query": "Robin Bell botanist flowers",
+          "recall10": 0.0,
+          "records": [],
+          "rr10": 0.0,
+          "strong_total": 0,
+          "total": 0,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q020",
+          "intent": "subject",
+          "ndcg10": -0.0,
+          "query": "rainfall in deserts",
+          "recall10": 0.0,
+          "records": [],
+          "rr10": 0.0,
+          "strong_total": 0,
+          "total": 0,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q021",
+          "intent": "subject",
+          "ndcg10": -0.0,
+          "query": "Rust ownership borrowing",
+          "recall10": 0.0,
+          "records": [],
+          "rr10": 0.0,
+          "strong_total": 0,
+          "total": 0,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q022",
+          "intent": "creator",
+          "ndcg10": -0.0,
+          "query": "Jordan Fox corrosion",
+          "recall10": 0.0,
+          "records": [],
+          "rr10": 0.0,
+          "strong_total": 0,
+          "total": 0,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q023",
+          "intent": "creator",
+          "ndcg10": -0.0,
+          "query": "Elena Cruz balcony vegetables",
+          "recall10": 0.0,
+          "records": [],
+          "rr10": 0.0,
+          "strong_total": 0,
+          "total": 0,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q024",
+          "intent": "subject",
+          "ndcg10": -0.0,
+          "query": "container gardens watering",
+          "recall10": 0.0,
+          "records": [],
+          "rr10": 0.0,
+          "strong_total": 0,
+          "total": 0,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q025",
+          "intent": "language",
+          "ndcg10": -0.0,
+          "query": "Ada Moss German choir",
+          "recall10": 0.0,
+          "records": [],
+          "rr10": 0.0,
+          "strong_total": 0,
+          "total": 0,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q026",
+          "intent": "subject",
+          "ndcg10": -0.0,
+          "query": "constellations winter",
+          "recall10": 0.0,
+          "records": [],
+          "rr10": 0.0,
+          "strong_total": 0,
+          "total": 0,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q027",
+          "intent": "title",
+          "ndcg10": -0.0,
+          "query": "paper bridge child",
+          "recall10": 0.0,
+          "records": [],
+          "rr10": 0.0,
+          "strong_total": 0,
+          "total": 0,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q028",
+          "intent": "exact-id",
+          "ndcg10": 1.0,
+          "query": "c95481",
+          "recall10": 1.0,
+          "records": [
+            "c95481"
+          ],
+          "rr10": 1.0,
+          "strong_total": 1,
+          "total": 1,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q029",
+          "intent": "typo",
+          "ndcg10": -0.0,
+          "query": "lantrn keeper",
+          "recall10": 0.0,
+          "records": [],
+          "rr10": 0.0,
+          "strong_total": 0,
+          "total": 0,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q030",
+          "intent": "title",
+          "ndcg10": 1.0,
+          "query": "ocean currents",
+          "recall10": 1.0,
+          "records": [
+            "c95481"
+          ],
+          "rr10": 1.0,
+          "strong_total": 1,
+          "total": 1,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q031",
+          "intent": "no-match",
+          "ndcg10": null,
+          "query": "Victorian submarine cookbook",
+          "recall10": null,
+          "records": [],
+          "rr10": null,
+          "strong_total": 0,
+          "total": 0,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q032",
+          "intent": "subject",
+          "ndcg10": -0.0,
+          "query": "Japanese beginner textbook",
+          "recall10": 0.0,
+          "records": [],
+          "rr10": 0.0,
+          "strong_total": 0,
+          "total": 0,
+          "weak_total": 0
+        }
+      ],
+      "split": "holdout"
+    },
+    {
+      "groups": {
+        "ALL": {
+          "binary_n": 31,
+          "empty_rate": 0.34375,
+          "false_positive_hits": 8,
+          "grade1_hits": 4,
+          "graded_n": 31,
+          "mrr10": 0.5967741935483871,
+          "ndcg10": 0.5778610839004054,
+          "no_positive_nonempty_queries": 0,
+          "queries": 32,
+          "recall10": 0.5860215053763441,
+          "returned_hits": 41
+        },
+        "creator": {
+          "binary_n": 7,
+          "empty_rate": 0.0,
+          "false_positive_hits": 4,
+          "grade1_hits": 1,
+          "graded_n": 7,
+          "mrr10": 0.9285714285714286,
+          "ndcg10": 0.9378580291735099,
+          "no_positive_nonempty_queries": 0,
+          "queries": 7,
+          "recall10": 1.0,
+          "returned_hits": 17
+        },
+        "description": {
+          "binary_n": 4,
+          "empty_rate": 0.75,
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "graded_n": 4,
+          "mrr10": 0.25,
+          "ndcg10": 0.25,
+          "no_positive_nonempty_queries": 0,
+          "queries": 4,
+          "recall10": 0.25,
+          "returned_hits": 2
+        },
+        "edition": {
+          "binary_n": 2,
+          "empty_rate": 0.0,
+          "false_positive_hits": 1,
+          "grade1_hits": 0,
+          "graded_n": 2,
+          "mrr10": 1.0,
+          "ndcg10": 0.8681818085671691,
+          "no_positive_nonempty_queries": 0,
+          "queries": 2,
+          "recall10": 1.0,
+          "returned_hits": 5
+        },
+        "exact-id": {
+          "binary_n": 1,
+          "empty_rate": 0.0,
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "graded_n": 1,
+          "mrr10": 1.0,
+          "ndcg10": 1.0,
+          "no_positive_nonempty_queries": 0,
+          "queries": 1,
+          "recall10": 1.0,
+          "returned_hits": 1
+        },
+        "format": {
+          "binary_n": 2,
+          "empty_rate": 0.5,
+          "false_positive_hits": 0,
+          "grade1_hits": 1,
+          "graded_n": 2,
+          "mrr10": 0.5,
+          "ndcg10": 0.5,
+          "no_positive_nonempty_queries": 0,
+          "queries": 2,
+          "recall10": 0.5,
+          "returned_hits": 2
+        },
+        "language": {
+          "binary_n": 3,
+          "empty_rate": 0.3333333333333333,
+          "false_positive_hits": 1,
+          "grade1_hits": 2,
+          "graded_n": 3,
+          "mrr10": 0.16666666666666666,
+          "ndcg10": 0.27717106014554754,
+          "no_positive_nonempty_queries": 0,
+          "queries": 3,
+          "recall10": 0.3333333333333333,
+          "returned_hits": 4
+        },
+        "no-match": {
+          "binary_n": 0,
+          "empty_rate": 1.0,
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "graded_n": 0,
+          "mrr10": null,
+          "ndcg10": null,
+          "no_positive_nonempty_queries": 0,
+          "queries": 1,
+          "recall10": null,
+          "returned_hits": 0
+        },
+        "subject": {
+          "binary_n": 7,
+          "empty_rate": 0.7142857142857143,
+          "false_positive_hits": 1,
+          "grade1_hits": 0,
+          "graded_n": 7,
+          "mrr10": 0.2857142857142857,
+          "ndcg10": 0.23044959896649406,
+          "no_positive_nonempty_queries": 0,
+          "queries": 7,
+          "recall10": 0.21428571428571427,
+          "returned_hits": 3
+        },
+        "title": {
+          "binary_n": 4,
+          "empty_rate": 0.0,
+          "false_positive_hits": 1,
+          "grade1_hits": 0,
+          "graded_n": 4,
+          "mrr10": 0.875,
+          "ndcg10": 0.820948465669676,
+          "no_positive_nonempty_queries": 0,
+          "queries": 4,
+          "recall10": 0.75,
+          "returned_hits": 5
+        },
+        "typo": {
+          "binary_n": 1,
+          "empty_rate": 0.0,
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "graded_n": 1,
+          "mrr10": 1.0,
+          "ndcg10": 0.8838695436828513,
+          "no_positive_nonempty_queries": 0,
+          "queries": 1,
+          "recall10": 0.6666666666666666,
+          "returned_hits": 2
+        }
+      },
+      "mode": "Blended",
+      "prose": false,
+      "queries": [
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q001",
+          "intent": "creator",
+          "ndcg10": 1.0,
+          "query": "Mira Stone",
+          "recall10": 1.0,
+          "records": [
+            "c40645",
+            "c53959",
+            "c88979"
+          ],
+          "rr10": 1.0,
+          "strong_total": 3,
+          "total": 3,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 1,
+          "grade1_hits": 0,
+          "id": "q002",
+          "intent": "edition",
+          "ndcg10": 0.9467676761267002,
+          "query": "lantern keeper 1982",
+          "recall10": 1.0,
+          "records": [
+            "c53959",
+            "c88979",
+            "c76252"
+          ],
+          "rr10": 1.0,
+          "strong_total": 1,
+          "total": 3,
+          "weak_total": 2
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q003",
+          "intent": "edition",
+          "ndcg10": 0.7895959410076381,
+          "query": "lantern keeper revised edition",
+          "recall10": 1.0,
+          "records": [
+            "c53959",
+            "c88979"
+          ],
+          "rr10": 1.0,
+          "strong_total": 0,
+          "total": 2,
+          "weak_total": 2
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 2,
+          "id": "q004",
+          "intent": "language",
+          "ndcg10": 0.20058342686518504,
+          "query": "lantern keeper French",
+          "recall10": 0.0,
+          "records": [
+            "c53959",
+            "c88979"
+          ],
+          "rr10": 0.0,
+          "strong_total": 0,
+          "total": 2,
+          "weak_total": 2
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q005",
+          "intent": "creator",
+          "ndcg10": 1.0,
+          "query": "Alex Kim river",
+          "recall10": 1.0,
+          "records": [
+            "c29763",
+            "c50313"
+          ],
+          "rr10": 1.0,
+          "strong_total": 2,
+          "total": 2,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 1,
+          "grade1_hits": 1,
+          "id": "q006",
+          "intent": "creator",
+          "ndcg10": 0.9340764506431116,
+          "query": "Sam Lee orchard",
+          "recall10": 1.0,
+          "records": [
+            "c65221",
+            "c10939",
+            "c21001",
+            "c23280"
+          ],
+          "rr10": 1.0,
+          "strong_total": 1,
+          "total": 4,
+          "weak_total": 3
+        },
+        {
+          "false_positive_hits": 1,
+          "grade1_hits": 0,
+          "id": "q007",
+          "intent": "title",
+          "ndcg10": 0.4966392596877323,
+          "query": "quiet orchard novel",
+          "recall10": 0.5,
+          "records": [
+            "c10939",
+            "c65221"
+          ],
+          "rr10": 0.5,
+          "strong_total": 0,
+          "total": 2,
+          "weak_total": 2
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q008",
+          "intent": "language",
+          "ndcg10": -0.0,
+          "query": "orchard Spanish translation",
+          "recall10": 0.0,
+          "records": [],
+          "rr10": 0.0,
+          "strong_total": 0,
+          "total": 0,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q009",
+          "intent": "description",
+          "ndcg10": -0.0,
+          "query": "owls calling at dusk",
+          "recall10": 0.0,
+          "records": [],
+          "rr10": 0.0,
+          "strong_total": 0,
+          "total": 0,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q010",
+          "intent": "format",
+          "ndcg10": -0.0,
+          "query": "nocturnal bird audio guide",
+          "recall10": 0.0,
+          "records": [],
+          "rr10": 0.0,
+          "strong_total": 0,
+          "total": 0,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q011",
+          "intent": "subject",
+          "ndcg10": 0.6131471927654584,
+          "query": "bicycle brake repair",
+          "recall10": 0.5,
+          "records": [
+            "c79440"
+          ],
+          "rr10": 1.0,
+          "strong_total": 0,
+          "total": 1,
+          "weak_total": 1
+        },
+        {
+          "false_positive_hits": 1,
+          "grade1_hits": 0,
+          "id": "q012",
+          "intent": "creator",
+          "ndcg10": 0.6309297535714575,
+          "query": "Jo Wells travel diary",
+          "recall10": 1.0,
+          "records": [
+            "c79440",
+            "c97220"
+          ],
+          "rr10": 0.5,
+          "strong_total": 0,
+          "total": 2,
+          "weak_total": 2
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q013",
+          "intent": "title",
+          "ndcg10": 0.7871546029909718,
+          "query": "réparer vélo",
+          "recall10": 0.5,
+          "records": [
+            "c55443"
+          ],
+          "rr10": 1.0,
+          "strong_total": 1,
+          "total": 1,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q014",
+          "intent": "subject",
+          "ndcg10": -0.0,
+          "query": "gluten free bread rice flour",
+          "recall10": 0.0,
+          "records": [],
+          "rr10": 0.0,
+          "strong_total": 0,
+          "total": 0,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 1,
+          "grade1_hits": 0,
+          "id": "q015",
+          "intent": "creator",
+          "ndcg10": 1.0,
+          "query": "Priya Shah farming",
+          "recall10": 1.0,
+          "records": [
+            "c45456",
+            "c77054"
+          ],
+          "rr10": 1.0,
+          "strong_total": 0,
+          "total": 2,
+          "weak_total": 2
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q016",
+          "intent": "description",
+          "ndcg10": -0.0,
+          "query": "railway stations maps photographs",
+          "recall10": 0.0,
+          "records": [],
+          "rr10": 0.0,
+          "strong_total": 0,
+          "total": 0,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q017",
+          "intent": "description",
+          "ndcg10": -0.0,
+          "query": "train departure tables 1976",
+          "recall10": 0.0,
+          "records": [],
+          "rr10": 0.0,
+          "strong_total": 0,
+          "total": 0,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 1,
+          "id": "q018",
+          "intent": "format",
+          "ndcg10": 1.0,
+          "query": "Desert Rain audiobook",
+          "recall10": 1.0,
+          "records": [
+            "c20683",
+            "c29587"
+          ],
+          "rr10": 1.0,
+          "strong_total": 0,
+          "total": 2,
+          "weak_total": 2
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q019",
+          "intent": "description",
+          "ndcg10": 1.0,
+          "query": "Robin Bell botanist flowers",
+          "recall10": 1.0,
+          "records": [
+            "c20683",
+            "c29587"
+          ],
+          "rr10": 1.0,
+          "strong_total": 0,
+          "total": 2,
+          "weak_total": 2
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q020",
+          "intent": "subject",
+          "ndcg10": -0.0,
+          "query": "rainfall in deserts",
+          "recall10": 0.0,
+          "records": [],
+          "rr10": 0.0,
+          "strong_total": 0,
+          "total": 0,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q021",
+          "intent": "subject",
+          "ndcg10": -0.0,
+          "query": "Rust ownership borrowing",
+          "recall10": 0.0,
+          "records": [],
+          "rr10": 0.0,
+          "strong_total": 0,
+          "total": 0,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 1,
+          "grade1_hits": 0,
+          "id": "q022",
+          "intent": "creator",
+          "ndcg10": 1.0,
+          "query": "Jordan Fox corrosion",
+          "recall10": 1.0,
+          "records": [
+            "c50138",
+            "c75311"
+          ],
+          "rr10": 1.0,
+          "strong_total": 0,
+          "total": 2,
+          "weak_total": 2
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q023",
+          "intent": "creator",
+          "ndcg10": 1.0,
+          "query": "Elena Cruz balcony vegetables",
+          "recall10": 1.0,
+          "records": [
+            "c61906",
+            "c75945"
+          ],
+          "rr10": 1.0,
+          "strong_total": 0,
+          "total": 2,
+          "weak_total": 2
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q024",
+          "intent": "subject",
+          "ndcg10": -0.0,
+          "query": "container gardens watering",
+          "recall10": 0.0,
+          "records": [],
+          "rr10": 0.0,
+          "strong_total": 0,
+          "total": 0,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 1,
+          "grade1_hits": 0,
+          "id": "q025",
+          "intent": "language",
+          "ndcg10": 0.6309297535714575,
+          "query": "Ada Moss German choir",
+          "recall10": 1.0,
+          "records": [
+            "c24095",
+            "c99238"
+          ],
+          "rr10": 0.5,
+          "strong_total": 0,
+          "total": 2,
+          "weak_total": 2
+        },
+        {
+          "false_positive_hits": 1,
+          "grade1_hits": 0,
+          "id": "q026",
+          "intent": "subject",
+          "ndcg10": 1.0,
+          "query": "constellations winter",
+          "recall10": 1.0,
+          "records": [
+            "c24095",
+            "c99238"
+          ],
+          "rr10": 1.0,
+          "strong_total": 0,
+          "total": 2,
+          "weak_total": 2
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q027",
+          "intent": "title",
+          "ndcg10": 1.0,
+          "query": "paper bridge child",
+          "recall10": 1.0,
+          "records": [
+            "c49228"
+          ],
+          "rr10": 1.0,
+          "strong_total": 0,
+          "total": 1,
+          "weak_total": 1
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q028",
+          "intent": "exact-id",
+          "ndcg10": 1.0,
+          "query": "c95481",
+          "recall10": 1.0,
+          "records": [
+            "c95481"
+          ],
+          "rr10": 1.0,
+          "strong_total": 1,
+          "total": 1,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q029",
+          "intent": "typo",
+          "ndcg10": 0.8838695436828513,
+          "query": "lantrn keeper",
+          "recall10": 0.6666666666666666,
+          "records": [
+            "c53959",
+            "c88979"
+          ],
+          "rr10": 1.0,
+          "strong_total": 0,
+          "total": 2,
+          "weak_total": 2
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q030",
+          "intent": "title",
+          "ndcg10": 1.0,
+          "query": "ocean currents",
+          "recall10": 1.0,
+          "records": [
+            "c95481"
+          ],
+          "rr10": 1.0,
+          "strong_total": 1,
+          "total": 1,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q031",
+          "intent": "no-match",
+          "ndcg10": null,
+          "query": "Victorian submarine cookbook",
+          "recall10": null,
+          "records": [],
+          "rr10": null,
+          "strong_total": 0,
+          "total": 0,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q032",
+          "intent": "subject",
+          "ndcg10": -0.0,
+          "query": "Japanese beginner textbook",
+          "recall10": 0.0,
+          "records": [],
+          "rr10": 0.0,
+          "strong_total": 0,
+          "total": 0,
+          "weak_total": 0
+        }
+      ],
+      "split": "holdout"
+    },
+    {
+      "groups": {
+        "ALL": {
+          "binary_n": 31,
+          "empty_rate": 0.1875,
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "graded_n": 31,
+          "mrr10": 0.8387096774193549,
+          "ndcg10": 0.7673633194012832,
+          "no_positive_nonempty_queries": 0,
+          "queries": 32,
+          "recall10": 0.7258064516129032,
+          "returned_hits": 30
+        },
+        "creator": {
+          "binary_n": 7,
+          "empty_rate": 0.0,
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "graded_n": 7,
+          "mrr10": 1.0,
+          "ndcg10": 0.9635994290479507,
+          "no_positive_nonempty_queries": 0,
+          "queries": 7,
+          "recall10": 0.9285714285714286,
+          "returned_hits": 11
+        },
+        "description": {
+          "binary_n": 4,
+          "empty_rate": 0.0,
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "graded_n": 4,
+          "mrr10": 1.0,
+          "ndcg10": 0.8500754489391076,
+          "no_positive_nonempty_queries": 0,
+          "queries": 4,
+          "recall10": 0.75,
+          "returned_hits": 4
+        },
+        "edition": {
+          "binary_n": 2,
+          "empty_rate": 0.0,
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "graded_n": 2,
+          "mrr10": 1.0,
+          "ndcg10": 0.7452525342261976,
+          "no_positive_nonempty_queries": 0,
+          "queries": 2,
+          "recall10": 0.5,
+          "returned_hits": 2
+        },
+        "exact-id": {
+          "binary_n": 1,
+          "empty_rate": 0.0,
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "graded_n": 1,
+          "mrr10": 1.0,
+          "ndcg10": 1.0,
+          "no_positive_nonempty_queries": 0,
+          "queries": 1,
+          "recall10": 1.0,
+          "returned_hits": 1
+        },
+        "format": {
+          "binary_n": 2,
+          "empty_rate": 0.5,
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "graded_n": 2,
+          "mrr10": 0.5,
+          "ndcg10": 0.45865970635647857,
+          "no_positive_nonempty_queries": 0,
+          "queries": 2,
+          "recall10": 0.5,
+          "returned_hits": 1
+        },
+        "language": {
+          "binary_n": 3,
+          "empty_rate": 0.3333333333333333,
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "graded_n": 3,
+          "mrr10": 0.6666666666666666,
+          "ndcg10": 0.639106470904319,
+          "no_positive_nonempty_queries": 0,
+          "queries": 3,
+          "recall10": 0.6666666666666666,
+          "returned_hits": 2
+        },
+        "no-match": {
+          "binary_n": 0,
+          "empty_rate": 1.0,
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "graded_n": 0,
+          "mrr10": null,
+          "ndcg10": null,
+          "no_positive_nonempty_queries": 0,
+          "queries": 1,
+          "recall10": null,
+          "returned_hits": 0
+        },
+        "subject": {
+          "binary_n": 7,
+          "empty_rate": 0.14285714285714285,
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "graded_n": 7,
+          "mrr10": 0.8571428571428571,
+          "ndcg10": 0.7900666579254879,
+          "no_positive_nonempty_queries": 0,
+          "queries": 7,
+          "recall10": 0.7857142857142857,
+          "returned_hits": 6
+        },
+        "title": {
+          "binary_n": 4,
+          "empty_rate": 0.25,
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "graded_n": 4,
+          "mrr10": 0.75,
+          "ndcg10": 0.696788650747743,
+          "no_positive_nonempty_queries": 0,
+          "queries": 4,
+          "recall10": 0.625,
+          "returned_hits": 3
+        },
+        "typo": {
+          "binary_n": 1,
+          "empty_rate": 1.0,
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "graded_n": 1,
+          "mrr10": 0.0,
+          "ndcg10": 0.0,
+          "no_positive_nonempty_queries": 0,
+          "queries": 1,
+          "recall10": 0.0,
+          "returned_hits": 0
+        }
+      },
+      "mode": "Strict",
+      "prose": true,
+      "queries": [
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q001",
+          "intent": "creator",
+          "ndcg10": 1.0,
+          "query": "Mira Stone",
+          "recall10": 1.0,
+          "records": [
+            "c40645",
+            "c53959",
+            "c88979"
+          ],
+          "rr10": 1.0,
+          "strong_total": 3,
+          "total": 3,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q002",
+          "intent": "edition",
+          "ndcg10": 0.7452525342261976,
+          "query": "lantern keeper 1982",
+          "recall10": 0.5,
+          "records": [
+            "c53959"
+          ],
+          "rr10": 1.0,
+          "strong_total": 1,
+          "total": 1,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q003",
+          "intent": "edition",
+          "ndcg10": 0.7452525342261976,
+          "query": "lantern keeper revised edition",
+          "recall10": 0.5,
+          "records": [
+            "c88979"
+          ],
+          "rr10": 1.0,
+          "strong_total": 1,
+          "total": 1,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q004",
+          "intent": "language",
+          "ndcg10": -0.0,
+          "query": "lantern keeper French",
+          "recall10": 0.0,
+          "records": [],
+          "rr10": 0.0,
+          "strong_total": 0,
+          "total": 0,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q005",
+          "intent": "creator",
+          "ndcg10": 1.0,
+          "query": "Alex Kim river",
+          "recall10": 1.0,
+          "records": [
+            "c29763",
+            "c50313"
+          ],
+          "rr10": 1.0,
+          "strong_total": 2,
+          "total": 2,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q006",
+          "intent": "creator",
+          "ndcg10": 0.9580414003446834,
+          "query": "Sam Lee orchard",
+          "recall10": 1.0,
+          "records": [
+            "c65221",
+            "c21001"
+          ],
+          "rr10": 1.0,
+          "strong_total": 2,
+          "total": 2,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q007",
+          "intent": "title",
+          "ndcg10": -0.0,
+          "query": "quiet orchard novel",
+          "recall10": 0.0,
+          "records": [],
+          "rr10": 0.0,
+          "strong_total": 0,
+          "total": 0,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q008",
+          "intent": "language",
+          "ndcg10": 0.9173194127129571,
+          "query": "orchard Spanish translation",
+          "recall10": 1.0,
+          "records": [
+            "c21001"
+          ],
+          "rr10": 1.0,
+          "strong_total": 1,
+          "total": 1,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q009",
+          "intent": "description",
+          "ndcg10": 0.7871546029909718,
+          "query": "owls calling at dusk",
+          "recall10": 0.5,
+          "records": [
+            "c74260"
+          ],
+          "rr10": 1.0,
+          "strong_total": 1,
+          "total": 1,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q010",
+          "intent": "format",
+          "ndcg10": 0.9173194127129571,
+          "query": "nocturnal bird audio guide",
+          "recall10": 1.0,
+          "records": [
+            "c42407"
+          ],
+          "rr10": 1.0,
+          "strong_total": 1,
+          "total": 1,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q011",
+          "intent": "subject",
+          "ndcg10": 0.6131471927654584,
+          "query": "bicycle brake repair",
+          "recall10": 0.5,
+          "records": [
+            "c79440"
+          ],
+          "rr10": 1.0,
+          "strong_total": 1,
+          "total": 1,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q012",
+          "intent": "creator",
+          "ndcg10": 1.0,
+          "query": "Jo Wells travel diary",
+          "recall10": 1.0,
+          "records": [
+            "c97220"
+          ],
+          "rr10": 1.0,
+          "strong_total": 1,
+          "total": 1,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q013",
+          "intent": "title",
+          "ndcg10": 0.7871546029909718,
+          "query": "réparer vélo",
+          "recall10": 0.5,
+          "records": [
+            "c55443"
+          ],
+          "rr10": 1.0,
+          "strong_total": 1,
+          "total": 1,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q014",
+          "intent": "subject",
+          "ndcg10": 1.0,
+          "query": "gluten free bread rice flour",
+          "recall10": 1.0,
+          "records": [
+            "c77054"
+          ],
+          "rr10": 1.0,
+          "strong_total": 1,
+          "total": 1,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q015",
+          "intent": "creator",
+          "ndcg10": 1.0,
+          "query": "Priya Shah farming",
+          "recall10": 1.0,
+          "records": [
+            "c45456"
+          ],
+          "rr10": 1.0,
+          "strong_total": 1,
+          "total": 1,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q016",
+          "intent": "description",
+          "ndcg10": 1.0,
+          "query": "railway stations maps photographs",
+          "recall10": 1.0,
+          "records": [
+            "c85471"
+          ],
+          "rr10": 1.0,
+          "strong_total": 1,
+          "total": 1,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q017",
+          "intent": "description",
+          "ndcg10": 1.0,
+          "query": "train departure tables 1976",
+          "recall10": 1.0,
+          "records": [
+            "c50509"
+          ],
+          "rr10": 1.0,
+          "strong_total": 1,
+          "total": 1,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q018",
+          "intent": "format",
+          "ndcg10": -0.0,
+          "query": "Desert Rain audiobook",
+          "recall10": 0.0,
+          "records": [],
+          "rr10": 0.0,
+          "strong_total": 0,
+          "total": 0,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q019",
+          "intent": "description",
+          "ndcg10": 0.6131471927654584,
+          "query": "Robin Bell botanist flowers",
+          "recall10": 0.5,
+          "records": [
+            "c29587"
+          ],
+          "rr10": 1.0,
+          "strong_total": 1,
+          "total": 1,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q020",
+          "intent": "subject",
+          "ndcg10": 1.0,
+          "query": "rainfall in deserts",
+          "recall10": 1.0,
+          "records": [
+            "c17820"
+          ],
+          "rr10": 1.0,
+          "strong_total": 1,
+          "total": 1,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q021",
+          "intent": "subject",
+          "ndcg10": 1.0,
+          "query": "Rust ownership borrowing",
+          "recall10": 1.0,
+          "records": [
+            "c75311"
+          ],
+          "rr10": 1.0,
+          "strong_total": 1,
+          "total": 1,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q022",
+          "intent": "creator",
+          "ndcg10": 1.0,
+          "query": "Jordan Fox corrosion",
+          "recall10": 1.0,
+          "records": [
+            "c50138"
+          ],
+          "rr10": 1.0,
+          "strong_total": 1,
+          "total": 1,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q023",
+          "intent": "creator",
+          "ndcg10": 0.7871546029909718,
+          "query": "Elena Cruz balcony vegetables",
+          "recall10": 0.5,
+          "records": [
+            "c61906"
+          ],
+          "rr10": 1.0,
+          "strong_total": 1,
+          "total": 1,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q024",
+          "intent": "subject",
+          "ndcg10": 0.9173194127129571,
+          "query": "container gardens watering",
+          "recall10": 1.0,
+          "records": [
+            "c75945"
+          ],
+          "rr10": 1.0,
+          "strong_total": 1,
+          "total": 1,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q025",
+          "intent": "language",
+          "ndcg10": 1.0,
+          "query": "Ada Moss German choir",
+          "recall10": 1.0,
+          "records": [
+            "c99238"
+          ],
+          "rr10": 1.0,
+          "strong_total": 1,
+          "total": 1,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q026",
+          "intent": "subject",
+          "ndcg10": 1.0,
+          "query": "constellations winter",
+          "recall10": 1.0,
+          "records": [
+            "c24095"
+          ],
+          "rr10": 1.0,
+          "strong_total": 1,
+          "total": 1,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q027",
+          "intent": "title",
+          "ndcg10": 1.0,
+          "query": "paper bridge child",
+          "recall10": 1.0,
+          "records": [
+            "c49228"
+          ],
+          "rr10": 1.0,
+          "strong_total": 1,
+          "total": 1,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q028",
+          "intent": "exact-id",
+          "ndcg10": 1.0,
+          "query": "c95481",
+          "recall10": 1.0,
+          "records": [
+            "c95481"
+          ],
+          "rr10": 1.0,
+          "strong_total": 1,
+          "total": 1,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q029",
+          "intent": "typo",
+          "ndcg10": -0.0,
+          "query": "lantrn keeper",
+          "recall10": 0.0,
+          "records": [],
+          "rr10": 0.0,
+          "strong_total": 0,
+          "total": 0,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q030",
+          "intent": "title",
+          "ndcg10": 1.0,
+          "query": "ocean currents",
+          "recall10": 1.0,
+          "records": [
+            "c95481"
+          ],
+          "rr10": 1.0,
+          "strong_total": 1,
+          "total": 1,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q031",
+          "intent": "no-match",
+          "ndcg10": null,
+          "query": "Victorian submarine cookbook",
+          "recall10": null,
+          "records": [],
+          "rr10": null,
+          "strong_total": 0,
+          "total": 0,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q032",
+          "intent": "subject",
+          "ndcg10": -0.0,
+          "query": "Japanese beginner textbook",
+          "recall10": 0.0,
+          "records": [],
+          "rr10": 0.0,
+          "strong_total": 0,
+          "total": 0,
+          "weak_total": 0
+        }
+      ],
+      "split": "holdout"
+    },
+    {
+      "groups": {
+        "ALL": {
+          "binary_n": 31,
+          "empty_rate": 0.03125,
+          "false_positive_hits": 8,
+          "grade1_hits": 5,
+          "graded_n": 31,
+          "mrr10": 0.9516129032258065,
+          "ndcg10": 0.9371694064597496,
+          "no_positive_nonempty_queries": 0,
+          "queries": 32,
+          "recall10": 0.924731182795699,
+          "returned_hits": 54
+        },
+        "creator": {
+          "binary_n": 7,
+          "empty_rate": 0.0,
+          "false_positive_hits": 4,
+          "grade1_hits": 1,
+          "graded_n": 7,
+          "mrr10": 1.0,
+          "ndcg10": 1.0,
+          "no_positive_nonempty_queries": 0,
+          "queries": 7,
+          "recall10": 1.0,
+          "returned_hits": 17
+        },
+        "description": {
+          "binary_n": 4,
+          "empty_rate": 0.0,
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "graded_n": 4,
+          "mrr10": 1.0,
+          "ndcg10": 0.946788650747743,
+          "no_positive_nonempty_queries": 0,
+          "queries": 4,
+          "recall10": 0.875,
+          "returned_hits": 5
+        },
+        "edition": {
+          "binary_n": 2,
+          "empty_rate": 0.0,
+          "false_positive_hits": 1,
+          "grade1_hits": 0,
+          "graded_n": 2,
+          "mrr10": 1.0,
+          "ndcg10": 0.9467676761267002,
+          "no_positive_nonempty_queries": 0,
+          "queries": 2,
+          "recall10": 1.0,
+          "returned_hits": 5
+        },
+        "exact-id": {
+          "binary_n": 1,
+          "empty_rate": 0.0,
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "graded_n": 1,
+          "mrr10": 1.0,
+          "ndcg10": 1.0,
+          "no_positive_nonempty_queries": 0,
+          "queries": 1,
+          "recall10": 1.0,
+          "returned_hits": 1
+        },
+        "format": {
+          "binary_n": 2,
+          "empty_rate": 0.0,
+          "false_positive_hits": 0,
+          "grade1_hits": 1,
+          "graded_n": 2,
+          "mrr10": 1.0,
+          "ndcg10": 0.9586597063564786,
+          "no_positive_nonempty_queries": 0,
+          "queries": 2,
+          "recall10": 1.0,
+          "returned_hits": 3
+        },
+        "language": {
+          "binary_n": 3,
+          "empty_rate": 0.0,
+          "false_positive_hits": 1,
+          "grade1_hits": 2,
+          "graded_n": 3,
+          "mrr10": 0.6666666666666666,
+          "ndcg10": 0.7059676131927141,
+          "no_positive_nonempty_queries": 0,
+          "queries": 3,
+          "recall10": 0.6666666666666666,
+          "returned_hits": 5
+        },
+        "no-match": {
+          "binary_n": 0,
+          "empty_rate": 1.0,
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "graded_n": 0,
+          "mrr10": null,
+          "ndcg10": null,
+          "no_positive_nonempty_queries": 0,
+          "queries": 1,
+          "recall10": null,
+          "returned_hits": 0
+        },
+        "subject": {
+          "binary_n": 7,
+          "empty_rate": 0.0,
+          "false_positive_hits": 1,
+          "grade1_hits": 1,
+          "graded_n": 7,
+          "mrr10": 1.0,
+          "ndcg10": 1.0,
+          "no_positive_nonempty_queries": 0,
+          "queries": 7,
+          "recall10": 1.0,
+          "returned_hits": 10
+        },
+        "title": {
+          "binary_n": 4,
+          "empty_rate": 0.0,
+          "false_positive_hits": 1,
+          "grade1_hits": 0,
+          "graded_n": 4,
+          "mrr10": 0.875,
+          "ndcg10": 0.8631174622584781,
+          "no_positive_nonempty_queries": 0,
+          "queries": 4,
+          "recall10": 0.875,
+          "returned_hits": 6
+        },
+        "typo": {
+          "binary_n": 1,
+          "empty_rate": 0.0,
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "graded_n": 1,
+          "mrr10": 1.0,
+          "ndcg10": 0.8838695436828513,
+          "no_positive_nonempty_queries": 0,
+          "queries": 1,
+          "recall10": 0.6666666666666666,
+          "returned_hits": 2
+        }
+      },
+      "mode": "Blended",
+      "prose": true,
+      "queries": [
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q001",
+          "intent": "creator",
+          "ndcg10": 1.0,
+          "query": "Mira Stone",
+          "recall10": 1.0,
+          "records": [
+            "c40645",
+            "c53959",
+            "c88979"
+          ],
+          "rr10": 1.0,
+          "strong_total": 3,
+          "total": 3,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 1,
+          "grade1_hits": 0,
+          "id": "q002",
+          "intent": "edition",
+          "ndcg10": 0.9467676761267002,
+          "query": "lantern keeper 1982",
+          "recall10": 1.0,
+          "records": [
+            "c53959",
+            "c88979",
+            "c76252"
+          ],
+          "rr10": 1.0,
+          "strong_total": 1,
+          "total": 3,
+          "weak_total": 2
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q003",
+          "intent": "edition",
+          "ndcg10": 0.9467676761267002,
+          "query": "lantern keeper revised edition",
+          "recall10": 1.0,
+          "records": [
+            "c88979",
+            "c53959"
+          ],
+          "rr10": 1.0,
+          "strong_total": 1,
+          "total": 2,
+          "weak_total": 1
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 2,
+          "id": "q004",
+          "intent": "language",
+          "ndcg10": 0.20058342686518504,
+          "query": "lantern keeper French",
+          "recall10": 0.0,
+          "records": [
+            "c53959",
+            "c88979"
+          ],
+          "rr10": 0.0,
+          "strong_total": 0,
+          "total": 2,
+          "weak_total": 2
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q005",
+          "intent": "creator",
+          "ndcg10": 1.0,
+          "query": "Alex Kim river",
+          "recall10": 1.0,
+          "records": [
+            "c29763",
+            "c50313"
+          ],
+          "rr10": 1.0,
+          "strong_total": 2,
+          "total": 2,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 1,
+          "grade1_hits": 1,
+          "id": "q006",
+          "intent": "creator",
+          "ndcg10": 1.0,
+          "query": "Sam Lee orchard",
+          "recall10": 1.0,
+          "records": [
+            "c65221",
+            "c21001",
+            "c10939",
+            "c23280"
+          ],
+          "rr10": 1.0,
+          "strong_total": 2,
+          "total": 4,
+          "weak_total": 2
+        },
+        {
+          "false_positive_hits": 1,
+          "grade1_hits": 0,
+          "id": "q007",
+          "intent": "title",
+          "ndcg10": 0.6653152460429406,
+          "query": "quiet orchard novel",
+          "recall10": 1.0,
+          "records": [
+            "c10939",
+            "c65221",
+            "c21001"
+          ],
+          "rr10": 0.5,
+          "strong_total": 0,
+          "total": 3,
+          "weak_total": 3
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q008",
+          "intent": "language",
+          "ndcg10": 0.9173194127129571,
+          "query": "orchard Spanish translation",
+          "recall10": 1.0,
+          "records": [
+            "c21001"
+          ],
+          "rr10": 1.0,
+          "strong_total": 1,
+          "total": 1,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q009",
+          "intent": "description",
+          "ndcg10": 0.7871546029909718,
+          "query": "owls calling at dusk",
+          "recall10": 0.5,
+          "records": [
+            "c74260"
+          ],
+          "rr10": 1.0,
+          "strong_total": 1,
+          "total": 1,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q010",
+          "intent": "format",
+          "ndcg10": 0.9173194127129571,
+          "query": "nocturnal bird audio guide",
+          "recall10": 1.0,
+          "records": [
+            "c42407"
+          ],
+          "rr10": 1.0,
+          "strong_total": 1,
+          "total": 1,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q011",
+          "intent": "subject",
+          "ndcg10": 1.0,
+          "query": "bicycle brake repair",
+          "recall10": 1.0,
+          "records": [
+            "c79440",
+            "c55443"
+          ],
+          "rr10": 1.0,
+          "strong_total": 1,
+          "total": 2,
+          "weak_total": 1
+        },
+        {
+          "false_positive_hits": 1,
+          "grade1_hits": 0,
+          "id": "q012",
+          "intent": "creator",
+          "ndcg10": 1.0,
+          "query": "Jo Wells travel diary",
+          "recall10": 1.0,
+          "records": [
+            "c97220",
+            "c79440"
+          ],
+          "rr10": 1.0,
+          "strong_total": 1,
+          "total": 2,
+          "weak_total": 1
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q013",
+          "intent": "title",
+          "ndcg10": 0.7871546029909718,
+          "query": "réparer vélo",
+          "recall10": 0.5,
+          "records": [
+            "c55443"
+          ],
+          "rr10": 1.0,
+          "strong_total": 1,
+          "total": 1,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q014",
+          "intent": "subject",
+          "ndcg10": 1.0,
+          "query": "gluten free bread rice flour",
+          "recall10": 1.0,
+          "records": [
+            "c77054"
+          ],
+          "rr10": 1.0,
+          "strong_total": 1,
+          "total": 1,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 1,
+          "grade1_hits": 0,
+          "id": "q015",
+          "intent": "creator",
+          "ndcg10": 1.0,
+          "query": "Priya Shah farming",
+          "recall10": 1.0,
+          "records": [
+            "c45456",
+            "c77054"
+          ],
+          "rr10": 1.0,
+          "strong_total": 1,
+          "total": 2,
+          "weak_total": 1
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q016",
+          "intent": "description",
+          "ndcg10": 1.0,
+          "query": "railway stations maps photographs",
+          "recall10": 1.0,
+          "records": [
+            "c85471"
+          ],
+          "rr10": 1.0,
+          "strong_total": 1,
+          "total": 1,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q017",
+          "intent": "description",
+          "ndcg10": 1.0,
+          "query": "train departure tables 1976",
+          "recall10": 1.0,
+          "records": [
+            "c50509"
+          ],
+          "rr10": 1.0,
+          "strong_total": 1,
+          "total": 1,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 1,
+          "id": "q018",
+          "intent": "format",
+          "ndcg10": 1.0,
+          "query": "Desert Rain audiobook",
+          "recall10": 1.0,
+          "records": [
+            "c20683",
+            "c29587"
+          ],
+          "rr10": 1.0,
+          "strong_total": 0,
+          "total": 2,
+          "weak_total": 2
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q019",
+          "intent": "description",
+          "ndcg10": 1.0,
+          "query": "Robin Bell botanist flowers",
+          "recall10": 1.0,
+          "records": [
+            "c29587",
+            "c20683"
+          ],
+          "rr10": 1.0,
+          "strong_total": 1,
+          "total": 2,
+          "weak_total": 1
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q020",
+          "intent": "subject",
+          "ndcg10": 1.0,
+          "query": "rainfall in deserts",
+          "recall10": 1.0,
+          "records": [
+            "c17820"
+          ],
+          "rr10": 1.0,
+          "strong_total": 1,
+          "total": 1,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q021",
+          "intent": "subject",
+          "ndcg10": 1.0,
+          "query": "Rust ownership borrowing",
+          "recall10": 1.0,
+          "records": [
+            "c75311"
+          ],
+          "rr10": 1.0,
+          "strong_total": 1,
+          "total": 1,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 1,
+          "grade1_hits": 0,
+          "id": "q022",
+          "intent": "creator",
+          "ndcg10": 1.0,
+          "query": "Jordan Fox corrosion",
+          "recall10": 1.0,
+          "records": [
+            "c50138",
+            "c75311"
+          ],
+          "rr10": 1.0,
+          "strong_total": 1,
+          "total": 2,
+          "weak_total": 1
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q023",
+          "intent": "creator",
+          "ndcg10": 1.0,
+          "query": "Elena Cruz balcony vegetables",
+          "recall10": 1.0,
+          "records": [
+            "c61906",
+            "c75945"
+          ],
+          "rr10": 1.0,
+          "strong_total": 1,
+          "total": 2,
+          "weak_total": 1
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 1,
+          "id": "q024",
+          "intent": "subject",
+          "ndcg10": 1.0,
+          "query": "container gardens watering",
+          "recall10": 1.0,
+          "records": [
+            "c75945",
+            "c61906"
+          ],
+          "rr10": 1.0,
+          "strong_total": 1,
+          "total": 2,
+          "weak_total": 1
+        },
+        {
+          "false_positive_hits": 1,
+          "grade1_hits": 0,
+          "id": "q025",
+          "intent": "language",
+          "ndcg10": 1.0,
+          "query": "Ada Moss German choir",
+          "recall10": 1.0,
+          "records": [
+            "c99238",
+            "c24095"
+          ],
+          "rr10": 1.0,
+          "strong_total": 1,
+          "total": 2,
+          "weak_total": 1
+        },
+        {
+          "false_positive_hits": 1,
+          "grade1_hits": 0,
+          "id": "q026",
+          "intent": "subject",
+          "ndcg10": 1.0,
+          "query": "constellations winter",
+          "recall10": 1.0,
+          "records": [
+            "c24095",
+            "c99238"
+          ],
+          "rr10": 1.0,
+          "strong_total": 1,
+          "total": 2,
+          "weak_total": 1
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q027",
+          "intent": "title",
+          "ndcg10": 1.0,
+          "query": "paper bridge child",
+          "recall10": 1.0,
+          "records": [
+            "c49228"
+          ],
+          "rr10": 1.0,
+          "strong_total": 1,
+          "total": 1,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q028",
+          "intent": "exact-id",
+          "ndcg10": 1.0,
+          "query": "c95481",
+          "recall10": 1.0,
+          "records": [
+            "c95481"
+          ],
+          "rr10": 1.0,
+          "strong_total": 1,
+          "total": 1,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q029",
+          "intent": "typo",
+          "ndcg10": 0.8838695436828513,
+          "query": "lantrn keeper",
+          "recall10": 0.6666666666666666,
+          "records": [
+            "c53959",
+            "c88979"
+          ],
+          "rr10": 1.0,
+          "strong_total": 0,
+          "total": 2,
+          "weak_total": 2
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q030",
+          "intent": "title",
+          "ndcg10": 1.0,
+          "query": "ocean currents",
+          "recall10": 1.0,
+          "records": [
+            "c95481"
+          ],
+          "rr10": 1.0,
+          "strong_total": 1,
+          "total": 1,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q031",
+          "intent": "no-match",
+          "ndcg10": null,
+          "query": "Victorian submarine cookbook",
+          "recall10": null,
+          "records": [],
+          "rr10": null,
+          "strong_total": 0,
+          "total": 0,
+          "weak_total": 0
+        },
+        {
+          "false_positive_hits": 0,
+          "grade1_hits": 0,
+          "id": "q032",
+          "intent": "subject",
+          "ndcg10": 1.0,
+          "query": "Japanese beginner textbook",
+          "recall10": 1.0,
+          "records": [
+            "c68908"
+          ],
+          "rr10": 1.0,
+          "strong_total": 0,
+          "total": 1,
+          "weak_total": 1
+        }
+      ],
+      "split": "holdout"
+    }
+  ],
+  "policy": "library-ranking/1"
+}
