@@ -1,0 +1,48 @@
+{
+  "node_id": "indexer-2h4.6",
+  "change_id": "add-library-ranking",
+  "disposition": "pass",
+  "commit": {
+    "sha": "ae4f81143ce033eb2dcdc798e1ad3ece54ae64ce",
+    "paths": [
+      "crates/index-server/tests/library_ranking.rs",
+      "openspec/changes/add-library-ranking/evaluation.json",
+      "openspec/changes/add-library-ranking/evaluation.md",
+      "openspec/changes/add-library-ranking/original-cutoffs.json",
+      "openspec/changes/add-library-ranking/tasks.md"
+    ]
+  },
+  "policy_commit": "5f930cd",
+  "summary": "Actual QueryReader mixed-field strict ranking plus sparse automatic weak tier, deterministic filtered counts/pages and frozen split/tier evaluation. No HTTP behavior or schema changed.",
+  "reviews": [],
+  "review_note": "Change rigor: no architecture advise gate; no self-accept review.",
+  "verified": [
+    "4 ranking tests including frozen strict/blended short/prose evaluation",
+    "33 relevant regressions: library_index15, library_search2, ranked_search16",
+    "clippy --all-targets -D warnings, rustfmt and git diff checks pass",
+    "ranking source SHA256 equals freeze; all historical fixtures/grades/baseline match b6850d1"
+  ],
+  "facts": [
+    "Original four preserved; all12 non-description cutoffs pass short; description passes only prose",
+    "Holdout prose strict -> blended MRR .838710 -> .951613, nDCG .767363 -> .937169, recall .725806 -> .924731, empty .187500 -> .031250",
+    "Holdout grade-zero hits 0 -> 8; grade1 hits 0 -> 5 prose. Sole no-positive request stays empty. No measured relevance-cohort regression vs strict.",
+    "No holdout tuning after freeze; development false-positive counts are unlisted-hit proxies because original development labels list positives only."
+  ],
+  "handoff": [
+    "QueryReader.rank(text,Filters,Mode,offset,limit); Page policy+generation identify paging context; strong_total/weak_total/total and filtered counts included",
+    ".7 retains exact lookup precedence and performs same-Edition hydration/Hit.binds; .9 owns aliases/facets; .11 representative release checks"
+  ],
+  "artifacts": [
+    "openspec/changes/add-library-ranking/evaluation.md",
+    "openspec/changes/add-library-ranking/evaluation.json",
+    "openspec/changes/add-library-ranking/original-cutoffs.json"
+  ],
+  "eyes": [],
+  "limits": [
+    "Synthetic model judgments, not population relevance or production capacity",
+    "No HTTP behavior, fold or push"
+  ],
+  "signature": {
+    "content_hash": "sha256:315fcdd2b1da4d895ab8823ace0fbfbaf200113796943abf0edac71724185b05"
+  }
+}
