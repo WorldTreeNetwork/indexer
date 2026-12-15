@@ -1,0 +1,50 @@
+{
+  "node_id": "indexer-2h4.8",
+  "member_id": "sol-implement",
+  "disposition": "pass",
+  "summary": "Default explicit library discovery, safe unsigned edition context, title retry, identity pagination and generation restart implemented.",
+  "commit": {
+    "sha": "2618df5dafea870b96bf837f67c7543e940e7b97",
+    "paths": [
+      "groups/indexer-2h4.8/packet.json",
+      "openspec/changes/add-library-results/proposal.md",
+      "openspec/changes/add-library-results/specs/library-discovery/spec.md",
+      "openspec/changes/add-library-results/tasks.md",
+      "openspec/changes/add-library-results/verification.md",
+      "src/lib/components/ResultRow.stories.svelte",
+      "src/lib/components/ResultRow.svelte",
+      "src/lib/indexer/catalog.spec.ts",
+      "src/lib/indexer/catalog.ts",
+      "src/lib/indexer/search-url.ts",
+      "src/lib/indexer/types.ts",
+      "src/routes/search/+page.svelte",
+      "src/routes/search/page.svelte.spec.ts"
+    ]
+  },
+  "artifacts": [
+    "groups/indexer-2h4.8/packet.json",
+    "openspec/changes/add-library-results/proposal.md",
+    "openspec/changes/add-library-results/specs/library-discovery/spec.md",
+    "openspec/changes/add-library-results/tasks.md",
+    "openspec/changes/add-library-results/verification.md",
+    "src/lib/components/ResultRow.stories.svelte",
+    "src/lib/components/ResultRow.svelte",
+    "src/lib/indexer/catalog.spec.ts",
+    "src/lib/indexer/catalog.ts",
+    "src/lib/indexer/search-url.ts",
+    "src/lib/indexer/types.ts",
+    "src/routes/search/+page.svelte",
+    "src/routes/search/page.svelte.spec.ts"
+  ],
+  "verification": {
+    "focused": "27 tests pass, four files including Chromium browser tests",
+    "check": "zero errors/warnings",
+    "build": "pass",
+    "eslint": "pass",
+    "browser": "local fixture confirms literal text, blended rows, signed destinations and 11 halls"
+  },
+  "raw_ref": "openspec/changes/add-library-results/verification.md",
+  "signature": {
+    "content_hash": "sha256:eae3db571f4bf9d9844d027e73cfd0493c1543daaa8ff040b9809ac5446097d6"
+  }
+}
