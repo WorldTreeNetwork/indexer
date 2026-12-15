@@ -1,4 +1,4 @@
-import wireFixture from '../../../openspec/changes/add-library-filters/example-response.json';
+import wireFixture from './fixtures/example-response.json';
 import { expect, it, vi } from 'vitest';
 import { search } from './catalog.ts';
 import { parseSearch, searchQueryString } from './search-url.ts';

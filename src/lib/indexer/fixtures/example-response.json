@@ -1,0 +1,171 @@
+{
+  "counts": {
+    "audio": 2
+  },
+  "exact": null,
+  "library": {
+    "context": [
+      {
+        "creators": [
+          "<b>Alice</b>",
+          "Second",
+          "Third"
+        ],
+        "creators_truncated": true,
+        "identifier": "one",
+        "languages": [
+          "en"
+        ],
+        "matched": [
+          {
+            "fields": [
+              "creator"
+            ],
+            "term": "alice"
+          },
+          {
+            "fields": [
+              "title"
+            ],
+            "term": "owl"
+          },
+          {
+            "fields": [
+              "title"
+            ],
+            "term": "dusk"
+          }
+        ],
+        "metadata": "bound",
+        "tier": "strong",
+        "year": 1979
+      },
+      {
+        "creators": [
+          "<b>Alice</b>",
+          "Second",
+          "Third"
+        ],
+        "creators_truncated": true,
+        "identifier": "two",
+        "languages": [
+          "en"
+        ],
+        "matched": [
+          {
+            "fields": [
+              "creator"
+            ],
+            "term": "alice"
+          },
+          {
+            "fields": [
+              "title"
+            ],
+            "term": "owl"
+          },
+          {
+            "fields": [],
+            "term": "dusk"
+          }
+        ],
+        "metadata": "bound",
+        "tier": "weak",
+        "year": 1979
+      }
+    ],
+    "filters": {
+      "languages": [
+        "en"
+      ],
+      "type": "audio",
+      "year": {
+        "max": 1979,
+        "min": 1979
+      }
+    },
+    "generation": "d7d0d52a707977b1e9cb87e80974a203",
+    "page_identity": "library-ranking/1:d7d0d52a707977b1e9cb87e80974a203",
+    "policy": "library-ranking/1",
+    "source_generation": 1,
+    "strong_total": 1,
+    "weak_total": 1,
+    "facets": {
+      "limit": 1000000,
+      "language": {
+        "scope": {
+          "type": "audio",
+          "year": {
+            "min": 1979,
+            "max": 1979
+          },
+          "languages": []
+        },
+        "strong_total": 1,
+        "weak_total": 1,
+        "unknown": 0,
+        "values": [
+          {
+            "code": "en",
+            "count": 2
+          },
+          {
+            "code": "ar",
+            "count": 0
+          }
+        ]
+      },
+      "year": {
+        "scope": {
+          "type": "audio",
+          "year": null,
+          "languages": [
+            "en"
+          ]
+        },
+        "strong_total": 1,
+        "weak_total": 1,
+        "unknown": 0,
+        "min": 1979,
+        "max": 1979,
+        "buckets": [
+          {
+            "min": 1970,
+            "max": 1979,
+            "count": 2
+          }
+        ]
+      }
+    }
+  },
+  "limit": 25,
+  "mode": "library",
+  "offset": 0,
+  "ranked": true,
+  "records": [
+    {
+      "collections": [
+        "signed"
+      ],
+      "identifier": "one",
+      "infohash": "0101010101010101010101010101010101010101",
+      "mediatype": "audio",
+      "size": 123,
+      "title": "Owl dusk"
+    },
+    {
+      "collections": [
+        "signed"
+      ],
+      "identifier": "two",
+      "infohash": "0202020202020202020202020202020202020202",
+      "mediatype": "audio",
+      "size": 123,
+      "title": "Owl"
+    }
+  ],
+  "search_sequence": 1,
+  "total": 2,
+  "total_is_lower_bound": false,
+  "truncated": null
+}

@@ -277,8 +277,9 @@ fn frozen_evaluation() {
         .collect();
     let mut report = json!({"policy":library::ranking::POLICY,"development":evaluate("development",fixture("records.json"),queries,dev)});
     if std::env::var_os("LIBRARY_RANKING_HOLDOUT").is_some() {
-        let marker = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("../../openspec/changes/add-library-ranking/policy-freeze.json");
+        let marker = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(
+            "../../openspec/changes/archive/2026-12-15-add-library-ranking/policy-freeze.json",
+        );
         assert!(marker.exists(), "freeze before holdout");
         report["holdout"] = evaluate(
             "holdout",
