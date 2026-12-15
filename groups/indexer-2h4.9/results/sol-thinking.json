@@ -1,0 +1,89 @@
+{
+  "node_id": "indexer-2h4.9",
+  "change_id": "add-library-facets",
+  "disposition": "pass",
+  "commit": {
+    "sha": "ea9d48805a2672af6cdc13645140bd4f34c1b76d",
+    "paths": [
+      "ARCHITECTURE.md",
+      "crates/index-server/src/library/facets.rs",
+      "crates/index-server/src/library/http.rs",
+      "crates/index-server/src/library/mod.rs",
+      "crates/index-server/src/library/store.rs",
+      "crates/index-server/tests/library_facets.rs",
+      "crates/index-server/tests/library_http.rs",
+      "crates/library-format/Cargo.toml",
+      "crates/library-format/LICENSE",
+      "crates/library-format/data/LGPL-2.1-or-later.txt",
+      "crates/library-format/data/README.md",
+      "crates/library-format/data/UPSTREAM-REUSE.toml",
+      "crates/library-format/data/iso_639-2.json",
+      "crates/library-format/data/provenance.json",
+      "crates/library-format/src/language.rs",
+      "crates/library-format/src/lib.rs",
+      "crates/library-format/tests/fixtures/feed-language-expectations.json",
+      "groups/indexer-2h4.9/packet.json",
+      "openspec/changes/add-library-facets/design.md",
+      "openspec/changes/add-library-facets/evidence/feed-language-expectations.json",
+      "openspec/changes/add-library-facets/evidence/iso-639-2-source.json",
+      "openspec/changes/add-library-facets/evidence/iso-codes-LGPL-2.1-or-later.txt",
+      "openspec/changes/add-library-facets/evidence/iso-codes-REUSE.toml",
+      "openspec/changes/add-library-facets/evidence/language-provenance.json",
+      "openspec/changes/add-library-facets/handoff.md",
+      "openspec/changes/add-library-facets/measurement.json",
+      "openspec/changes/add-library-facets/measurement.md",
+      "openspec/changes/add-library-facets/packaging-verification.md",
+      "openspec/changes/add-library-facets/preparation-evidence.md",
+      "openspec/changes/add-library-facets/proposal.md",
+      "openspec/changes/add-library-facets/reviews/2026-12-14-advise.md",
+      "openspec/changes/add-library-facets/specs/ingest-crawler/spec.md",
+      "openspec/changes/add-library-facets/specs/serve-http/spec.md",
+      "openspec/changes/add-library-facets/steer.md",
+      "openspec/changes/add-library-facets/tasks.md",
+      "openspec/changes/add-library-facets/verification.md"
+    ]
+  },
+  "summary": "Opt-in self-excluding language/year facets with exact per-tier runtime threshold 1000000; versioned full two-letter source normalization, bounded internal diagnostics, unchanged frozen ranking and signed/default protocols.",
+  "reviews": [
+    {
+      "reader": "fable-arch-review",
+      "round": 1,
+      "verdict": "accept",
+      "path": "openspec/changes/add-library-facets/reviews/2026-12-14-advise.md"
+    }
+  ],
+  "verified": [
+    "Full server suite:259 passed; subsequent final facet suite6 and HTTP suite12 passed",
+    "library-format6 and crawler46 passed",
+    "Million-record local debug measurement passed,16 query/filter cases",
+    "Clippy all targets, scoped rustfmt, diff check and packet lint passed",
+    "Package built/verified offline and archive licenses/source inspected; nothing published",
+    "Reviewed contract/evidence hashes and frozen ranking hash unchanged"
+  ],
+  "facts": [
+    "Facet scopes clear only their own dimension; counts are not destination total promises",
+    "Normalization2 has183 canonical codes and601 aliases; Greek remains unknown by pinned source rules",
+    "Upgrade and simulated rollback refuse incompatible payloads and rebuild unchanged source",
+    "Threshold remains exactly1000000, runtime-only, not a host capacity claim"
+  ],
+  "handoff": [
+    "openspec/changes/add-library-facets/handoff.md",
+    "openspec/changes/add-library-facets/verification.md",
+    "openspec/changes/add-library-facets/measurement.md",
+    "openspec/changes/add-library-facets/packaging-verification.md"
+  ],
+  "limits": [
+    "No production, push, fold or nested delegation",
+    "openspec CLI absent; immutable contracts and structure checked locally against accepted review",
+    "Workspace-wide formatting baseline differs outside scope; scoped check passes",
+    "Historical binary rollback, deployed load/coverage/rollup and host fit remain .11"
+  ],
+  "eyes": [],
+  "signature": {
+    "content_hash": "sha256:8facb64bd35f9fd392be729ee3500f4a68c0d2a16d7cb89f23ff332d52b25455"
+  },
+  "verify": {
+    "command": "cargo test -p index-server --test library_facets",
+    "exit": 0
+  }
+}
