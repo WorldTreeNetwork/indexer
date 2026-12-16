@@ -71,7 +71,7 @@ echo "› uploading into VM $VM"
 scp -q "$out/index-server" "$HOST:$BIN/index-server.new"
 ((crawler)) && scp -q "$out/index-crawler" "$HOST:$BIN/index-crawler.new"
 if ((units)); then
-	scp -q deploy/catalog/vm/catalog.service deploy/catalog/vm/catalog-crawl.service "$HOST:$ROOT/etc/systemd/system/"
+	scp -q deploy/catalog/vm/*.service "$HOST:$ROOT/etc/systemd/system/"
 	scp -q deploy/catalog/gateway-catalog.toml "$HOST:/etc/mjolnir/gateway.d/catalog.toml"
 fi
 

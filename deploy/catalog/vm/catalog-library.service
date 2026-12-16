@@ -1,0 +1,29 @@
+[Unit]
+StartLimitIntervalSec=3600
+StartLimitBurst=20
+Description=WorldTree Catalog library metadata sweep (unsigned, from the Internet Archive)
+After=network-online.target var-lib-catalog-data.mount
+Requires=var-lib-catalog-data.mount
+Wants=network-online.target
+
+[Service]
+User=catalog
+Group=catalog
+# The library lives on the catalog-data drive, outside the VM root, so a VM
+# snapshot never holds it. It is derived from the Archive; the only copy kept
+# elsewhere is the sealed snapshot the blob door stores.
+ExecStart=/usr/local/bin/index-crawler library --library /var/lib/catalog/data/library --prose --blob-door http://10.200.0.1:7222
+Restart=on-failure
+RestartSec=60
+Nice=10
+CPUWeight=20
+IOWeight=20
+MemoryHigh=1500M
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ReadWritePaths=/var/lib/catalog
+
+[Install]
+WantedBy=multi-user.target
